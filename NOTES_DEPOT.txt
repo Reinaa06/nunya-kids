@@ -1,0 +1,38 @@
+NUNYA KIDS – Prototype de la finale, version 3 (Hack4Children 2026)
+Équipe : NIKA Gnimdou Rène · AFOLA Koffi Pénuel
+
+NUNYA KIDS coordonne le parcours de l'enfant de la grossesse à l'entrée au primaire (0-6 ans) : rendez-vous, rappels discrets, déclaration de naissance jusqu'à la mairie, orientations suivies entre structures, assistant en français, éwé et kabyè. L'application fonctionne sans internet. Données fictives uniquement, aucun diagnostic.
+
+DÉPOSÉ
+- Code source (.zip) : Angular 22 (PWA hors connexion, mobile d'abord) + API Django 5.2 / Django REST Framework / PostgreSQL. 72 tests automatisés de l'API, 25 tests de l'assistant, contrôle automatique des contrastes (WCAG 2.2 AA).
+- Démo autonome (dossier demo-statique), sans serveur, avec les mêmes règles que l'API ; installable et utilisable en mode avion.
+- README : installation, comptes de test, scénario de 5 minutes, limites. Dossier docs : plan de travail, phrases de l'assistant à traduire.
+
+8 ACTEURS, CHACUN DANS SON RÔLE
+Parents (enfant ou grossesse), sage-femme, centre de santé, mairie (état civil), agent communautaire, préscolaire et crèche, service social, administration.
+
+NOUVEAUTÉS DE LA FINALE
+- Sans internet : l'application s'ouvre et se parcourt en mode avion. Les actions faites hors connexion sont gardées sur le téléphone et envoyées une seule fois au retour du réseau ; si un professionnel a déplacé le rendez-vous entre-temps, sa décision l'emporte. Bouton « Simuler hors connexion » pour la démonstration.
+- Assistant en éwé et en kabyè : cartes questions utilisables sans micro, dans tous les navigateurs ; réponses lues par des voix humaines enregistrées (jamais de traduction automatique), dates affichées en grand. La carte « Mon enfant est malade » renvoie toujours vers le centre de santé.
+- Téléphone simple (*123#, simulé) : prochain rendez-vous, état de l'acte de naissance, rappel par un agent communautaire.
+- Indicateurs d'impact pour l'administration (données de démonstration, jamais nominatives).
+- Parcours 0-6 ans, export des données du profil (droit d'accès), réglages de production (HTTPS, Docker).
+
+À TESTER (5 min) – mot de passe : demo1234
+1. « efua » (maman enceinte) : Assistant → carte « Rendez-vous de demain ».
+2. « sante » : Naissances → n° 025 → la fiche part à la mairie. « mairie » : confirmer l'enregistrement.
+3. « akouvi » : Assistant → langue Éwé → carte « Prochaine étape ».
+4. Mode avion (ou « Simuler hors connexion ») → Agenda → « Je serai présent·e » : l'action attend, puis part au retour du réseau.
+5. « admin » : Indicateurs d'impact. « akouvi » : Téléphone simple (*123#).
+Choisir un rôle remplit l'identifiant ; le lien #/connexion?compte=kafui ouvre directement un compte.
+
+GARANTIES
+- Accès par rôle vérifié côté serveur ; un professionnel voit « Enfant n° 014 · 14 mois », jamais le dossier complet.
+- Consentement du parent obligatoire avant toute orientation, retirable ; export et suppression du profil.
+- SMS discrets : ni prénom, ni motif, ni lieu. Aucune date médicale inventée ; actions des professionnels journalisées.
+- Le suivi de la mairie n'est pas un acte officiel ; la demande « Protection » n'est pas un signalement officiel.
+
+LIMITES
+Contenus, traductions et signes d'alerte de démonstration, à valider par des professionnels et des locuteurs natifs. SMS et USSD simulés (opérateur à associer). Partenariats et intégrations institutionnelles visés, non acquis : aucun accès à un système sans accord formel. La dictée vocale dépend du navigateur (Chrome, Edge, Safari) ; les cartes questions marchent partout.
+
+DÉMO : https://nunya-kids.netlify.app (mot de passe : demo1234)

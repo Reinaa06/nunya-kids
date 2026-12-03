@@ -1,0 +1,63 @@
+{
+  "$schema": "./node_modules/@angular/service-worker/config/schema.json",
+  "index": "/index.html",
+  "assetGroups": [
+    {
+      "name": "app",
+      "installMode": "prefetch",
+      "resources": {
+        "files": [
+          "/favicon.svg",
+          "/index.html",
+          "/manifest.webmanifest",
+          "/*.css",
+          "/*.js",
+          "/icons/icon-192x192.png",
+          "/media/*-latin-*.woff2",
+          "/media/*-latin-ext-*.woff2"
+        ]
+      }
+    },
+    {
+      "name": "audio-langues-locales",
+      "installMode": "prefetch",
+      "updateMode": "prefetch",
+      "resources": {
+        "files": ["/audio/**"]
+      }
+    },
+    {
+      "name": "assets",
+      "installMode": "lazy",
+      "updateMode": "prefetch",
+      "resources": {
+        "files": ["/**/*.(svg|cur|jpg|jpeg|png|apng|webp|avif|gif|otf|ttf|woff|woff2|mp3|m4a|ogg)"]
+      }
+    }
+  ],
+  "dataGroups": [
+    {
+      "name": "contenus-hors-connexion",
+      "urls": ["/api/contents/**", "/api/journey-template/**"],
+      "cacheConfig": { "strategy": "freshness", "maxSize": 50, "maxAge": "30d", "timeout": "4s" }
+    },
+    {
+      "name": "donnees-deja-consultees",
+      "urls": [
+        "/api/auth/me/",
+        "/api/dashboard/**",
+        "/api/children/**",
+        "/api/steps/**",
+        "/api/reminders/**",
+        "/api/conversations/**",
+        "/api/referrals/**",
+        "/api/births/**",
+        "/api/requests/**",
+        "/api/tasks/**",
+        "/api/structures/**",
+        "/api/pro/appointments/**"
+      ],
+      "cacheConfig": { "strategy": "freshness", "maxSize": 300, "maxAge": "7d", "timeout": "5s" }
+    }
+  ]
+}

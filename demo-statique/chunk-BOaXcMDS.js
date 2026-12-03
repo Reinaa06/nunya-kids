@@ -1,0 +1,1 @@
+var e={apiUrl:`/api`,demo:!0};export{e as t};

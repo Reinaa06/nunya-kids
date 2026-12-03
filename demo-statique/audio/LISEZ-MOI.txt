@@ -1,0 +1,11 @@
+Voix enregistrées de l'assistant NUNYA (éwé : dossier ee, kabyè : dossier kbp)
+
+1. Déposer un fichier MP3 par phrase, nommé avec sa clé : ex. ee/rdv_demain.mp3
+   (liste des clés et des phrases françaises : docs/PHRASES_ASSISTANT.csv).
+2. Écrire les traductions dans textes.json du même dossier :
+   { "rdv_demain": "…traduction…", "carte_demain": "…" }
+3. Reconstruire l'application (ng build --configuration demo) : les audios sont gardés hors connexion.
+
+Pas de voix de synthèse ni de traduction automatique : un audio absent n'est pas lu, le texte reste affiché.
+Traductions de démonstration, à faire valider par des locuteurs natifs et, pour les messages de santé, par des professionnels.
+Obtenir l'accord écrit des personnes enregistrées.

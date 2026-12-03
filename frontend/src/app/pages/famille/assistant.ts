@@ -1,0 +1,364 @@
+import { ChangeDetectionStrategy, Component, ElementRef, OnDestroy, computed, effect, inject, signal, viewChild } from '@angular/core';
+import { FormsModule } from '@angular/forms';
+import { RouterLink } from '@angular/router';
+import { forkJoin } from 'rxjs';
+import { ApiService } from '../../core/api.service';
+import { AssistantAction, AssistantAnswer, DISCLAIMER, answer } from '../../core/assistant/assistant-engine';
+import { ASSISTANT_LANGUAGES, LISTEN_ERROR_TEXT, ListenError, SpeechService } from '../../core/assistant/speech.service';
+import { ASK_CARDS, AskCard, LOCAL_LANGS, LocalLang, LocalReply, localReply } from '../../core/assistant/local-voice';
+import { LocalVoiceService } from '../../core/assistant/local-voice.service';
+import { DatePipe } from '@angular/common';
+import { BirthRecord, Content, Conversation, Referral, Reminder, Step } from '../../core/models';
+import { Icon } from '../../shared/icon';
+import { PageHeader, ToastService, todayIso } from '../../shared/ui';
+import { FamilyStore } from './family.store';
+import { de } from '../../shared/text';
+
+interface Turn { id: number; question: string; answer: AssistantAnswer; viaVoice: boolean; local?: LocalReply & { lang: LocalLang; card: string | null }; }
+
+const CACHE_KEY = 'nunya.contents.cache';
+const SUGGESTIONS = [
+  'Quelle est la prochaine étape ?',
+  'Quel est mon rendez-vous de demain ?',
+  "Quelles activités d'éveil pour mon enfant ?",
+  'Comment bien nourrir mon enfant ?',
+  "Où en est l'acte de naissance ?",
+  "J'ai des nouveaux messages ?",
+  'Qu’est-ce que je dois régulariser ?',
+  'Quand est le prochain vaccin ?',
+  'Où dois-je aller pour l’orientation ?',
+];
+const SUGGESTIONS_GROSSESSE = [
+  'Quel est mon prochain rendez-vous ?',
+  'Quel est mon rendez-vous de demain ?',
+  'Que manger pendant ma grossesse ?',
+  'Je suis à quel mois de grossesse ?',
+  "J'ai des nouveaux messages ?",
+  "Comment se passe l'enregistrement de la naissance ?",
+  'Qu’est-ce que je dois régulariser ?',
+];
+
+/**
+ * Assistant vocal des familles. Il répond uniquement à partir des informations de
+ * l'application (parcours, rappels, orientations, contenus validés), sans modèle de langage.
+ */
+@Component({
+  selector: 'nk-assistant',
+  imports: [FormsModule, RouterLink, Icon, PageHeader, DatePipe],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  styles: [`
+    .asst{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:20px;align-items:start}
+    .mic-zone{display:flex;flex-direction:column;align-items:center;gap:12px;padding:26px 20px;text-align:center}
+    .mic{width:96px;height:96px;border-radius:50%;border:none;background:var(--accent);color:#fff;cursor:pointer;display:flex;align-items:center;justify-content:center;box-shadow:var(--shadow-lg);position:relative}
+    .mic:disabled{background:var(--track);color:var(--ink2);cursor:not-allowed;box-shadow:none}
+    .mic.on{background:var(--danger)}
+    .mic.on::after{content:'';position:absolute;inset:-8px;border-radius:50%;border:3px solid var(--danger);animation:pulse 1.2s ease-out infinite}
+    @keyframes pulse{from{transform:scale(.92);opacity:1}to{transform:scale(1.25);opacity:0}}
+    .mic-label{font-weight:700;font-size:15px;color:var(--ink)}
+    .heard{font-size:14px;color:var(--ink2);min-height:20px;font-style:italic}
+    .ask{display:flex;gap:8px;width:100%}
+    .ask input{flex:1;font-size:15px;padding:12px 14px}
+    .turns{display:flex;flex-direction:column;gap:14px;padding:18px 20px}
+    .q{align-self:flex-end;max-width:85%;background:var(--accent);color:#fff;border-radius:14px 14px 4px 14px;padding:10px 14px;font-size:14px}
+    .a{align-self:flex-start;max-width:92%;background:var(--surface-2);color:var(--ink);border:1px solid var(--border);border-radius:14px 14px 14px 4px;padding:12px 14px;font-size:14px;line-height:1.6;white-space:pre-line}
+    .a.urgent{background:var(--danger-bg);border:2px solid var(--danger);color:var(--danger-fg)}
+    .a .tools{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px;white-space:normal}
+    .a .disc{display:block;margin-top:8px;font-size:11.5px;color:var(--ink3);white-space:normal}
+    .urgent-title{display:flex;gap:8px;align-items:center;font-weight:800;margin-bottom:6px}
+    .langs{display:flex;flex-direction:column;gap:6px}
+    .lang{display:flex;justify-content:space-between;align-items:center;gap:8px;border:1.5px solid var(--border);border-radius:10px;padding:9px 12px;background:var(--surface);color:var(--ink);font-family:inherit;font-size:13px;font-weight:600;text-align:left;min-height:44px}
+    .lang[aria-checked="true"]{border-color:var(--accent-text);box-shadow:inset 0 0 0 2px var(--accent-text)}
+    .lang:disabled{opacity:1;color:var(--ink3);background:var(--surface-2);cursor:not-allowed}
+    .lang small{font-weight:500;font-size:11px}
+    .sugg{display:flex;flex-wrap:wrap;gap:8px}
+    @media(max-width:1000px){.asst{grid-template-columns:1fr}.mic{width:84px;height:84px}}
+  `],
+  template: `
+  <nk-page-header title="Assistant" [subtitle]="subtitle()" />
+
+  <div class="asst">
+    <div class="stack">
+      <div class="card">
+        <div class="card-pad">
+          <div class="mic-label" style="margin-bottom:10px">{{ local() ? 'Touchez une image : NUNYA vous répond en ' + localLabel() : 'Touchez une question' }}</div>
+          <div class="ask-cards" role="group" aria-label="Questions">
+            @for (c of cards; track c.key) {
+              <button type="button" class="ask-card" [class.urgent]="c.urgent" (click)="askCard(c)">
+                <span class="tile"><nk-icon [name]="c.icon" [size]="18" /></span>
+                <span>{{ cardLabel(c) }}</span>
+                @if (local() && voice.text(local()!, c.key)) { <small>{{ phrase(c.key) }}</small> }
+              </button>
+            }
+          </div>
+        </div>
+        @if (!local()) {
+          <div class="mic-zone" style="border-top:1px solid var(--border)">
+            @if (speech.canListen) {
+              <button type="button" class="mic" [class.on]="speech.listening()"
+                (click)="toggleListen()" [attr.aria-pressed]="speech.listening()"
+                [attr.aria-label]="speech.listening() ? 'Arrêter l’écoute' : 'Parler à l’assistant'">
+                <nk-icon [name]="speech.listening() ? 'stop' : 'mic'" [size]="38" />
+              </button>
+              <div class="mic-label" aria-live="polite">
+                @if (speech.listening()) { J'écoute… parlez maintenant } @else { Ou appuyez sur le micro et posez votre question }
+              </div>
+            } @else {
+              <p class="small muted" style="max-width:440px;line-height:1.5;margin:0">Ce navigateur ne propose pas la dictée vocale :
+                touchez une question ci-dessus ou écrivez-la. La réponse est lue à voix haute.</p>
+            }
+            @if (speech.interim()) { <div class="heard">« {{ speech.interim() }} »</div> }
+            @if (listenError()) { <div class="alert alert-warn" role="alert" style="width:100%"><nk-icon name="info" [size]="16" /><span>{{ listenError() }}</span></div> }
+
+            <form class="ask" (ngSubmit)="send()">
+              <label class="sr-only" for="ask">Votre question</label>
+              <input #askInput id="ask" name="ask" [ngModel]="draft()" (ngModelChange)="draft.set($event)" autocomplete="off" placeholder="Écrire une question…">
+              <button class="btn btn-primary" type="submit" [disabled]="!draft().trim()">Envoyer</button>
+            </form>
+            <div class="sugg" aria-label="Autres questions">
+              @for (s of suggestions(); track s) { <button type="button" class="chip" (click)="ask(s, false)">{{ s }}</button> }
+            </div>
+          </div>
+        } @else {
+          <p class="card-pad small muted" style="border-top:1px solid var(--border);margin:0">
+            En {{ localLabel() }}, NUNYA répond avec des phrases enregistrées par des locuteurs natifs (traduction de démonstration, à valider).
+            Les dates et les lieux restent écrits en grand. Pour écrire ou parler, choisissez le français.</p>
+        }
+      </div>
+
+      <div class="card">
+        @if (local() && voice.missing()) {
+          <div class="alert alert-warn" role="status" style="margin:12px 16px 0"><nk-icon name="audio" [size]="16" />
+            <span>Enregistrement en {{ localLabel() }} pas encore disponible pour cette phrase : le texte reste affiché. Aucune voix de synthèse n'est utilisée.</span></div>
+        }
+        <div class="card-header"><span class="card-title">Conversation</span>
+          @if (turns().length) { <button class="btn btn-ghost btn-sm" (click)="clear()">Effacer</button> }</div>
+        <div class="turns" aria-live="polite">
+          @for (t of turns(); track t.id) {
+            <div class="q">{{ t.question }}</div>
+            <div class="a" [class.urgent]="t.answer.urgent">
+              @if (t.answer.urgent) { <div class="urgent-title"><nk-icon name="alert" [size]="18" /> Attention</div> }
+              @if (t.local; as l) {
+                <div class="local-answer" style="white-space:normal">
+                  @if (voice.text(l.lang, l.key); as tr) { <div class="tr" [attr.lang]="l.lang">{{ tr }}</div> }
+                  @else if (l.key) { <div class="tr">{{ phrase(l.key) }}</div><div class="small muted">Traduction écrite en {{ langName(l.lang) }} à venir · voix enregistrée si disponible</div> }
+                  @if (l.date) { <div class="big-date">{{ l.date | date: 'EEEE d MMMM' }}{{ l.time ? ' · ' + l.time.slice(0, 5) : '' }}</div> }
+                </div>
+                <details style="margin-top:8px;white-space:pre-line"><summary class="small">Détails en français</summary>{{ t.answer.text }}</details>
+              } @else {
+                {{ t.answer.text }}
+              }
+              @if (showDisclaimer(t.answer)) { <span class="disc">{{ disclaimer }}</span> }
+              <div class="tools">
+                @if (t.local) {
+                  @if (voice.playing() && speakingId() === t.id) {
+                    <button class="btn btn-secondary btn-sm" (click)="stop()"><nk-icon name="stop" [size]="13" /> Arrêter</button>
+                  } @else {
+                    <button class="btn btn-secondary btn-sm" (click)="play(t)"><nk-icon name="replay" [size]="13" /> Réécouter</button>
+                  }
+                } @else if (speech.canSpeak) {
+                  @if (speech.speaking() && speakingId() === t.id) {
+                    <button class="btn btn-secondary btn-sm" (click)="stop()"><nk-icon name="stop" [size]="13" /> Arrêter</button>
+                  } @else {
+                    <button class="btn btn-secondary btn-sm" (click)="play(t)"><nk-icon name="replay" [size]="13" /> Réécouter</button>
+                  }
+                }
+                @if (!t.local) { <button class="btn btn-ghost btn-sm" (click)="rephrase(t)">Reformuler</button> }
+                @if (t.answer.link) { <a class="btn btn-ghost btn-sm" [routerLink]="t.answer.link.route">{{ t.answer.link.label }} →</a> }
+              </div>
+              @if (t.answer.offer && pending()?.stepId === t.answer.offer.stepId) {
+                <div class="tools">
+                  <button class="btn btn-primary btn-sm" (click)="ask('oui', false)"><nk-icon name="check" [size]="13" /> Oui, je confirme</button>
+                  <button class="btn btn-secondary btn-sm" (click)="ask('non', false)">Non</button>
+                </div>
+              }
+            </div>
+          } @empty {
+            <p class="muted" style="font-size:13.5px;line-height:1.6">Posez une question sur le parcours {{ de(child()?.display_name) }},
+              ses rendez-vous, ses rappels, une orientation, ou demandez un conseil de la bibliothèque (éveil, nutrition, hygiène, sécurité).</p>
+          }
+        </div>
+      </div>
+    </div>
+
+    <div class="stack">
+      <div class="card">
+        <div class="card-header"><span class="card-title">Langue</span></div>
+        <div class="card-pad langs" role="radiogroup" aria-label="Langue de l'assistant">
+          @for (l of languages; track l.code) {
+            <button type="button" class="lang" role="radio" [attr.aria-checked]="lang() === l.code" [disabled]="!l.available"
+              (click)="lang.set(l.code)">
+              <span>{{ l.label }}</span>
+              @if (l.available) { <span class="badge badge-success">Disponible</span> } @else { <small>{{ l.note }}</small> }
+            </button>
+          }
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header"><span class="card-title">Comment ça marche ?</span></div>
+        <div class="checklist">
+          <div class="check-item"><span class="chk ok"><nk-icon name="check" [size]="13" /></span>Réponses tirées du parcours de l'enfant et de la bibliothèque de conseils (démonstration)</div>
+          <div class="check-item"><span class="chk ok"><nk-icon name="check" [size]="13" /></span>Aucun diagnostic, aucun médicament</div>
+          <div class="check-item"><span class="chk ok"><nk-icon name="check" [size]="13" /></span>Signe d'alerte : renvoi immédiat vers le centre de santé</div>
+          <div class="check-item"><span class="chk ok"><nk-icon name="check" [size]="13" /></span>Fonctionne hors connexion et dans tous les navigateurs (cartes questions) ; la dictée vocale dépend du navigateur</div>
+          <div class="check-item"><span class="chk ok"><nk-icon name="check" [size]="13" /></span>Éwé et kabyè : voix humaines enregistrées, jamais de traduction automatique</div>
+        </div>
+      </div>
+
+      <div class="alert alert-info"><nk-icon name="lock" [size]="18" />
+        <span><b>Votre voix :</b> pour transformer la parole en texte, votre navigateur peut envoyer l'enregistrement
+          au service de son fournisseur (par exemple Google pour Chrome). Les réponses sont calculées sur votre téléphone ;
+          aucune autre information n'est envoyée. Vous pouvez toujours écrire votre question.</span></div>
+      @if (speech.canSpeak && !speech.frenchVoice()) {
+        <div class="alert alert-warn"><nk-icon name="info" [size]="18" /><span>Aucune voix française n'est installée sur cet appareil : les réponses restent affichées à l'écran.</span></div>
+      }
+    </div>
+  </div>`,
+})
+export class AssistantPage implements OnDestroy {
+  protected readonly de = de;
+  protected readonly speech = inject(SpeechService);
+  private readonly api = inject(ApiService);
+  private readonly store = inject(FamilyStore);
+  protected readonly languages = ASSISTANT_LANGUAGES;
+  protected readonly voice = inject(LocalVoiceService);
+  protected readonly cards = ASK_CARDS;
+
+  protected readonly disclaimer = DISCLAIMER;
+  protected readonly child = this.store.selected;
+  /** Questions complémentaires (celles des cartes ne sont pas répétées). */
+  protected readonly suggestions = computed(() => {
+    const onCards = new Set(ASK_CARDS.flatMap((c) => [c.question, c.questionGrossesse]));
+    return (this.child()?.stage === 'GROSSESSE' ? SUGGESTIONS_GROSSESSE : SUGGESTIONS).filter((q) => !onCards.has(q));
+  });
+  protected readonly lang = signal('fr-FR');
+  /** Langue locale choisie (éwé, kabyè), sinon null pour le français. */
+  protected readonly local = computed<LocalLang | null>(() => (this.lang() === 'ee' || this.lang() === 'kbp' ? this.lang() as LocalLang : null));
+  protected readonly localLabel = computed(() => (this.local() ? LOCAL_LANGS[this.local()!].label.toLowerCase() : ''));
+  protected readonly turns = signal<Turn[]>([]);
+  protected readonly listenError = signal('');
+  protected readonly speakingId = signal<number | null>(null);
+  private readonly steps = signal<Step[]>([]);
+  private readonly reminders = signal<Reminder[]>([]);
+  private readonly referrals = signal<Referral[]>([]);
+  private readonly contents = signal<Content[]>([]);
+  private readonly births = signal<BirthRecord[]>([]);
+  private readonly conversations = signal<Conversation[]>([]);
+  /** Action proposée par la dernière réponse, en attente d'un « oui ». */
+  protected readonly pending = signal<AssistantAction | null>(null);
+  private readonly toast = inject(ToastService);
+  private readonly askInput = viewChild<ElementRef<HTMLInputElement>>('askInput');
+  private n = 0;
+  protected readonly draft = signal('');
+  protected readonly subtitle = computed(() =>
+    `Posez vos questions à voix haute ou par écrit${this.child() ? ' · profil ' + de(this.child()!.display_name) + ', ' + this.child()!.age_label : ''}`);
+
+  constructor() {
+    this.store.load();
+    this.api.referrals().subscribe({ next: (r) => this.referrals.set(r), error: () => {} });
+    this.api.births().subscribe({ next: (b) => this.births.set(b), error: () => {} });
+    this.api.conversations().subscribe({ next: (c) => this.conversations.set(c), error: () => {} });
+    this.api.contents().subscribe({
+      next: (c) => this.contents.set(c),
+      error: () => { try { this.contents.set(JSON.parse(localStorage.getItem(CACHE_KEY) ?? '[]')); } catch { /* ignore */ } },
+    });
+    effect(() => { const l = this.local(); if (l) this.voice.load(l); });
+    effect(() => {
+      const c = this.child();
+      if (!c) return;
+      forkJoin({ steps: this.api.steps(c.id), reminders: this.api.reminders(c.id) }).subscribe({
+        next: ({ steps, reminders }) => { this.steps.set(steps); this.reminders.set(reminders); },
+        error: () => {},
+      });
+    });
+  }
+
+  protected async toggleListen() {
+    if (this.speech.listening()) { this.speech.stopListening(); return; }
+    this.listenError.set('');
+    try {
+      const text = await this.speech.listen(this.lang());
+      this.ask(text, true);
+    } catch (e) {
+      this.listenError.set(LISTEN_ERROR_TEXT[(e as ListenError)] ?? LISTEN_ERROR_TEXT.other);
+      if (e === 'not-allowed' || e === 'unsupported' || e === 'audio-capture') this.askInput()?.nativeElement.focus();
+    }
+  }
+
+  protected send() {
+    const q = this.draft().trim();
+    if (!q) return;
+    this.draft.set('');
+    this.ask(q, false);
+  }
+
+  protected ask(question: string, viaVoice: boolean, card?: AskCard) {
+    this.listenError.set('');
+    const a = answer(question, {
+      child: this.child(), steps: this.steps(), reminders: this.reminders(), referrals: this.referrals(),
+      contents: this.contents(), today: todayIso(), births: this.births(), conversations: this.conversations(),
+      pending: this.pending(),
+    });
+    this.pending.set(a.offer ?? null);
+    if (a.execute?.type === 'confirm-presence') {
+      const id = a.execute.stepId;
+      this.api.confirmPresence(id, this.steps().find((x) => x.id === id)?.date).subscribe({
+        next: (st) => { this.steps.update((l) => l.map((x) => (x.id === id ? st : x))); this.toast.ok('Présence confirmée.'); },
+        error: () => this.toast.error('La confirmation n’a pas pu être enregistrée. Réessayez depuis l’agenda.'),
+      });
+    }
+    const l = this.local();
+    const turn: Turn = { id: ++this.n, question, answer: a, viaVoice };
+    if (l) {
+      const ctx = { child: this.child(), steps: this.steps(), reminders: this.reminders(), referrals: this.referrals(), contents: this.contents(),
+        today: todayIso(), births: this.births(), conversations: this.conversations() };
+      turn.local = { ...localReply(a, ctx), lang: l, card: card?.key ?? null };
+    }
+    this.turns.update((list) => [...list, turn]);
+    // Lecture automatique : question à voix haute, carte touchée, ou alerte.
+    if (turn.local || (this.speech.canSpeak && (viaVoice || a.urgent || !!card))) this.play(turn, !!card);
+  }
+
+  protected askCard(c: AskCard) {
+    const q = this.child()?.stage === 'GROSSESSE' && c.questionGrossesse ? c.questionGrossesse : c.question;
+    this.ask(q, false, c);
+  }
+  protected cardLabel(c: AskCard) {
+    const l = this.local();
+    return (l && this.voice.text(l, c.key)) || this.phrase(c.key);
+  }
+  protected phrase(key: string | null) { return this.voice.french(key); }
+  protected langName(l: LocalLang) { return LOCAL_LANGS[l].label.toLowerCase(); }
+
+  protected play(t: Turn, withCardName = false) {
+    this.speakingId.set(t.id);
+    if (t.local) {
+      // Voix enregistrée : d'abord le nom de la carte (si on vient de la toucher), puis la réponse ; avertissement pour les conseils.
+      this.voice.play(t.local.lang, [withCardName ? t.local.card : null, t.local.key, t.local.key === 'conseils' ? 'avertissement' : null]);
+      return;
+    }
+    this.speech.speak(t.answer.speech, 'fr-FR');
+  }
+
+  protected stop() { this.speech.stopSpeaking(); this.voice.stop(); }
+
+  protected rephrase(t: Turn) {
+    this.draft.set(t.question);
+    this.askInput()?.nativeElement.focus();
+  }
+
+  protected clear() {
+    this.stop();
+    this.turns.set([]);
+  }
+
+  protected showDisclaimer(a: AssistantAnswer) {
+    return ['content', 'vaccination', 'overview', 'next-step'].includes(a.kind);
+  }
+
+  ngOnDestroy() {
+    this.voice.stop();
+    this.speech.stopSpeaking();
+    this.speech.stopListening();
+  }
+}

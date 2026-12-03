@@ -1,0 +1,351 @@
+"""Logique métier partagée (parcours par défaut, orientations, journal)."""
+from datetime import date, timedelta
+
+from django.db import transaction
+from django.utils import timezone
+
+from .models import (AccessLog, BirthRecord, Category, Child, Conversation, JourneyStep, Message, Referral, Reminder,
+                     ServiceRequest, Structure)
+
+
+def log_access(user, action, resource, object_ref=""):
+    if user and user.is_authenticated:
+        AccessLog.objects.create(user=user, action=action, resource=resource, object_ref=str(object_ref)[:40])
+
+
+def add_years(d: date, years: int) -> date:
+    try:
+        return d.replace(year=d.year + years)
+    except ValueError:  # 29 février
+        return d.replace(year=d.year + years, day=28)
+
+
+def jour_ouvre(d, today=None):
+    """Évite les dimanches : une date passée recule au samedi, une date à venir avance au lundi."""
+    if d is None or d.weekday() != 6:
+        return d
+    today = today or date.today()
+    return d - timedelta(days=1) if d < today else d + timedelta(days=1)
+
+
+def build_pregnancy_journey(child: Child, created_by=None):
+    """Étapes de la grossesse. Les rendez-vous prénatals sont fixés par la sage-femme ou le centre de santé
+    selon les recommandations officielles : aucune date médicale n'est générée ici."""
+    S = JourneyStep.Status
+    JourneyStep.objects.bulk_create([
+        JourneyStep(child=child, title="Grossesse déclarée", category=Category.PROFIL, status=S.DONE, date=date.today(),
+                    note="Profil créé par la maman, consentement enregistré", created_by=created_by),
+        JourneyStep(child=child, title="Consultation prénatale", category=Category.PRENATAL, status=S.TO_PLAN,
+                    note="Date fixée par la sage-femme ou le centre de santé", created_by=created_by),
+        JourneyStep(child=child, title="Préparation de la naissance", category=Category.PRENATAL, status=S.TO_PLAN,
+                    note="Lieu d'accouchement et documents à prévoir, avec la sage-femme", created_by=created_by),
+        JourneyStep(child=child, title="Naissance prévue", category=Category.NAISSANCE, status=S.LATER,
+                    date=child.expected_date, note="Date estimée déclarée par la maman", created_by=created_by),
+        JourneyStep(child=child, title="Enregistrement de la naissance à la mairie", category=Category.ETAT_CIVIL,
+                    status=S.LATER, note="Préparé avec le centre de santé après la naissance", created_by=created_by),
+    ])
+
+
+def _milestone(child, title, years, note_later, note_now, created_by):
+    """Étape d'âge (préscolaire, primaire) : datée si elle est à venir, « à planifier » si l'âge est déjà atteint."""
+    when = jour_ouvre(add_years(child.birth_date, years))
+    if when <= date.today():
+        return JourneyStep(child=child, title=title, category=Category.PRESCOLAIRE, status=JourneyStep.Status.TO_PLAN,
+                           note=note_now, created_by=created_by)
+    return JourneyStep(child=child, title=title, category=Category.PRESCOLAIRE, status=JourneyStep.Status.LATER,
+                       date=when, note=note_later, created_by=created_by)
+
+
+def build_default_journey(child: Child, created_by=None, after_birth=False):
+    """Étapes de départ. Aucune date médicale n'est inventée : les rendez-vous
+    sont « à planifier » jusqu'à ce qu'un professionnel les fixe ou les confirme."""
+    if child.is_pregnancy:
+        return build_pregnancy_journey(child, created_by)
+    # Après une grossesse suivie, l'étape « Naissance » existe déjà : elle n'est pas dupliquée.
+    has_birth_step = after_birth and child.steps.filter(category=Category.NAISSANCE).exists()
+    first = None if has_birth_step else (JourneyStep(child=child, title="Naissance", category=Category.NAISSANCE, status=JourneyStep.Status.DONE,
+                         date=child.birth_date, note="Profil de l'enfant relié au suivi de grossesse", created_by=created_by)
+             if after_birth else
+             JourneyStep(child=child, title="Profil créé", category=Category.PROFIL,
+                         status=JourneyStep.Status.DONE, date=date.today(),
+                         note="Profil minimal, consentement enregistré par le parent", created_by=created_by))
+    steps = [
+        JourneyStep(child=child, title="Consultation de suivi", category=Category.CONSULTATION,
+                    status=JourneyStep.Status.TO_PLAN,
+                    note="Date à fixer avec le centre de santé", created_by=created_by),
+        JourneyStep(child=child, title="Vaccination selon le calendrier officiel", category=Category.VACCINATION,
+                    status=JourneyStep.Status.TO_PLAN,
+                    note="Le centre de santé indique la prochaine date", created_by=created_by),
+        JourneyStep(child=child, title="Activité d'éveil à la maison", category=Category.EVEIL,
+                    status=JourneyStep.Status.TO_PLAN,
+                    note="Idées dans la bibliothèque de conseils", created_by=created_by),
+        _milestone(child, "Entrée au préscolaire", 3, "Étape à anticiper avec la famille",
+                   "À organiser avec une structure préscolaire", created_by),
+        _milestone(child, "Préparer l'entrée au primaire", 5, "Inscription à l'école primaire, vers 6 ans",
+                   "Inscription à l'école primaire à préparer avec la famille", created_by),
+    ]
+    JourneyStep.objects.bulk_create(([first] if first else []) + steps)
+
+
+def schedule_reminder(step: JourneyStep, channel=Reminder.Channel.APP):
+    """Rappel la veille, message discret (ne révèle ni l'enfant ni le motif)."""
+    if not step.date:
+        return None
+    return Reminder.objects.create(
+        child=step.child, step=step, remind_on=step.date - timedelta(days=1), channel=channel,
+        message="Rappel NUNYA KIDS : un rendez-vous est prévu demain. Ouvrez l'application pour les détails.",
+    )
+
+
+@transaction.atomic
+def create_referral(*, child: Child, from_structure, to_structure, reason: str, user) -> Referral:
+    referral = Referral.objects.create(
+        reference=Referral.next_reference(), child=child, from_structure=from_structure,
+        to_structure=to_structure, reason=reason, created_by=user, consent_recorded=True,
+    )
+    JourneyStep.objects.create(
+        child=child, title=f"Orientation vers {to_structure.name}", category=Category.ORIENTATION,
+        status=JourneyStep.Status.UPCOMING, place=to_structure.name,
+        note="Fiche minimale partagée avec votre accord", confirmed_by_professional=True,
+        created_by=user, referral=referral,
+    )
+    Reminder.objects.create(
+        child=child, remind_on=date.today(), channel=Reminder.Channel.APP,
+        message="Nouvelle orientation disponible dans NUNYA KIDS : consultez où vous rendre.",
+    )
+    log_access(user, "create", "referral", referral.reference)
+    return referral
+
+
+TRANSITIONS = {
+    "receive": (Referral.Status.CREATED, Referral.Status.RECEIVED, "received_at"),
+    "confirm": (Referral.Status.RECEIVED, Referral.Status.CONFIRMED, "confirmed_at"),
+    "close": (Referral.Status.CONFIRMED, Referral.Status.CLOSED, "closed_at"),
+}
+
+
+@transaction.atomic
+def advance_referral(referral: Referral, action: str, user) -> Referral:
+    expected, new_status, stamp = TRANSITIONS[action]
+    if action == "confirm" and referral.status == Referral.Status.CREATED:
+        # Le service peut confirmer directement l'accueil : on enregistre aussi la réception.
+        referral.received_at = timezone.now()
+    elif referral.status != expected:
+        raise ValueError(f"Transition impossible depuis le statut {referral.get_status_display()}")
+    referral.status = new_status
+    setattr(referral, stamp, timezone.now())
+    referral.save()
+    step = getattr(referral, "step", None)
+    if step and new_status in (Referral.Status.CONFIRMED, Referral.Status.CLOSED):
+        step.status = JourneyStep.Status.DONE
+        step.date = step.date or date.today()
+        step.note = "Prise en charge confirmée par le service destinataire"
+        step.save()
+    log_access(user, action, "referral", referral.reference)
+    return referral
+
+
+JOURNEY_TEMPLATE = [
+    {"n": 1, "title": "Grossesse", "desc": "Suivi et informations utiles aux futurs parents",
+     "period": "Avant la naissance", "actors": "Parents · centre de santé", "min": -9, "max": 0},
+    {"n": 2, "title": "Naissance et premiers jours", "desc": "Rendez-vous et conseils selon le calendrier officiel",
+     "period": "0 – 1 mois", "actors": "Parents · centre de santé", "min": 0, "max": 1},
+    {"n": 3, "title": "Première et deuxième années",
+     "desc": "Consultations, vaccinations selon le calendrier officiel, nutrition, éveil",
+     "period": "1 mois – 2 ans", "actors": "Parents · santé · agents communautaires", "min": 1, "max": 24},
+    {"n": 4, "title": "Éveil et stimulation", "desc": "Activités d'éveil à la maison ou dans une structure",
+     "period": "2 – 3 ans", "actors": "Parents · structures préscolaires", "min": 24, "max": 36},
+    {"n": 5, "title": "Préscolaire",
+     "desc": "Orientation et prise en charge confirmée par la structure",
+     "period": "3 – 5 ans", "actors": "Parents · préscolaire · services sociaux", "min": 36, "max": 60},
+    {"n": 6, "title": "Préparation à l'entrée au primaire",
+     "desc": "Inscription à l'école primaire et passage de relais avec la structure préscolaire",
+     "period": "5 – 6 ans", "actors": "Parents · préscolaire · école", "min": 60, "max": 72},
+]
+
+
+# --------------------------------------------------------------------------- historique
+def add_history(obj, status, user=None, note="", at=None):
+    obj.history = list(obj.history or []) + [{
+        "status": status, "at": (at or timezone.now()).isoformat(),
+        "by": (user.display_name or user.username) if user else "", "note": note[:240],
+    }]
+
+
+def remind(child, message, step=None, on=None):
+    """Rappel ou notification discrète : jamais de donnée sensible dans le texte."""
+    return Reminder.objects.create(child=child, step=step, remind_on=on or date.today(),
+                                   channel=Reminder.Channel.SMS if child.parent.sms_reminders else Reminder.Channel.APP,
+                                   message=message)
+
+
+# --------------------------------------------------------------------------- naissance et état civil
+@transaction.atomic
+def record_birth(*, child: Child, birth_date, first_name: str, birth_place: str, user, mairie=None) -> BirthRecord:
+    """Le centre de santé déclare la naissance : le profil de grossesse devient le profil de l'enfant
+    (même dossier, parcours continu) et une fiche est préparée pour la mairie."""
+    was_pregnancy = child.is_pregnancy
+    child.stage = Child.Stage.NE
+    child.birth_date = birth_date
+    if first_name:
+        child.first_name = first_name
+    child.save()
+    S = JourneyStep.Status
+    if was_pregnancy:
+        now = timezone.now()
+        child.steps.filter(category=Category.NAISSANCE).update(title="Naissance", status=S.DONE, date=birth_date,
+                                                                note="Naissance déclarée par le centre de santé",
+                                                                updated_at=now)
+        child.steps.filter(category=Category.PRENATAL, status__in=[S.TO_PLAN, S.UPCOMING, S.CONFIRMED]).update(
+            status=S.CANCELLED, note="Clôturé à la naissance", updated_at=now)
+        build_default_journey(child, created_by=user, after_birth=True)
+    # Une seule étape « état civil » ouverte : celle que suit désormais le dossier transmis à la mairie
+    child.steps.filter(category=Category.ETAT_CIVIL).exclude(status=S.DONE).delete()
+    record = BirthRecord.objects.create(
+        reference=BirthRecord.next_reference(), child=child, health_structure=user.structure, mairie=mairie,
+        birth_date=birth_date, birth_place=birth_place, parent_name=str(child.parent), created_by=user,
+        status=BirthRecord.Status.REGISTERED,
+    )
+    add_history(record, record.status, user, "Fiche créée par le centre de santé")
+    record.save()
+    JourneyStep.objects.create(child=child, title="Enregistrement de la naissance à la mairie", category=Category.ETAT_CIVIL,
+                               status=S.UPCOMING, note="Démarche préparée par le centre de santé", priority=JourneyStep.Priority.HAUTE,
+                               confirmed_by_professional=True, created_by=user, structure=mairie)
+    if mairie:
+        transmit_birth(record, user)
+    log_access(user, "create", "birth", record.reference)
+    return record
+
+
+def transmit_birth(record: BirthRecord, user, mairie=None):
+    if mairie:
+        record.mairie = mairie
+    if not record.mairie:
+        raise ValueError("Choisissez la mairie destinataire.")
+    record.status = BirthRecord.Status.SENT
+    add_history(record, record.status, user, f"Transmise à {record.mairie.name}")
+    record.save()
+    remind(record.child, "Votre démarche d'enregistrement de naissance a avancé : consultez NUNYA KIDS.")
+
+
+# action mairie → (statuts de départ autorisés, nouveau statut)
+BIRTH_TRANSITIONS = {
+    "receive": ({"SENT"}, "RECEIVED"),
+    "request_info": ({"SENT", "RECEIVED", "PROCESSING"}, "INCOMPLETE"),
+    "process": ({"SENT", "RECEIVED", "INCOMPLETE"}, "PROCESSING"),
+    "confirm": ({"RECEIVED", "PROCESSING"}, "CONFIRMED"),
+    "close": ({"CONFIRMED"}, "CLOSED"),
+}
+
+
+@transaction.atomic
+def advance_birth(record: BirthRecord, action: str, user, note=""):
+    allowed, new = BIRTH_TRANSITIONS[action]
+    if record.status not in allowed:
+        raise ValueError(f"Action impossible depuis le statut « {record.get_status_display()} ».")
+    if action == "request_info":
+        if len(note.strip()) < 5:
+            raise ValueError("Précisez les informations ou pièces à fournir.")
+        record.missing_info = note.strip()
+    record.status = new
+    add_history(record, new, user, note)
+    record.save()
+    step = record.child.steps.filter(category=Category.ETAT_CIVIL).first()
+    if step:
+        if new == "CONFIRMED":
+            step.status, step.date, step.note = JourneyStep.Status.DONE, date.today(), "Enregistrement confirmé par la mairie"
+        elif new == "INCOMPLETE":
+            step.note = "Informations demandées par la mairie : " + record.missing_info
+        step.save()
+    if new in ("INCOMPLETE", "CONFIRMED"):
+        remind(record.child, "Votre démarche d'enregistrement de naissance a avancé : consultez NUNYA KIDS.")
+    log_access(user, action, "birth", record.reference)
+    return record
+
+
+def parent_completed_birth(record: BirthRecord, user, note=""):
+    if record.status != BirthRecord.Status.INCOMPLETE:
+        raise ValueError("Aucune information n'est demandée pour ce dossier.")
+    record.status = BirthRecord.Status.PROCESSING
+    add_history(record, record.status, user, "Informations fournies par la famille. " + note)
+    record.save()
+
+
+# --------------------------------------------------------------------------- demandes des familles
+def create_request(*, parent, to_structure: Structure, kind, category, child=None, message="", contact="", step=None,
+                   wants_new_appointment=False) -> ServiceRequest:
+    req = ServiceRequest.objects.create(
+        reference=ServiceRequest.next_reference(), kind=kind, parent=parent, child=child, to_structure=to_structure,
+        step=step, category=category, message=message, contact=contact, wants_new_appointment=wants_new_appointment,
+    )
+    add_history(req, req.status, parent, "Demande envoyée par la famille")
+    req.save()
+    return req
+
+
+REQUEST_TRANSITIONS = {
+    "receive": ({"NEW"}, "RECEIVED"),
+    "progress": ({"NEW", "RECEIVED"}, "IN_PROGRESS"),
+    "resolve": ({"NEW", "RECEIVED", "IN_PROGRESS"}, "RESOLVED"),
+    "close": ({"RESOLVED"}, "CLOSED"),
+}
+
+
+def advance_request(req: ServiceRequest, action: str, user, reply=""):
+    allowed, new = REQUEST_TRANSITIONS[action]
+    if req.status not in allowed:
+        raise ValueError(f"Action impossible depuis le statut « {req.get_status_display()} ».")
+    if reply.strip():
+        req.reply = reply.strip()[:400]
+    req.status = new
+    add_history(req, new, user, reply)
+    req.save()
+    if req.child and new in ("IN_PROGRESS", "RESOLVED"):
+        remind(req.child, "Une de vos demandes a avancé : consultez NUNYA KIDS.")
+    log_access(user, action, "request", req.reference)
+    return req
+
+
+# --------------------------------------------------------------------------- régularisation d'un événement
+@transaction.atomic
+def regularize_step(step: JourneyStep, outcome: str, user, reason="", want_new=False):
+    """Réponse de la famille à un événement dont la date est passée sans confirmation.
+    outcome : done | not_done | reschedule. Ton bienveillant, aucune pénalité."""
+    S = JourneyStep.Status
+    req = None
+    if outcome == "done":
+        step.status = S.DONE
+        step.note = "Réalisé (confirmé par la famille)"
+    elif outcome in ("not_done", "reschedule"):
+        step.status = S.NOT_DONE if outcome == "not_done" else S.POSTPONED
+        step.note = ("Non effectué" if outcome == "not_done" else "Nouveau rendez-vous demandé") + (f" — {reason}" if reason else "")
+        if step.structure and (want_new or outcome == "reschedule"):
+            req = create_request(parent=user, to_structure=step.structure, kind=ServiceRequest.Kind.REGULARISATION,
+                                 category=step.title, child=step.child, step=step, message=reason,
+                                 wants_new_appointment=True)
+    else:
+        raise ValueError("Choix inconnu.")
+    step.save()
+    step.reminders.filter(is_read=False).update(is_read=True, updated_at=timezone.now())
+    return req
+
+
+# --------------------------------------------------------------------------- messagerie
+def propose_appointment(conv: Conversation, user, *, title, category, date_, time_=None, place="") -> JourneyStep:
+    """Le professionnel fixe un rendez-vous dans la conversation : il est ajouté à l'agenda de la famille."""
+    if not conv.child:
+        raise ValueError("Cette conversation n'est rattachée à aucun profil.")
+    step = JourneyStep.objects.create(
+        child=conv.child, title=title, category=category, status=JourneyStep.Status.UPCOMING, date=date_, time=time_,
+        place=place or user.structure.name, note=f"Fixé par {user.structure.name} via la messagerie",
+        confirmed_by_professional=True, created_by=user, structure=user.structure, priority=JourneyStep.Priority.HAUTE,
+    )
+    if date_ > date.today():
+        schedule_reminder(step, Reminder.Channel.SMS if conv.parent.sms_reminders else Reminder.Channel.APP)
+    when = date_.strftime("%d/%m/%Y") + (f" à {time_.strftime('%H:%M')}" if time_ else "")
+    Message.objects.create(conversation=conv, sender=user, from_family=False, kind=Message.Kind.APPOINTMENT, step=step,
+                           body=f"Rendez-vous ajouté à votre agenda : {title}, le {when}, lieu : {step.place}.")
+    conv.updated_at = timezone.now()
+    conv.save(update_fields=["updated_at"])
+    log_access(user, "create", "appointment", conv.child.code)
+    return step
