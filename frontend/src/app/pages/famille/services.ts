@@ -7,7 +7,7 @@ import { ApiService, errorMessage } from '../../core/api.service';
 import { SpeechService } from '../../core/assistant/speech.service';
 import { BirthRecord, Content, RequestKind, ServiceRequest, Step, Structure } from '../../core/models';
 import { Icon } from '../../shared/icon';
-import { Empty, Modal, PageHeader, StatusBadge, ToastService, todayIso } from '../../shared/ui';
+import { DateBlock, Empty, Modal, PageHeader, StatusBadge, ToastService, todayIso } from '../../shared/ui';
 import { EventRow } from './events';
 import { FamilyStore } from './family.store';
 
@@ -42,16 +42,16 @@ export class ChildSwitch {
       <div class="card tip-card">
         <h4>{{ t.title }}</h4><p>{{ t.summary }}</p>
         @if (open() === t.id) { <div class="tip-body">{{ t.body }}</div> }
-        <div class="tip-meta row" style="gap:6px;flex-wrap:wrap">
+        <div class="tip-meta">
           <button class="btn btn-secondary btn-sm" [attr.aria-expanded]="open() === t.id" (click)="open.set(open() === t.id ? null : t.id)">{{ open() === t.id ? 'Réduire' : 'Lire' }}</button>
           @if (speech.canSpeak) {
             <button class="btn btn-secondary btn-sm audio-btn" (click)="read(t)">
               <nk-icon [name]="reading() === t.id ? 'stop' : 'audio'" [size]="13" />{{ reading() === t.id ? 'Arrêter' : 'Écouter' }}</button>
           }
-          @if (t.is_demo) { <span class="badge badge-info">Contenu de démonstration</span> }
+          @if (t.is_demo) { <span class="demo-note">Contenu de démonstration</span> }
         </div>
       </div>
-    } @empty { <div class="card" style="grid-column:1/-1"><nk-empty [text]="emptyText()" icon="book" /></div> }
+    } @empty { <div class="card span-all"><nk-empty [text]="emptyText()" icon="book" /></div> }
   </div>`,
 })
 export class ContentCards implements OnDestroy {
@@ -94,7 +94,7 @@ abstract class FamilyServiceBase {
 // =========================================================================== santé
 @Component({
   selector: 'nk-family-sante',
-  imports: [DatePipe, FormsModule, RouterLink, Icon, PageHeader, StatusBadge, Empty, EventRow, ChildSwitch],
+  imports: [DateBlock, DatePipe, FormsModule, RouterLink, Icon, PageHeader, StatusBadge, Empty, EventRow, ChildSwitch],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
   <nk-page-header title="Santé" [subtitle]="child()?.stage === 'GROSSESSE' ? 'Suivi de grossesse avec la sage-femme et le centre de santé' : 'Consultations, naissance et état civil'">
@@ -110,16 +110,16 @@ abstract class FamilyServiceBase {
         <nk-empty [text]="child()?.stage === 'GROSSESSE' ? 'Aucune consultation datée. La sage-femme fixe la prochaine date : elle apparaîtra ici avec un rappel.' : 'Aucune consultation datée. Le centre de santé fixe la prochaine date.'" icon="calendar" />
       }
       @if (toPlan().length) {
-        <div class="card-header" style="border-top:1px solid var(--border)"><span class="card-title">À planifier</span></div>
+        <div class="card-header card-sub"><span class="card-title">À planifier</span></div>
         @for (s of toPlan(); track s.id) {
-          <div class="list-row"><span class="date-pill">À fixer</span>
+          <div class="list-row"><nk-date />
             <div class="grow"><div class="list-title">{{ s.title }}</div><div class="list-sub">{{ s.note }}</div></div></div>
         }
       }
       @if (past().length) {
-        <div class="card-header" style="border-top:1px solid var(--border)"><span class="card-title">Historique</span></div>
+        <div class="card-header card-sub"><span class="card-title">Historique</span></div>
         @for (s of past(); track s.id) {
-          <div class="list-row"><span class="date-pill">{{ s.date | date: 'd MMM y' }}</span>
+          <div class="list-row"><nk-date [date]="s.date" />
             <div class="grow"><div class="list-title">{{ s.title }}</div><div class="list-sub">{{ s.place || s.note }}</div></div>
             <nk-status [status]="s.status" [label]="s.status_label" /></div>
         }
@@ -131,7 +131,7 @@ abstract class FamilyServiceBase {
         <div class="card-header"><span class="card-title">Enregistrement de la naissance</span>
           @if (record()) { <nk-status [status]="record()!.status" [label]="record()!.status_label" /> }</div>
         @if (record(); as r) {
-          <div class="card-pad stack" style="gap:10px">
+          <div class="card-pad stack tight">
             <div class="small muted">Dossier {{ r.reference }} · préparé par {{ r.health_structure.name }}{{ r.mairie ? ' · ' + r.mairie.name : '' }}</div>
             @if (r.status === 'INCOMPLETE') {
               <div class="alert alert-warn"><nk-icon name="clipboard" [size]="16" />
@@ -150,7 +150,7 @@ abstract class FamilyServiceBase {
         } @else {
           <nk-empty text="Aucun dossier d'enregistrement dans NUNYA KIDS pour ce profil. Rapprochez-vous du centre de santé ou de la mairie." icon="clipboard" />
         }
-        <div class="card-pad small muted" style="padding-top:0">Ce suivi n'est pas un acte officiel d'état civil.
+        <div class="card-pad small muted">Ce suivi n'est pas un acte officiel d'état civil.
           L'acte de naissance est délivré par la mairie selon la procédure en vigueur.</div>
       </div>
       <div class="alert alert-info"><nk-icon name="info" [size]="18" />
@@ -203,7 +203,7 @@ export class FamilySantePage extends FamilyServiceBase {
 // =========================================================================== vaccination
 @Component({
   selector: 'nk-family-vaccination',
-  imports: [DatePipe, Icon, PageHeader, StatusBadge, Empty, EventRow, ChildSwitch],
+  imports: [DateBlock, Icon, PageHeader, StatusBadge, Empty, EventRow, ChildSwitch],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
   <nk-page-header title="Vaccination" subtitle="Les dates sont fixées par le centre de santé, selon le calendrier officiel" />
@@ -222,7 +222,7 @@ export class FamilySantePage extends FamilyServiceBase {
     <div class="card">
       <div class="card-header"><span class="card-title">Vaccinations réalisées (déclarées dans l'application)</span></div>
       @for (s of past(); track s.id) {
-        <div class="list-row"><span class="date-pill">{{ s.date | date: 'd MMM y' }}</span>
+        <div class="list-row"><nk-date [date]="s.date" />
           <div class="grow"><div class="list-title">{{ s.title }}</div><div class="list-sub">{{ s.place }}</div></div>
           <nk-status [status]="s.status" [label]="s.status_label" /></div>
       } @empty { <nk-empty text="Aucune vaccination enregistrée pour le moment." icon="check" /> }
@@ -278,7 +278,7 @@ export class FamilyNutritionPage extends FamilyServiceBase {
 /** Formulaire d'envoi d'une demande + liste des demandes de la famille. */
 @Component({
   selector: 'nk-request-box',
-  imports: [DatePipe, FormsModule, StatusBadge, Empty],
+  imports: [DateBlock, FormsModule, StatusBadge, Empty],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { style: 'display:block' },
   template: `
@@ -303,7 +303,7 @@ export class FamilyNutritionPage extends FamilyServiceBase {
     <div class="card">
       <div class="card-header"><span class="card-title">Mes demandes</span></div>
       @for (r of mine(); track r.id) {
-        <div class="list-row"><span class="date-pill">{{ r.created_at | date: 'd MMM' }}</span>
+        <div class="list-row"><nk-date [date]="r.created_at" />
           <div class="grow"><div class="list-title">{{ r.category }}</div>
             <div class="list-sub">{{ r.to_structure.name }} · {{ r.reference }}</div>
             @if (r.reply) { <div class="list-sub"><b>Réponse :</b> {{ r.reply }}</div> }</div>
@@ -376,7 +376,7 @@ export class FamilySocialPage {
   <h2 class="section-h">S'informer</h2>
   <nk-content-cards [items]="info()" emptyText="Contenus en cours de validation." />
   <h2 class="section-h">Être orienté vers le service social</h2>
-  <p class="small muted" style="margin-top:-6px">Cette demande d'orientation n'est pas un signalement officiel : un professionnel du service social
+  <p class="small muted">Cette demande d'orientation n'est pas un signalement officiel : un professionnel du service social
     vous recontacte pour vous écouter et vous orienter.</p>
   <nk-request-box kind="PROTECTION" formTitle="Demander une orientation" [categories]="cats" />`,
 })
@@ -390,7 +390,7 @@ export class FamilyProtectionPage {
 // =========================================================================== préscolaire
 @Component({
   selector: 'nk-family-prescolaire',
-  imports: [DatePipe, FormsModule, Icon, Modal, PageHeader, StatusBadge, Empty],
+  imports: [DateBlock, FormsModule, Icon, Modal, PageHeader, StatusBadge, Empty],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
   <nk-page-header title="Préscolaire et crèches" subtitle="Trouver une structure d'accueil et demander une inscription" />
@@ -402,7 +402,7 @@ export class FamilyProtectionPage {
   <div class="content-grid">
     @for (s of visible(); track s.id) {
       <div class="card tip-card">
-        <div class="row"><span class="tile" style="width:40px;height:40px;margin:0"><nk-icon [name]="s.kind === 'CRECHE' ? 'baby' : 'school'" [size]="20" /></span>
+        <div class="row"><span class="tile"><nk-icon [name]="s.kind === 'CRECHE' ? 'baby' : 'school'" [size]="20" /></span>
           <span class="spacer"></span><span class="badge badge-neutral">{{ s.kind_label }}</span></div>
         <h4>{{ s.name }}</h4>
         <p>{{ s.area }} · {{ s.address_hint }}</p>
@@ -412,14 +412,14 @@ export class FamilyProtectionPage {
         </ul>
         <div class="tip-meta"><button class="btn btn-primary btn-sm" [disabled]="!born().length" (click)="ask(s)">Demander une inscription</button></div>
       </div>
-    } @empty { <div class="card" style="grid-column:1/-1"><nk-empty text="Aucune structure dans le répertoire." icon="school" /></div> }
+    } @empty { <div class="card span-all"><nk-empty text="Aucune structure dans le répertoire." icon="school" /></div> }
   </div>
   @if (!born().length) { <p class="small muted">Les demandes d'inscription concernent un enfant déjà né.</p> }
 
   <div class="card">
     <div class="card-header"><span class="card-title">Mes demandes d'inscription</span></div>
     @for (r of mine(); track r.id) {
-      <div class="list-row"><span class="date-pill">{{ r.created_at | date: 'd MMM' }}</span>
+      <div class="list-row"><nk-date [date]="r.created_at" />
         <div class="grow"><div class="list-title">{{ r.to_structure.name }}</div>
           <div class="list-sub">{{ r.category }}{{ r.child_first_name ? ' · ' + r.child_first_name : '' }}</div>
           @if (r.reply) { <div class="list-sub"><b>Réponse :</b> {{ r.reply }}</div> }</div>

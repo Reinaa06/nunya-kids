@@ -5,7 +5,7 @@ import { RouterLink } from '@angular/router';
 import { ApiService, errorMessage } from '../../core/api.service';
 import { AuthService } from '../../core/auth.service';
 import { ProDashboard, ServiceRequest } from '../../core/models';
-import { Empty, Modal, PageHeader, Stat, StatusBadge, ToastService } from '../../shared/ui';
+import { DateBlock, Empty, Modal, PageHeader, Stat, StatusBadge, ToastService } from '../../shared/ui';
 
 type ReqAction = 'receive' | 'progress' | 'resolve' | 'close';
 const NEXT: Record<string, { a: ReqAction; l: string; primary?: boolean; reply?: boolean }[]> = {
@@ -18,15 +18,15 @@ const NEXT: Record<string, { a: ReqAction; l: string; primary?: boolean; reply?:
 /** Demandes reçues des familles : accompagnement social, orientation, inscriptions, nouveaux rendez-vous. */
 @Component({
   selector: 'nk-pro-requests',
-  imports: [DatePipe, FormsModule, RouterLink, Modal, PageHeader, Stat, StatusBadge, Empty],
+  imports: [DateBlock, DatePipe, FormsModule, RouterLink, Modal, PageHeader, Stat, StatusBadge, Empty],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
   <nk-page-header title="Demandes des familles" [subtitle]="(auth.user()?.structure?.name ?? '') + ' · seules les demandes adressées à votre structure'" />
   <div class="stats-grid">
-    <nk-stat label="Nouvelles" color="blue" [value]="count('NEW')" sub="à prendre en compte" />
-    <nk-stat label="En cours" color="ind" [value]="count('RECEIVED') + count('IN_PROGRESS')" sub="reçues ou prises en charge" />
-    <nk-stat label="Traitées" color="green" [value]="count('RESOLVED') + count('CLOSED')" sub="réponse envoyée" />
-    <nk-stat label="Messages non lus" color="teal" [value]="dash()?.stats?.['unread_messages'] ?? 0" sub="dans la messagerie" />
+    <nk-stat label="Nouvelles" [value]="count('NEW')" sub="à prendre en compte" />
+    <nk-stat label="En cours" [value]="count('RECEIVED') + count('IN_PROGRESS')" sub="reçues ou prises en charge" />
+    <nk-stat label="Traitées" [value]="count('RESOLVED') + count('CLOSED')" sub="réponse envoyée" />
+    <nk-stat label="Messages non lus" [value]="dash()?.stats?.['unread_messages'] ?? 0" sub="dans la messagerie" />
   </div>
   <div class="filters">
     @for (k of kinds(); track k.v) { <button class="chip" [class.sel]="kind() === k.v" (click)="kind.set(k.v)">{{ k.l }}</button> }
@@ -36,7 +36,7 @@ const NEXT: Record<string, { a: ReqAction; l: string; primary?: boolean; reply?:
   <div class="card">
     @for (r of visible(); track r.id) {
       <div class="list-row">
-        <span class="date-pill">{{ r.created_at | date: 'd MMM' }}</span>
+        <nk-date [date]="r.created_at" />
         <div class="grow">
           <div class="list-title">{{ r.kind_label }} · {{ r.category }}</div>
           <div class="list-sub">{{ r.reference }}{{ r.parent_name ? ' · ' + r.parent_name : '' }}{{ r.child ? ' · ' + (r.child_first_name ? r.child_first_name + ', ' : '') + r.child.label + ' (' + r.child.age_label + ')' : '' }}</div>

@@ -89,7 +89,7 @@ const STORIES: Story[] = [
         <button class="btn btn-secondary" [disabled]="page() === s.pages.length - 1" (click)="go(1)">Suivante</button>
       </div>
       @if (page() === s.pages.length - 1) {
-        <div class="alert alert-success" style="margin:0 16px 16px"><nk-icon name="smile" [size]="18" /><span><b>À faire ensemble :</b> {{ s.activity }}</span></div>
+        <div class="alert alert-success inset mb-4"><nk-icon name="smile" [size]="18" /><span><b>À faire ensemble :</b> {{ s.activity }}</span></div>
       }
     </div>
   } @else {
@@ -98,10 +98,10 @@ const STORIES: Story[] = [
         <button class="card tip-card story-card" (click)="open(s)">
           <div class="story-thumb" aria-hidden="true" [innerHTML]="art(s.pages[0].scene)"></div>
           <h4>{{ s.title }}</h4><p>{{ s.summary }}</p>
-          <div class="tip-meta row" style="gap:6px"><span class="badge badge-neutral">{{ s.category }}</span>
+          <div class="tip-meta"><span class="badge badge-neutral">{{ s.category }}</span>
             <span class="badge badge-info">{{ ageText(s) }}</span><span class="badge badge-success">Lu à voix haute</span></div>
         </button>
-      } @empty { <div class="card" style="grid-column:1/-1"><nk-empty text="Aucune histoire pour ce filtre." icon="sun" /></div> }
+      } @empty { <div class="card span-all"><nk-empty text="Aucune histoire pour ce filtre." icon="sun" /></div> }
     </div>
     @if (demo) { <p class="small muted">Histoires originales écrites pour le prototype · contenus de démonstration à faire valider. D'autres histoires,
       en français et en langues nationales, pourront être ajoutées avec des partenaires.</p> }

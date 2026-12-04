@@ -29,7 +29,7 @@ import { FamilyStore } from './famille/family.store';
     <div class="card msg-list">
       @for (c of convs(); track c.id) {
         <button class="msg-item" [class.sel]="c.id === current()?.id" (click)="select(c)">
-          <span class="tile" style="width:38px;height:38px;margin:0;border-radius:10px"><nk-icon [name]="family ? kindIcon(c.structure.kind) : 'family'" [size]="18" /></span>
+          <span class="tile tile-sm"><nk-icon [name]="family ? kindIcon(c.structure.kind) : 'family'" [size]="18" /></span>
           <span class="grow">
             <span class="list-title">{{ family ? c.structure.name : c.family_name }}</span>
             <span class="list-sub">{{ c.subject }}{{ !family && c.child ? ' · ' + c.child.label + ' · ' + c.child.age_label : '' }}</span>
@@ -56,7 +56,7 @@ import { FamilyStore } from './famille/family.store';
             <div class="bubble" [class.mine]="m.from_family === family" [class.appt]="m.kind === 'APPOINTMENT'">
               @if (m.kind === 'APPOINTMENT') { <b><nk-icon name="calendar" [size]="13" /> Rendez-vous ajouté à l'agenda</b> }
               <span>{{ m.body }}</span>
-              @if (m.kind === 'APPOINTMENT' && family) { <a class="link small" routerLink="/famille/rendez-vous">Voir mon agenda →</a> }
+              @if (m.kind === 'APPOINTMENT' && family) { <a class="link small" routerLink="/famille/rendez-vous">Voir mon agenda</a> }
               <small>{{ m.sender_name }} · {{ m.created_at | date: 'd MMM, HH:mm' }}</small>
             </div>
           }
@@ -66,7 +66,7 @@ import { FamilyStore } from './famille/family.store';
           <textarea id="msgtxt" name="txt" rows="2" [(ngModel)]="draft" placeholder="Écrire un message…" (keydown.enter)="enter($event, c)"></textarea>
           <button class="btn btn-primary" type="submit" [disabled]="busy() || !draft.trim()">Envoyer</button>
         </form>
-        <p class="small muted" style="padding:0 16px 12px">{{ family
+        <p class="small muted msg-note">{{ family
           ? 'Ce sont les professionnels qui vous répondent. Pas d’informations médicales détaillées ici : en cas d’urgence, rendez-vous au centre de santé.'
           : 'Répondez sans donnée médicale détaillée. Chaque ouverture de conversation est journalisée.' }}</p>
       } @else {

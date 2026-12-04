@@ -18,7 +18,7 @@ export const DEFAULT_PREFS: DisplayPrefs = { theme: 'clair', text: '100', spacin
 
 /**
  * Préférences d'affichage (thème, taille et espacement du texte, animations).
- * Appliquées sous forme d'attributs sur <html> (voir la fin de styles.css)
+ * Appliquées sous forme d'attributs sur <html> (voir styles.css)
  * et conservées dans le navigateur entre les sessions.
  */
 @Injectable({ providedIn: 'root' })
@@ -37,7 +37,7 @@ export class AccessibilityService {
       if (p.motion === 'systeme') root.removeAttribute('data-motion');
       else root.setAttribute('data-motion', p.motion);
       const meta = this.doc.querySelector('meta[name="theme-color"]');
-      meta?.setAttribute('content', p.theme === 'sombre' ? '#0F1B23' : p.theme === 'contraste' ? '#00315C' : '#17476F');
+      meta?.setAttribute('content', getComputedStyle(root).getPropertyValue('--navy').trim());
       try {
         localStorage.setItem(KEY, JSON.stringify(p));
       } catch {

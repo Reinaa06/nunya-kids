@@ -6,7 +6,7 @@ import { ApiService, errorMessage } from '../../core/api.service';
 import { AuthService } from '../../core/auth.service';
 import { Category, ProDashboard, Referral, Step, Structure } from '../../core/models';
 import { Icon } from '../../shared/icon';
-import { Empty, Modal, PageHeader, Stat, StatusBadge, ToastService, todayIso } from '../../shared/ui';
+import { DateBlock, Empty, Modal, PageHeader, Stat, StatusBadge, ToastService, todayIso } from '../../shared/ui';
 import { CATEGORY_OPTIONS } from '../famille/journey';
 
 // =========================================================================== orientations (centre de santé)
@@ -17,21 +17,21 @@ import { CATEGORY_OPTIONS } from '../famille/journey';
   template: `
   <nk-page-header title="Orientations" [subtitle]="(auth.user()?.structure?.name ?? '') + ' · vous ne voyez que les orientations qui vous concernent'" />
   <div class="stats-grid">
-    <nk-stat label="Créées" color="blue" [value]="s()['sent_month']" sub="ce mois-ci" />
-    <nk-stat label="Reçues" color="teal" [value]="s()['sent_received']" sub="par le service destinataire" />
-    <nk-stat label="Confirmées" color="green" [value]="s()['sent_confirmed']" sub="prise en charge confirmée" />
-    <nk-stat label="À relancer" color="ind" [value]="s()['sent_to_follow_up']" sub="sans retour depuis 3 jours" />
+    <nk-stat label="Créées" [value]="s()['sent_month']" sub="ce mois-ci" />
+    <nk-stat label="Reçues" [value]="s()['sent_received']" sub="par le service destinataire" />
+    <nk-stat label="Confirmées" [value]="s()['sent_confirmed']" sub="prise en charge confirmée" />
+    <nk-stat label="À relancer" [value]="s()['sent_to_follow_up']" sub="sans retour depuis 3 jours" />
   </div>
   <div class="card">
     <div class="card-header"><span class="card-title">Liste des orientations</span>
       <div class="filters">@for (f of filters; track f.v) {
         <button class="chip" [class.sel]="filter() === f.v" (click)="filter.set(f.v)">{{ f.l }}</button> }</div></div>
     <div class="card-body"><table>
-      <thead><tr><th>Réf.</th><th>Enfant</th><th>Orienté vers</th><th class="hide-sm">Motif</th><th>Créée le</th><th>Statut</th><th></th></tr></thead>
+      <thead><tr><th>Réf.</th><th>Enfant</th><th>Orienté vers</th><th>Motif</th><th>Créée le</th><th>Statut</th><th></th></tr></thead>
       <tbody>
         @for (r of visible(); track r.id) {
           <tr><td class="mono">{{ r.reference }}</td><td>{{ r.child.label }} · {{ r.child.age_label }}</td>
-            <td>{{ r.to_structure.name }}</td><td class="hide-sm">{{ r.reason }}</td>
+            <td>{{ r.to_structure.name }}</td><td>{{ r.reason }}</td>
             <td>{{ r.created_at | date: 'd MMM' }}</td><td><nk-status [status]="r.status" /></td>
             <td><button class="btn btn-ghost btn-sm" (click)="detail.set(r)">Voir</button></td></tr>
         } @empty { <tr><td colspan="7"><nk-empty text="Aucune orientation." /></td></tr> }
@@ -51,7 +51,7 @@ import { CATEGORY_OPTIONS } from '../famille/journey';
             <textarea id="o3" name="reason" [(ngModel)]="form.reason" maxlength="160" required></textarea>
             <span class="small muted">{{ form.reason.length }}/160 caractères</span></div>
         </div>
-        @if (error()) { <div class="form-error" role="alert" style="margin-top:12px">{{ error() }}</div> }
+        @if (error()) { <div class="form-error mt-3" role="alert">{{ error() }}</div> }
         <div class="form-actions"><button type="button" class="btn btn-secondary" (click)="resetForm()">Annuler</button>
           <button class="btn btn-primary" type="submit" [disabled]="busy()"><nk-icon name="send" [size]="14" /> Envoyer l’orientation</button></div>
       </form>
@@ -74,7 +74,7 @@ import { CATEGORY_OPTIONS } from '../famille/journey';
       <div class="list-sub"><b>Enfant :</b> {{ r.child.label }} · {{ r.child.age_label }}</div>
       <div class="list-sub"><b>De :</b> {{ r.from_structure.name }} → <b>vers :</b> {{ r.to_structure.name }}</div>
       <div class="list-sub"><b>Motif :</b> {{ r.reason }}</div>
-      <div class="ref-steps" style="padding:0">
+      <div class="ref-steps flush">
         <div class="check-item"><span class="chk ok"><nk-icon name="check" [size]="13" /></span>Créée · {{ r.created_at | date: 'd MMM y, HH:mm' }}</div>
         <div class="check-item"><span class="chk" [class]="'chk ' + (r.received_at ? 'ok' : 'wait')"><nk-icon [name]="r.received_at ? 'check' : 'clock'" [size]="13" /></span>Reçue {{ r.received_at ? '· ' + (r.received_at | date: 'd MMM y, HH:mm') : '' }}</div>
         <div class="check-item"><span class="chk" [class]="'chk ' + (r.confirmed_at ? 'ok' : 'wait')"><nk-icon [name]="r.confirmed_at ? 'check' : 'clock'" [size]="13" /></span>Prise en charge confirmée {{ r.confirmed_at ? '· ' + (r.confirmed_at | date: 'd MMM y, HH:mm') : '' }}</div>
@@ -134,7 +134,7 @@ export class SanteReferralsPage {
 // =========================================================================== rendez-vous (centre de santé)
 @Component({
   selector: 'nk-sante-appointments',
-  imports: [DatePipe, FormsModule, Icon, PageHeader, StatusBadge, Empty],
+  imports: [DateBlock, FormsModule, Icon, PageHeader, StatusBadge, Empty],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
   <nk-page-header [title]="midwife ? 'Consultations prénatales' : 'Rendez-vous'" [subtitle]="midwife ? 'Rendez-vous fixés par la sage-femme · la maman reçoit un rappel discret la veille' : 'Rendez-vous fixés par le centre de santé · la famille reçoit un rappel discret la veille'" />
@@ -144,7 +144,7 @@ export class SanteReferralsPage {
         <div class="filters"><button class="chip" [class.sel]="scope() === 'today'" (click)="scope.set('today')">Aujourd'hui</button>
           <button class="chip" [class.sel]="scope() === 'all'" (click)="scope.set('all')">Tous</button></div></div>
       @for (a of visible(); track a.id) {
-        <div class="list-row"><span class="date-pill">{{ a.date | date: 'd MMM' }}@if (a.time) {<br>{{ a.time.slice(0, 5) }}}</span>
+        <div class="list-row"><nk-date [date]="a.date" [time]="a.time" />
           <div class="grow"><div class="list-title">{{ a.child_info?.label }} · {{ a.child_info?.age_label }}</div>
             <div class="list-sub">{{ a.title }}</div></div>
           @if (a.needs_regularization) { <nk-status status="TO_CONFIRM" /> } @else { <nk-status [status]="a.status" [label]="a.status_label" /> }
@@ -172,10 +172,10 @@ export class SanteReferralsPage {
           <div class="form-group"><label for="a5">Note (sans donnée médicale)</label>
             <input id="a5" name="note" [(ngModel)]="form.note" placeholder="Ex. : venir avec le carnet"></div>
         </div>
-        @if (error()) { <div class="form-error" role="alert" style="margin-top:12px">{{ error() }}</div> }
+        @if (error()) { <div class="form-error mt-3" role="alert">{{ error() }}</div> }
         <div class="form-actions"><button class="btn btn-primary" type="submit" [disabled]="busy()">Enregistrer le rendez-vous</button></div>
       </form>
-      <div class="card-pad small muted" style="padding-top:0">Le rendez-vous apparaît dans le parcours de l'enfant, marqué
+      <div class="card-pad small muted">Le rendez-vous apparaît dans le parcours de l'enfant, marqué
         « confirmé par un professionnel ». Le parent ne peut pas en modifier la date.</div>
     </div>
   </div>`,

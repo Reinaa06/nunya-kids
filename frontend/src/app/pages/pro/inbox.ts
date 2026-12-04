@@ -18,13 +18,13 @@ import { Empty, PageHeader, Stat, StatusBadge, ToastService } from '../../shared
   template: `
   <nk-page-header title="Orientations reçues" [subtitle]="(auth.user()?.structure?.name ?? '') + ' · ' + subtitle()" />
   <div class="stats-grid">
-    <nk-stat label="Reçues" color="blue" [value]="s()['in_week']" sub="ces 7 derniers jours" />
-    <nk-stat label="À confirmer" color="teal" [value]="s()['in_to_confirm']" [sub]="kind() === 'social' ? 'à examiner' : 'accueil à confirmer'" />
-    <nk-stat label="Confirmées" color="green" [value]="s()['in_confirmed']" [sub]="kind() === 'social' ? 'accompagnement ouvert' : 'enfants accueillis'" />
+    <nk-stat label="Reçues" [value]="s()['in_week']" sub="ces 7 derniers jours" />
+    <nk-stat label="À confirmer" [value]="s()['in_to_confirm']" [sub]="kind() === 'social' ? 'à examiner' : 'accueil à confirmer'" />
+    <nk-stat label="Confirmées" [value]="s()['in_confirmed']" [sub]="kind() === 'social' ? 'accompagnement ouvert' : 'enfants accueillis'" />
     @if (kind() === 'social') {
-      <nk-stat label="Consentements" color="ind" [value]="(s()['consent_rate'] ?? 100) + ' %'" sub="enregistrés avant partage" />
+      <nk-stat label="Consentements" [value]="(s()['consent_rate'] ?? 100) + ' %'" sub="enregistrés avant partage" />
     } @else {
-      <nk-stat label="Délai moyen" color="ind" [value]="s()['avg_delay_days'] !== null && s()['avg_delay_days'] !== undefined ? s()['avg_delay_days'] + ' j' : '—'" sub="création → confirmation" />
+      <nk-stat label="Délai moyen" [value]="s()['avg_delay_days'] !== null && s()['avg_delay_days'] !== undefined ? s()['avg_delay_days'] + ' j' : '—'" sub="création → confirmation" />
     }
   </div>
   <div class="card">
@@ -32,11 +32,11 @@ import { Empty, PageHeader, Stat, StatusBadge, ToastService } from '../../shared
       <div class="filters">@for (f of filters; track f.v) {
         <button class="chip" [class.sel]="filter() === f.v" (click)="filter.set(f.v)">{{ f.l }}</button> }</div></div>
     <div class="card-body"><table>
-      <thead><tr><th>Réf.</th><th>Enfant</th><th>{{ kind() === 'social' ? 'Nature de la demande' : 'Motif' }}</th><th class="hide-sm">De</th><th>Reçue le</th><th>Statut</th><th>Action</th></tr></thead>
+      <thead><tr><th>Réf.</th><th>Enfant</th><th>{{ kind() === 'social' ? 'Nature de la demande' : 'Motif' }}</th><th>De</th><th>Reçue le</th><th>Statut</th><th>Action</th></tr></thead>
       <tbody>
         @for (r of visible(); track r.id) {
           <tr><td class="mono">{{ r.reference }}</td><td>{{ r.child.label }} · {{ r.child.age_label }}</td>
-            <td>{{ r.reason }}</td><td class="hide-sm">{{ r.from_structure.name }}</td>
+            <td>{{ r.reason }}</td><td>{{ r.from_structure.name }}</td>
             <td>{{ r.created_at | date: 'd MMM' }}</td><td><nk-status [status]="r.status" /></td>
             <td>
               @switch (r.status) {
@@ -54,11 +54,11 @@ import { Empty, PageHeader, Stat, StatusBadge, ToastService } from '../../shared
       <div class="card-header"><span class="card-title">Activités d’éveil proposées</span><span class="demo-chip">Données fictives</span></div>
       <div class="checklist">
         @for (a of activities; track a.l) {
-          <div><div class="row small" style="margin-bottom:6px"><b>{{ a.l }}</b><span class="spacer"></span><span class="mono">{{ a.v }} %</span></div>
+          <div><div class="row small mb-2"><b>{{ a.l }}</b><span class="spacer"></span><span class="mono">{{ a.v }} %</span></div>
             <div class="progress"><div class="progress-bar teal" [style.width.%]="a.v"></div></div></div>
         }
       </div>
-      <div class="card-pad small muted" style="padding-top:0">Taux de participation des enfants accueillis (illustratif).</div>
+      <div class="card-pad small muted">Taux de participation des enfants accueillis (illustratif).</div>
     </div>
   }
   <div class="alert alert-info"><nk-icon name="shield" [size]="18" />
@@ -143,20 +143,20 @@ export class SharingRulesPage {
   template: `
   <nk-page-header title="Tâches du jour" subtitle="Tâches qui vous sont attribuées uniquement" />
   <div class="stats-grid">
-    <nk-stat label="Tâches du jour" color="blue" [value]="open()" [sub]="'dont ' + visits() + (visits() > 1 ? ' visites' : ' visite')" />
-    <nk-stat label="Rappels à relayer" color="teal" [value]="relays()" sub="familles sans smartphone" />
-    <nk-stat label="Terminées" color="green" [value]="done()" sub="aujourd’hui" />
-    <nk-stat label="Contenus audio" color="ind" [value]="audio()" sub="disponibles hors connexion" />
+    <nk-stat label="Tâches du jour" [value]="open()" [sub]="'dont ' + visits() + (visits() > 1 ? ' visites' : ' visite')" />
+    <nk-stat label="Rappels à relayer" [value]="relays()" sub="familles sans smartphone" />
+    <nk-stat label="Terminées" [value]="done()" sub="aujourd’hui" />
+    <nk-stat label="Contenus audio" [value]="audio()" sub="disponibles hors connexion" />
   </div>
   <div class="card">
     <div class="card-header"><span class="card-title">Mes tâches</span></div>
     <div class="card-body"><table>
-      <thead><tr><th>Famille</th><th>Tâche</th><th class="hide-sm">Type</th><th class="hide-sm">Lieu</th><th>Statut</th><th></th></tr></thead>
+      <thead><tr><th>Famille</th><th>Tâche</th><th>Type</th><th>Lieu</th><th>Statut</th><th></th></tr></thead>
       <tbody>
         @for (t of tasks(); track t.id) {
-          <tr [style.opacity]="t.status === 'DONE' ? .6 : 1"><td class="mono">Famille {{ t.family_label }}</td><td>{{ t.task }}@if (t.contact) { <br><a class="link" [href]="'tel:' + t.contact">{{ t.contact }}</a> }</td>
-            <td class="hide-sm">{{ t.kind_label }}</td><td class="hide-sm">{{ t.place }}</td><td><nk-status [status]="t.status" /></td>
-            <td>
+          <tr [class.done]="t.status === 'DONE'"><td class="mono">Famille {{ t.family_label }}</td><td>{{ t.task }}@if (t.contact) { <br><a class="link" [href]="'tel:' + t.contact">{{ t.contact }}</a> }</td>
+            <td>{{ t.kind_label }}</td><td>{{ t.place }}</td><td><nk-status [status]="t.status" /></td>
+            <td class="nowrap">
               @if (t.status === 'TODO') { <button class="btn btn-secondary btn-sm" (click)="set(t, 'PLANNED')">Planifier</button> }
               @if (t.status !== 'DONE') { <button class="btn btn-primary btn-sm" (click)="set(t, 'DONE')"><nk-icon name="check" [size]="13" /> Fait</button> }
               @else { <button class="btn btn-ghost btn-sm" (click)="set(t, 'TODO')">Rouvrir</button> }

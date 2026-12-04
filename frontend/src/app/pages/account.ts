@@ -29,16 +29,16 @@ const digits = (phone: string) => phone.replace(/\D/g, '').slice(-8);
 
   @if (setup().includes('terms') && setup().length === 1) {
     <div class="card"><div class="card-header"><span class="card-title">{{ parent() ? 'Vos données personnelles' : 'Engagement de confidentialité' }}</span></div>
-      <div class="card-pad" style="font-size:14px;line-height:1.6">
+      <div class="card-pad">
         @if (parent()) {
-          <p style="margin-bottom:12px">Les informations sur l'utilisation de vos données ont changé. <a class="link" routerLink="/donnees-personnelles" target="_blank">Les lire</a></p>
+          <p class="mb-3">Les informations sur l'utilisation de vos données ont changé. <a class="link" routerLink="/donnees-personnelles" target="_blank">Les lire</a></p>
         } @else {
           <p>Vous allez accéder à des informations sur des enfants et leurs familles. En continuant, vous vous engagez à :</p>
-          <ul style="margin:8px 0 12px;padding-left:20px"><li>consulter uniquement les dossiers utiles à votre mission ;</li>
+          <ul class="bullets"><li>consulter uniquement les dossiers utiles à votre mission ;</li>
             <li>ne communiquer ces informations à aucune autre personne ;</li>
             <li>ne prêter ni votre compte, ni votre mot de passe ;</li>
             <li>signaler tout de suite une perte de téléphone ou un accès anormal.</li></ul>
-          <p class="small muted" style="margin-bottom:12px">Vos consultations sont journalisées. Loi n° 2019-014, article 51.</p>
+          <p class="small muted mb-3">Vos consultations sont journalisées. Loi n° 2019-014, article 51.</p>
         }
         <button class="btn btn-primary" [disabled]="busy()" (click)="acceptTerms()">{{ parent() ? "J'accepte" : "Je m'engage" }}</button>
       </div></div>
@@ -49,11 +49,11 @@ const digits = (phone: string) => phone.replace(/\D/g, '').slice(-8);
       <div class="card-header"><span class="card-title">Téléphone</span>
         <span class="badge" [class]="'badge ' + (auth.user()?.phone_verified ? 'badge-success' : 'badge-warn')">{{ auth.user()?.phone_verified ? 'Vérifié' : 'Non vérifié' }}</span></div>
       <div class="card-pad">
-        <p class="small muted" style="margin:0 0 12px">{{ parent()
+        <p class="small muted mb-3">{{ parent()
           ? 'Un numéro vérifié vous permet de retrouver votre compte si vous oubliez votre mot de passe.'
           : 'Un code est envoyé à ce numéro pour confirmer vos connexions.' }}</p>
         @if (!auth.user()?.sms_available) {
-          <p class="small" style="margin:0">L'envoi de SMS n'est pas encore disponible.</p>
+          <p class="small">L'envoi de SMS n'est pas encore disponible.</p>
         } @else if (sent(); as s) {
           <form class="account-form" (ngSubmit)="confirmPhone(s)">
             <div class="form-group"><label for="ph2">Code reçu par SMS au {{ s.phone_hint }}</label>
@@ -87,7 +87,7 @@ const digits = (phone: string) => phone.replace(/\D/g, '').slice(-8);
         <input id="pw2" name="next" type="password" autocomplete="new-password" [(ngModel)]="next" required></div>
       @if (passwordError()) { <div class="form-error" role="alert">{{ passwordError() }}</div> }
       <div><button class="btn btn-primary" type="submit" [disabled]="busy()">Changer le mot de passe</button></div>
-      <p class="small muted" style="margin:0">Vos autres appareils seront déconnectés.</p>
+      <p class="small muted">Vos autres appareils seront déconnectés.</p>
     </form>
   </div>
 
@@ -118,7 +118,7 @@ const digits = (phone: string) => phone.replace(/\D/g, '').slice(-8);
   }
   @if (deleting()) {
     <nk-modal title="Effacer mon compte" (closed)="deleting.set(false)">
-      <p style="font-size:13.5px;line-height:1.6">Tout sera effacé définitivement. Si une démarche est en cours à la mairie ou dans un service, terminez-la sur place.</p>
+      <p>Tout sera effacé définitivement. Si une démarche est en cours à la mairie ou dans un service, terminez-la sur place.</p>
       <div class="form-group"><label for="del1">Votre mot de passe</label>
         <input id="del1" type="password" autocomplete="current-password" [(ngModel)]="deletePassword"></div>
       @if (deleteError()) { <div class="form-error" role="alert">{{ deleteError() }}</div> }

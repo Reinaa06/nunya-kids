@@ -1,11 +1,10 @@
-import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, effect, inject, input, output, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { ApiService, errorMessage } from '../../core/api.service';
 import { Category, Step } from '../../core/models';
 import { Icon } from '../../shared/icon';
-import { ConfirmService, Empty, Modal, PageHeader, StatusBadge, ToastService, todayIso } from '../../shared/ui';
+import { ConfirmService, DateBlock, Empty, Modal, PageHeader, StatusBadge, ToastService, todayIso } from '../../shared/ui';
 import { FamilyStore } from './family.store';
 import { de } from '../../shared/text';
 
@@ -16,12 +15,6 @@ export const CATEGORY_OPTIONS: { value: Category; label: string }[] = [
   { value: 'EVEIL', label: 'Éveil' },
   { value: 'PRESCOLAIRE', label: 'Préscolaire' },
 ];
-
-export function categoryIcon(c: string): string {
-  return ({ PROFIL: 'baby', CONSULTATION: 'heart', VACCINATION: 'shield', NUTRITION: 'leaf', EVEIL: 'sun',
-    ORIENTATION: 'send', PRESCOLAIRE: 'school', PRENATAL: 'heart', NAISSANCE: 'baby', ETAT_CIVIL: 'clipboard',
-    SOCIAL: 'family' } as Record<string, string>)[c] ?? 'calendar';
-}
 
 /** Statuts terminés (rien à faire) */
 const CLOSED = ['DONE', 'CANCELLED', 'NOT_DONE'];
@@ -110,7 +103,7 @@ export class StepEditor {
 /** Parcours complet de l'enfant (chronologie). */
 @Component({
   selector: 'nk-journey',
-  imports: [DatePipe, RouterLink, Icon, PageHeader, StatusBadge, Empty, StepEditor],
+  imports: [DateBlock, RouterLink, Icon, PageHeader, StatusBadge, Empty, StepEditor],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
   <nk-page-header [title]="'Parcours ' + de(child()?.display_name)"
@@ -127,18 +120,17 @@ export class StepEditor {
   <div class="card"><div class="timeline">
     @for (s of visible(); track s.id) {
       <div class="tl-item">
-        <div class="tile" style="width:38px;height:38px;margin:0;border-radius:10px"><nk-icon [name]="icon(s.category)" [size]="18" /></div>
+        <nk-date [date]="s.date" [time]="s.time" [highlight]="s.status !== 'DONE'" />
         <div class="grow">
-          <div class="row" style="gap:8px"><span class="tl-title">{{ s.title }}</span>
-            @if (s.confirmed_by_professional) { <span class="badge badge-info">Confirmé par un professionnel</span> }
+          <div class="tl-title">{{ s.title }}</div>
+          <div class="tl-desc">{{ s.place ? s.place + ' · ' : '' }}{{ s.note }}</div>
+          <div class="tl-date">{{ s.category_label }}@if (s.confirmed_by_professional) { · confirmé par un professionnel }</div>
+          <div class="states"><nk-status [status]="s.status" />
             @if (s.priority === 'HAUTE' && s.status !== 'DONE') { <span class="badge badge-warn">Important</span> }
             @if (s.needs_regularization) { <a class="badge badge-warn" routerLink="/famille/regulariser">Non confirmé · à régulariser</a> }
-            @if (s.has_reminder && s.status !== 'DONE') { <span class="badge badge-neutral">Rappel</span> }</div>
-          <div class="tl-desc">{{ s.place ? s.place + ' · ' : '' }}{{ s.note }}</div>
-          <div class="tl-date">{{ s.category_label }} · {{ s.date ? (s.date | date: 'EEEE d MMMM y') : 'date à définir' }}{{ s.time ? ' · ' + s.time.slice(0, 5) : '' }}</div>
+            @if (s.has_reminder && s.status !== 'DONE') { <span class="list-sub"><nk-icon name="bell" [size]="13" /> Rappel</span> }</div>
         </div>
         <div class="tl-actions">
-          <nk-status [status]="s.status" />
           @if (canMark(s)) {
             <button class="btn btn-secondary btn-sm" (click)="markDone(s)"><nk-icon name="check" [size]="13" /> Fait</button>
           }
@@ -178,7 +170,6 @@ export class JourneyPage {
   /** Étapes gérées par un professionnel ou une démarche (naissance, état civil, orientation) */
   protected locked(s: Step) { return ['ORIENTATION', 'PROFIL', 'NAISSANCE', 'ETAT_CIVIL'].includes(s.category) || CLOSED.includes(s.status); }
   protected canMark(s: Step) { return !this.locked(s) && !s.needs_regularization; }
-  protected readonly icon = categoryIcon;
 
   constructor() {
     this.store.load();

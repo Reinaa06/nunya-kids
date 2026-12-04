@@ -7,11 +7,11 @@ import { ApiService, errorMessage } from '../../core/api.service';
 import { AuthService } from '../../core/auth.service';
 import { Child, LANG_LABEL, Lang, Referral, Reminder, Step } from '../../core/models';
 import { Icon } from '../../shared/icon';
-import { ConfirmService, Empty, Modal, PageHeader, StatusBadge, ToastService, todayIso } from '../../shared/ui';
+import { DateBlock, ConfirmService, Empty, Modal, PageHeader, StatusBadge, ToastService, todayIso } from '../../shared/ui';
 import { FamilyStore } from './family.store';
 import { downloadJson } from '../../shared/text';
 import { OtherProfiles, ProfileOptions } from './profile-options';
-import { StepEditor, categoryIcon } from './journey';
+import { StepEditor } from './journey';
 import { ReferralTracker } from './referral-tracker';
 import { EventRow } from './events';
 import { de } from '../../shared/text';
@@ -19,7 +19,7 @@ import { de } from '../../shared/text';
 // =========================================================================== rendez-vous
 @Component({
   selector: 'nk-appointments',
-  imports: [DatePipe, Icon, PageHeader, StatusBadge, Empty, StepEditor, EventRow],
+  imports: [DateBlock, Icon, PageHeader, StatusBadge, Empty, StepEditor, EventRow],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
   <nk-page-header title="Rendez-vous" [subtitle]="'Fiche de suivi ' + de(child()?.display_name) + ' · rendez-vous et rappels'">
@@ -38,7 +38,7 @@ import { de } from '../../shared/text';
   <div class="card">
     <div class="card-header"><span class="card-title">À planifier avec un professionnel</span></div>
     @for (s of toPlan(); track s.id) {
-      <div class="list-row"><span class="date-pill">À fixer</span>
+      <div class="list-row"><nk-date />
         <div class="grow"><div class="list-title">{{ s.title }}</div><div class="list-sub">{{ s.note }}</div></div>
         <nk-status [status]="s.status" /></div>
     } @empty { <nk-empty text="Rien à planifier." icon="check" /> }
@@ -46,7 +46,7 @@ import { de } from '../../shared/text';
   <div class="card">
     <div class="card-header"><span class="card-title">Historique</span></div>
     @for (s of past(); track s.id) {
-      <div class="list-row"><span class="date-pill">{{ s.date | date: 'd MMM y' }}</span>
+      <div class="list-row"><nk-date [date]="s.date" />
         <div class="grow"><div class="list-title">{{ s.title }}</div><div class="list-sub">{{ s.place || s.note }}</div></div>
         <nk-status [status]="s.status" /></div>
     } @empty { <nk-empty text="Aucun rendez-vous passé." /> }
@@ -64,7 +64,6 @@ export class AppointmentsPage {
   protected readonly child = this.store.selected;
   protected readonly steps = signal<Step[]>([]);
   protected readonly open = signal(false);
-  protected readonly icon = categoryIcon;
   private readonly today = todayIso();
   protected readonly upcoming = computed(() => this.steps().filter((s) => s.needs_regularization
     || (s.date && s.date >= this.today && ['UPCOMING', 'CONFIRMED', 'POSTPONED'].includes(s.status) && s.category !== 'PRESCOLAIRE')));
@@ -94,10 +93,10 @@ export class AppointmentsPage {
       <div class="card-header"><span class="card-title">Mes rappels</span><span class="muted small">{{ unread() }} non lu{{ unread() > 1 ? 's' : '' }}</span></div>
       @for (r of reminders(); track r.id) {
         <div class="list-row" [style.opacity]="r.is_read ? .6 : 1">
-          <div class="tile" style="width:36px;height:36px;margin:0;border-radius:10px"><nk-icon [name]="r.channel === 'SMS' ? 'phone' : 'bell'" [size]="17" /></div>
+          <div class="tile tile-sm"><nk-icon [name]="r.channel === 'SMS' ? 'phone' : 'bell'" [size]="17" /></div>
           <div class="grow"><div class="list-title">{{ r.step_title ?? 'Information' }}</div>
             <div class="list-sub">{{ r.message }}</div>
-            <div class="list-sub mono">{{ r.remind_on | date: 'EEEE d MMMM' }} · {{ r.channel_label }}{{ r.remind_on > today ? ' · programmé' : '' }}</div></div>
+            <div class="list-sub">{{ r.remind_on | date: 'EEEE d MMMM' }} · {{ r.channel_label }}{{ r.remind_on > today ? ' · programmé' : '' }}</div></div>
           @if (actionable(r); as st) {
             <button class="btn btn-primary btn-sm" (click)="confirm(st)"><nk-icon name="check" [size]="13" /> Je serai présent·e</button>
             <a class="btn btn-ghost btn-sm" routerLink="/famille/rendez-vous">Reporter</a>
@@ -109,10 +108,10 @@ export class AppointmentsPage {
     <div class="stack">
       <div class="card">
         <div class="card-header"><span class="card-title">Ce que vous recevez par SMS</span></div>
-        <div class="card-pad">
-          <div style="background:var(--muted-bg);color:var(--ink);border-radius:14px 14px 14px 4px;padding:12px 14px;font-size:13px;max-width:320px;line-height:1.5">
+        <div class="card-pad stack">
+          <div class="sms-bubble">
             Rappel NUNYA KIDS : un rendez-vous est prévu demain. Ouvrez l'application pour les détails.</div>
-          <p class="small muted" style="margin-top:12px;line-height:1.6">Le message ne mentionne jamais le prénom de l'enfant,
+          <p class="small muted">Le message ne mentionne jamais le prénom de l'enfant,
             le motif ni le lieu : un téléphone partagé ne révèle rien de sensible.</p>
         </div>
       </div>
@@ -155,13 +154,20 @@ export class RemindersPage {
     this.api.steps().subscribe((s) => this.steps.set(s));
     this.api.reminders().subscribe((r) => this.reminders.set(r.slice().sort((a, b) => Number(a.is_read) - Number(b.is_read) || b.remind_on.localeCompare(a.remind_on))));
   }
-  protected toggle(r: Reminder) { this.api.markReminder(r.id, !r.is_read).subscribe(() => this.reload()); }
+  protected toggle(r: Reminder) { this.api.markReminder(r.id, !r.is_read).subscribe({ next: () => this.reload(), error: (e) => this.toast.error(errorMessage(e)) }); }
   protected readAll() {
-    this.api.readAllReminders().subscribe((r) => { this.toast.ok(r.updated > 1 ? `${r.updated} rappels marqués comme lus.` : r.updated === 1 ? 'Un rappel marqué comme lu.' : 'Aucun rappel à marquer.'); this.reload(); });
+    this.api.readAllReminders().subscribe({
+      next: (r) => { this.toast.ok(r.updated > 1 ? `${r.updated} rappels marqués comme lus.` : r.updated === 1 ? 'Un rappel marqué comme lu.' : 'Aucun rappel à marquer.'); this.reload(); },
+      error: (e) => this.toast.error(errorMessage(e)),
+    });
   }
   protected toggleSms(ev: Event) {
-    const v = (ev.target as HTMLInputElement).checked;
-    this.auth.updateMe({ sms_reminders: v }).subscribe(() => this.toast.ok(v ? 'Rappels SMS activés.' : 'Rappels SMS désactivés.'));
+    const box = ev.target as HTMLInputElement;
+    const v = box.checked;
+    this.auth.updateMe({ sms_reminders: v }).subscribe({
+      next: () => this.toast.ok(v ? 'Rappels SMS activés.' : 'Rappels SMS désactivés.'),
+      error: (e) => { box.checked = !v; this.toast.error(errorMessage(e)); },
+    });
   }
 }
 
@@ -246,12 +252,12 @@ export class FamilyReferralsPage {
           <div class="check-item"><span class="chk ok"><nk-icon name="check" [size]="13" /></span>Messages : seulement la structure à qui vous écrivez</div>
           <div class="check-item"><span class="chk ok"><nk-icon name="check" [size]="13" /></span>Chaque consultation par un professionnel est journalisée</div>
         </div>
-        <div class="card-pad" style="padding-top:0"><a class="link small" routerLink="/donnees-personnelles">Vos données et vos droits en détail</a></div></div>
+        <div class="card-pad"><a class="link small" routerLink="/donnees-personnelles">Vos données et vos droits en détail</a></div></div>
     </div>
   </div>
   @if (toDelete(); as c) {
     <nk-modal title="Supprimer le profil" (closed)="toDelete.set(null)">
-      <p style="font-size:13.5px;line-height:1.6">Le profil de <b>{{ c.display_name }}</b> (n° {{ c.code }}) et toutes les
+      <p>Le profil de <b>{{ c.display_name }}</b> (n° {{ c.code }}) et toutes les
         informations associées, messages compris, seront définitivement supprimés. Cette action ne peut pas être annulée.
         Si une démarche est en cours à la mairie ou dans un service, terminez-la sur place.</p>
       <div foot class="row"><button class="btn btn-secondary" (click)="toDelete.set(null)">Annuler</button>
@@ -279,11 +285,14 @@ export class PrivacyPage {
     }
     this.api.updateChild(c.id, { consent_sharing: v }).subscribe({
       next: () => { this.toast.ok(v ? 'Consentement enregistré.' : 'Consentement retiré.'); this.store.load(); },
-      error: (e) => this.toast.error(errorMessage(e)),
+      error: (e) => { box.checked = !v; this.toast.error(errorMessage(e)); },
     });
   }
   protected setLang(l: Lang) {
-    this.auth.updateMe({ preferred_language: l }).subscribe(() => this.toast.ok(`Langue : ${LANG_LABEL[l].toLowerCase()}.`));
+    this.auth.updateMe({ preferred_language: l }).subscribe({
+      next: () => this.toast.ok(`Langue : ${LANG_LABEL[l].toLowerCase()}.`),
+      error: (e) => this.toast.error(errorMessage(e)),
+    });
   }
   protected exportData(c: Child) {
     this.api.exportChild(c.id).subscribe({

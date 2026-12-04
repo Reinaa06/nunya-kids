@@ -34,10 +34,10 @@ const ACTIONS: Record<string, { a: BirthAction; l: string; primary?: boolean }[]
 
   @if (mairie) {
     <div class="stats-grid">
-      <nk-stat label="À traiter" color="blue" [value]="s()['to_process']" sub="transmis, reçus ou en cours" />
-      <nk-stat label="En attente de la famille" color="ind" [value]="s()['incomplete']" sub="informations à compléter" />
-      <nk-stat label="Enregistrements confirmés" color="green" [value]="s()['confirmed']" sub="confirmés ou clôturés" />
-      <nk-stat label="Messages non lus" color="teal" [value]="s()['unread_messages']" sub="des familles" />
+      <nk-stat label="À traiter" [value]="s()['to_process']" sub="transmis, reçus ou en cours" />
+      <nk-stat label="En attente de la famille" [value]="s()['incomplete']" sub="informations à compléter" />
+      <nk-stat label="Enregistrements confirmés" [value]="s()['confirmed']" sub="confirmés ou clôturés" />
+      <nk-stat label="Messages non lus" [value]="s()['unread_messages']" sub="des familles" />
     </div>
   }
 
@@ -93,10 +93,10 @@ const ACTIONS: Record<string, { a: BirthAction; l: string; primary?: boolean }[]
                 <option [ngValue]="null">Transmettre plus tard</option>
                 @for (m of mairies(); track m.id) { <option [ngValue]="m.id">{{ m.name }}</option> }</select></div>
           </div>
-          @if (error()) { <div class="form-error" role="alert" style="margin-top:12px">{{ error() }}</div> }
+          @if (error()) { <div class="form-error mt-3" role="alert">{{ error() }}</div> }
           <div class="form-actions"><button class="btn btn-primary" type="submit" [disabled]="busy()">Enregistrer la naissance</button></div>
         </form>
-        <div class="card-pad small muted" style="padding-top:0">Le suivi de grossesse devient le profil de l'enfant (même dossier) ;
+        <div class="card-pad small muted">Le suivi de grossesse devient le profil de l'enfant (même dossier) ;
           la famille voit l'avancement de la démarche. Seules les informations utiles à l'état civil sont transmises.</div>
       </div>
     }

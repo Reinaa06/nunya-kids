@@ -12,10 +12,10 @@ import { ConfirmService, Empty, Modal, PageHeader, Stat, StatusBadge, ToastServi
   imports: [Stat],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `<div class="stats-grid">
-    <nk-stat label="Utilisateurs" color="blue" [value]="s()['users']" [sub]="demo ? 'comptes de démonstration' : 'comptes'" />
-    <nk-stat label="Rôles" color="teal" [value]="s()['roles']" sub="avec droits distincts" />
-    <nk-stat label="Contenus à valider" color="ind" [value]="s()['contents_to_validate']" sub="par des professionnels" />
-    <nk-stat label="Accès journalisés" color="green" [value]="s()['access_logs_week']" sub="cette semaine" />
+    <nk-stat label="Utilisateurs" [value]="s()['users']" [sub]="demo ? 'comptes de démonstration' : 'comptes'" />
+    <nk-stat label="Rôles" [value]="s()['roles']" sub="avec droits distincts" />
+    <nk-stat label="Contenus à valider" [value]="s()['contents_to_validate']" sub="par des professionnels" />
+    <nk-stat label="Accès journalisés" [value]="s()['access_logs_week']" sub="cette semaine" />
   </div>`,
 })
 export class AdminStats {
@@ -59,10 +59,10 @@ const KIND_CHOICES = [
     <div class="card-header"><span class="card-title">Utilisateurs</span>
       <div class="filters">@for (r of roles; track r.v) { <button class="chip" [class.sel]="role() === r.v" (click)="role.set(r.v)">{{ r.l }}</button> }</div></div>
     <div class="card-body"><table>
-      <thead><tr><th>Nom</th><th>Identifiant</th><th>Rôle</th><th class="hide-sm">Structure</th><th>Dernier accès</th><th>Statut</th><th></th></tr></thead>
+      <thead><tr><th>Nom</th><th>Identifiant</th><th>Rôle</th><th>Structure</th><th>Dernier accès</th><th>Statut</th><th></th></tr></thead>
       <tbody>@for (u of visible(); track u.id) {
         <tr><td>{{ u.display_name }}</td><td class="mono">{{ u.username }}</td><td>{{ u.role_label }}</td>
-          <td class="hide-sm">{{ u.structure?.name ?? '—' }}</td>
+          <td>{{ u.structure?.name ?? '—' }}</td>
           <td>{{ u.last_login ? (u.last_login | date: 'd MMM, HH:mm') : 'Jamais' }}</td>
           <td><nk-status [status]="u.is_active ? 'ACTIVE' : 'INACTIVE'" /></td>
           <td>@if (u.role !== 'ADMIN' && !demo) { <button class="btn btn-ghost btn-sm" (click)="resetPassword(u)">Nouveau mot de passe</button> }
@@ -76,7 +76,7 @@ const KIND_CHOICES = [
         <div class="alert alert-success"><nk-icon name="check" [size]="16" />
           <span>Le compte <b>{{ c.username }}</b> ({{ c.role_label }}{{ c.structure ? ' · ' + c.structure.name : '' }}) est actif.</span></div>
         <div class="form-group"><label for="pw">Mot de passe provisoire</label>
-          <div class="row"><input id="pw" class="mono" readonly [value]="c.temporary_password" style="flex:1">
+          <div class="row"><input id="pw" class="mono grow" readonly [value]="c.temporary_password">
             <button class="btn btn-secondary btn-sm" (click)="copy(c.temporary_password)">{{ copied() ? 'Copié' : 'Copier' }}</button></div></div>
         <div class="alert alert-warn"><nk-icon name="alert" [size]="16" />
           <span>Ce mot de passe ne sera plus affiché. Transmettez-le à la personne par un moyen sûr.{{ demo ? '' : ' Elle devra le changer à sa première connexion.' }}</span></div>
@@ -242,12 +242,12 @@ export class AdminUsersPage {
       @for (r of matrix; track r.role) {
         <tr><td><b>{{ r.role }}</b></td>
           @for (c of r.cells; track $index) {
-            <td>@if (c === true) { <span class="chk ok" style="margin:auto"><nk-icon name="check" [size]="13" /></span> } @else if (c === false) { – } @else { <span class="small">{{ c }}</span> }</td>
+            <td>@if (c === true) { <span class="chk ok"><nk-icon name="check" [size]="13" /></span> } @else if (c === false) { – } @else { <span class="small">{{ c }}</span> }</td>
           }</tr>
       }
     </tbody></table></div></div>
   <div class="alert alert-info"><nk-icon name="shield" [size]="18" />
-    <span>Ces règles sont vérifiées côté serveur (Django REST Framework) et couvertes par des tests automatisés.</span></div>`,
+    <span>Ces règles sont vérifiées côté serveur et couvertes par des tests automatisés.</span></div>`,
 })
 export class AdminRolesPage {
   protected readonly matrix: { role: string; cells: (boolean | string)[] }[] = [
@@ -270,9 +270,9 @@ export class AdminRolesPage {
   template: `
   <nk-page-header title="Journal d'accès" subtitle="Toute consultation ou action d'un professionnel est tracée" />
   <div class="card"><div class="card-body"><table>
-    <thead><tr><th>Date</th><th>Utilisateur</th><th class="hide-sm">Rôle</th><th>Action</th><th>Objet</th></tr></thead>
+    <thead><tr><th>Date</th><th>Utilisateur</th><th>Rôle</th><th>Action</th><th>Objet</th></tr></thead>
     <tbody>@for (l of logs(); track l.id) {
-      <tr><td class="mono">{{ l.created_at | date: 'd MMM HH:mm:ss' }}</td><td>{{ l.user_name }}</td><td class="hide-sm">{{ l.user_role }}</td>
+      <tr><td class="mono">{{ l.created_at | date: 'd MMM HH:mm:ss' }}</td><td>{{ l.user_name }}</td><td>{{ l.user_role }}</td>
         <td>{{ l.action_label ?? label(l.action) }}</td><td>{{ l.resource_label ?? l.resource }} {{ l.object_ref }}</td></tr>
     } @empty { <tr><td colspan="5"><nk-empty text="Aucun accès enregistré." /></td></tr> }</tbody></table></div></div>`,
 })
@@ -299,11 +299,11 @@ export class AdminLogsPage {
   </nk-page-header>
   <div class="filters">@for (f of filters; track f.v) { <button class="chip" [class.sel]="filter() === f.v" (click)="filter.set(f.v)">{{ f.l }}</button> }</div>
   <div class="card"><div class="card-body"><table>
-    <thead><tr><th>Contenu</th><th>Catégorie</th><th>Langue</th><th class="hide-sm">Validé par</th><th>Statut</th><th></th></tr></thead>
+    <thead><tr><th>Contenu</th><th>Catégorie</th><th>Langue</th><th>Validé par</th><th>Statut</th><th></th></tr></thead>
     <tbody>@for (c of visible(); track c.id) {
-      <tr><td><b>{{ c.title }}</b><div class="small muted">{{ c.summary }}</div></td><td>{{ c.category_label }}</td>
+      <tr><td><div><b>{{ c.title }}</b><div class="small muted">{{ c.summary }}</div></div></td><td>{{ c.category_label }}</td>
         <td>{{ langLabel[c.language] }}</td>
-        <td class="hide-sm">{{ c.validated_by_name ? c.validated_by_name + ' · ' + (c.validated_at | date: 'd MMM') : '—' }}</td>
+        <td>{{ c.validated_by_name ? c.validated_by_name + ' · ' + (c.validated_at | date: 'd MMM') : '—' }}</td>
         <td><nk-status [status]="c.status" /></td>
         <td>@if (c.status === 'DRAFT') { <button class="btn btn-primary btn-sm" (click)="validate(c)"><nk-icon name="check" [size]="13" /> Valider</button> }</td></tr>
     }</tbody></table></div></div>

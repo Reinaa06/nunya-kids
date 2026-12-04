@@ -5,27 +5,27 @@ import { ApiService } from '../../core/api.service';
 import { AuthService } from '../../core/auth.service';
 import { Conversation, ProDashboard, Step } from '../../core/models';
 import { Icon } from '../../shared/icon';
-import { Empty, PageHeader, Stat, StatusBadge, todayIso } from '../../shared/ui';
+import { DateBlock, Empty, PageHeader, Stat, StatusBadge, todayIso } from '../../shared/ui';
 
 /** Accueil de la sage-femme : messages des mamans, consultations prénatales, demandes. */
 @Component({
   selector: 'nk-sagefemme-home',
-  imports: [DatePipe, RouterLink, Icon, PageHeader, Stat, StatusBadge, Empty],
+  imports: [DateBlock, RouterLink, Icon, PageHeader, Stat, StatusBadge, Empty],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
   <nk-page-header title="Suivi des grossesses" [subtitle]="(auth.user()?.structure?.name ?? '') + ' · vous voyez un numéro de suivi, jamais de dossier médical'" />
   <div class="stats-grid">
-    <nk-stat label="Messages non lus" color="blue" [value]="s()['unread_messages']" [sub]="(s()['conversations'] ?? 0) + ((s()['conversations'] ?? 0) > 1 ? ' conversations' : ' conversation')" />
-    <nk-stat label="Consultations à venir" color="teal" [value]="s()['prenatal_upcoming']" sub="fixées par la maternité" />
-    <nk-stat label="À régulariser" color="ind" [value]="s()['prenatal_to_regularize']" sub="date passée, non confirmée" />
-    <nk-stat label="Demandes ouvertes" color="green" [value]="s()['open_requests']" sub="nouveaux rendez-vous demandés" />
+    <nk-stat label="Messages non lus" [value]="s()['unread_messages']" [sub]="(s()['conversations'] ?? 0) + ((s()['conversations'] ?? 0) > 1 ? ' conversations' : ' conversation')" />
+    <nk-stat label="Consultations à venir" [value]="s()['prenatal_upcoming']" sub="fixées par la maternité" />
+    <nk-stat label="À régulariser" [value]="s()['prenatal_to_regularize']" sub="date passée, non confirmée" />
+    <nk-stat label="Demandes ouvertes" [value]="s()['open_requests']" sub="nouveaux rendez-vous demandés" />
   </div>
   <div class="two-col">
     <div class="card">
-      <div class="card-header"><span class="card-title">Messages récents</span><a class="link small" routerLink="/sagefemme/messages">Messagerie →</a></div>
+      <div class="card-header"><span class="card-title">Messages récents</span><a class="link small" routerLink="/sagefemme/messages">Messagerie</a></div>
       @for (c of convs(); track c.id) {
-        <a class="list-row" routerLink="/sagefemme/messages" style="text-decoration:none;color:inherit">
-          <span class="tile" style="width:36px;height:36px;margin:0;border-radius:10px"><nk-icon name="chat" [size]="17" /></span>
+        <a class="list-row" routerLink="/sagefemme/messages">
+          <span class="tile tile-sm"><nk-icon name="chat" [size]="17" /></span>
           <div class="grow"><div class="list-title">{{ c.family_name }} · {{ c.subject }}</div>
             <div class="list-sub">{{ c.child?.label }} · {{ c.child?.age_label }}</div>
             <div class="list-sub ellipsis">{{ c.last_message?.body }}</div></div>
@@ -34,9 +34,9 @@ import { Empty, PageHeader, Stat, StatusBadge, todayIso } from '../../shared/ui'
       } @empty { <nk-empty text="Aucun message." icon="chat" /> }
     </div>
     <div class="card">
-      <div class="card-header"><span class="card-title">Consultations prénatales</span><a class="link small" routerLink="/sagefemme/rendez-vous">Fixer un rendez-vous →</a></div>
+      <div class="card-header"><span class="card-title">Consultations prénatales</span><a class="link small" routerLink="/sagefemme/rendez-vous">Fixer un rendez-vous</a></div>
       @for (a of appts(); track a.id) {
-        <div class="list-row"><span class="date-pill">{{ a.date | date: 'd MMM' }}@if (a.time) {<br>{{ a.time.slice(0, 5) }}}</span>
+        <div class="list-row"><nk-date [date]="a.date" [time]="a.time" />
           <div class="grow"><div class="list-title">{{ a.child_info?.label }} · {{ a.child_info?.age_label }}</div><div class="list-sub">{{ a.title }}</div></div>
           @if (a.needs_regularization) { <nk-status status="TO_CONFIRM" /> } @else { <nk-status [status]="a.status" [label]="a.status_label" /> }</div>
       } @empty { <nk-empty text="Aucune consultation enregistrée." icon="calendar" /> }

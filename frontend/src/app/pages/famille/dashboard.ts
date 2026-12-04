@@ -7,7 +7,8 @@ import { ApiService, errorMessage } from '../../core/api.service';
 import { AuthService } from '../../core/auth.service';
 import { Child, Content, ParentDashboard, Referral, Step } from '../../core/models';
 import { Icon } from '../../shared/icon';
-import { Empty, Modal, PageHeader, ToastService, todayIso } from '../../shared/ui';
+import { JourneyPath } from '../../shared/path';
+import { DateBlock, Empty, Modal, PageHeader, ToastService, todayIso } from '../../shared/ui';
 import { EventRow } from './events';
 import { FamilyStore } from './family.store';
 import { de, pluriel } from '../../shared/text';
@@ -36,142 +37,120 @@ export const SERVICES = [
 
 @Component({
   selector: 'nk-family-dashboard',
-  imports: [DatePipe, FormsModule, RouterLink, Icon, Modal, PageHeader, Empty, EventRow],
+  imports: [DateBlock, DatePipe, FormsModule, RouterLink, Icon, JourneyPath, Modal, PageHeader, Empty, EventRow],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-  <nk-page-header [title]="'Bonjour, ' + (auth.user()?.display_name ?? '')" [subtitle]="subtitle()">
-    <button class="btn btn-primary btn-sm" (click)="openAdd()"><nk-icon name="plus" [size]="14" /> Ajouter un profil</button>
+  <nk-page-header [title]="'Bonjour ' + firstName()" [subtitle]="(today | date: 'EEEE d MMMM') ?? ''">
+    <div class="child-switch" role="group" aria-label="Profils suivis">
+      @if (store.children().length > 1) {
+        @for (c of store.children(); track c.id) {
+          <button [class.sel]="c.id === child()?.id" [attr.aria-pressed]="c.id === child()?.id" (click)="store.select(c.id)">{{ c.display_name }} · {{ c.age_label }}</button>
+        }
+      }
+      <button class="add" (click)="openAdd()"><nk-icon name="plus" [size]="15" /> Ajouter un profil</button>
+    </div>
   </nk-page-header>
 
-  @if (auth.user(); as u) {
-    @if (u.sms_available && u.phone_verified === false) {
-      <div class="alert alert-info"><nk-icon name="phone" [size]="18" />
-        <span>Vérifiez votre numéro de téléphone pour retrouver votre compte si vous oubliez votre mot de passe.
-          <a [routerLink]="auth.accountLink()">Vérifier mon numéro</a></span></div>
-    }
-  }
-  @if (store.children().length > 1) {
-    <div class="child-switch" role="group" aria-label="Choisir le profil suivi">
-      @for (c of store.children(); track c.id) {
-        <button [class.sel]="c.id === child()?.id" [attr.aria-pressed]="c.id === child()?.id" (click)="store.select(c.id)">{{ c.display_name }} · {{ c.age_label }}</button>
-      }
-    </div>
-  }
-
   @if (child(); as c) {
-    <!-- carte du parcours -->
-    <div class="journey-card" role="region" aria-label="Mon parcours">
+    <section class="journey-card" aria-label="Mon parcours">
       <div class="jc-top">
-        <div class="tile"><nk-icon [name]="c.stage === 'GROSSESSE' ? 'heart' : 'baby'" [size]="24" /></div>
-        <div class="grow">
-          <div class="jc-kicker">{{ c.stage === 'GROSSESSE' ? 'Mon suivi de grossesse' : 'Parcours ' + de(c.display_name) }}</div>
-          <h2>{{ c.stage === 'GROSSESSE' ? c.age_label : c.display_name + ' · ' + c.age_label }}</h2>
-          <p>{{ phase() }}</p>
-        </div>
-        @if (stats()?.next_step; as n) {
-          <div class="when"><b>{{ n.date | date: 'd MMM' }}</b><span>{{ daysText(stats()!.days_to_next) }}</span></div>
-        }
+        <div class="grow"><h2>{{ c.stage === 'GROSSESSE' ? 'Mon suivi de grossesse' : c.display_name }}</h2>
+          <p><b class="nowrap">{{ c.age_label }}</b>@if (c.stage !== 'GROSSESSE') { · {{ phase() }} }</p></div>
+        <a class="btn btn-outline btn-sm" routerLink="/famille/parcours">Voir le parcours</a>
       </div>
-      <div class="jc-progress">
-        <div class="jc-bar" role="progressbar" [attr.aria-valuenow]="progress()" aria-valuemin="0" aria-valuemax="100"
-          [attr.aria-label]="'Étapes réalisées : ' + progress() + ' %'"><span [style.width.%]="progress()"></span></div>
-        <small>{{ stepsText() }} · {{ progress() }} %</small>
-      </div>
+      <nk-path [months]="c.stage === 'GROSSESSE' ? null : c.age_months" [pregnancyMonth]="c.pregnancy_month" />
       <div class="jc-next">
         @if (stats()?.next_step; as n) {
-          <span><b>Prochaine étape :</b> {{ n.title }}{{ n.time ? ' à ' + n.time.slice(0, 5) : '' }} · {{ n.place || n.structure_name || 'lieu à préciser' }}</span>
-        } @else if (c.stage === 'GROSSESSE') {
-          <span><b>Prochaine étape :</b> la sage-femme fixe votre consultation prénatale. Écrivez-lui depuis « Messages ».</span>
+          <nk-date [date]="n.date" [time]="n.time" />
+          <div class="grow"><small>Prochaine étape, {{ daysText(stats()!.days_to_next) }}</small>
+            <b>{{ n.title }}</b><span>{{ n.place || n.structure_name || 'Lieu à préciser' }}</span></div>
         } @else {
-          <span><b>Prochaine étape :</b> prendre rendez-vous au centre de santé. Les dates apparaîtront ici avec un rappel.</span>
+          <div class="grow"><small>Prochaine étape</small>
+            @if (c.stage === 'GROSSESSE') { <b>La sage-femme fixe votre consultation prénatale</b><span>Écrivez-lui depuis « Messages ».</span> }
+            @else { <b>Prendre rendez-vous au centre de santé</b><span>Les dates apparaîtront ici avec un rappel.</span> }</div>
         }
-        <span class="row" style="gap:8px">
-          @if (c.stage === 'GROSSESSE') {
-            @if (c.is_owner !== false) {
-              <button class="btn btn-accent btn-sm" (click)="openBirth()"><nk-icon name="baby" [size]="14" /> Mon bébé est né</button>
-            }
-          }
-          <a class="btn btn-white btn-sm" routerLink="/famille/parcours">Voir le parcours</a>
-        </span>
+        @if (c.stage === 'GROSSESSE' && c.is_owner !== false) {
+          <button class="btn btn-accent" (click)="openBirth()"><nk-icon name="baby" [size]="18" /> Mon bébé est né</button>
+        }
       </div>
-      @if (c.stage === 'GROSSESSE') {
-        <p class="jc-note">
+      <p class="jc-note">{{ stepsText() }}.
+        @if (c.stage === 'GROSSESSE') {
           @if (c.expected_date) { Naissance prévue vers le {{ c.expected_date | date: 'd MMMM y' }} (date déclarée, indicative). }
-          @if (c.is_owner !== false) { <a routerLink="/famille/confidentialite" style="color:inherit;text-decoration:underline">Arrêter ce suivi</a> }
-        </p>
-      }
+          @if (c.is_owner !== false) { <a routerLink="/famille/confidentialite">Arrêter ce suivi</a> }
+        }</p>
+    </section>
+
+    <div class="dash">
+      <div class="stack">
+        @if (alerts().length || phoneToCheck()) {
+          <section class="card" aria-label="À faire">
+            <div class="card-header"><h2 class="card-title">À faire maintenant</h2></div>
+            @for (a of alerts(); track a.text) {
+              <a class="list-row todo-row" [class.high]="a.level === 'high'" [routerLink]="a.link">
+                <span class="tile tile-sm"><nk-icon [name]="a.icon" [size]="19" /></span>
+                <span class="grow">{{ a.text }}</span><span class="link nowrap">{{ a.label }}</span></a>
+            }
+            @if (phoneToCheck()) {
+              <a class="list-row todo-row" [routerLink]="auth.accountLink()">
+                <span class="tile tile-sm"><nk-icon name="phone" [size]="19" /></span>
+                <span class="grow">Vérifiez votre numéro de téléphone pour retrouver votre compte si vous oubliez votre mot de passe.</span><span class="link nowrap">Vérifier</span></a>
+            }
+          </section>
+        }
+        <section class="card">
+          <div class="card-header"><h2 class="card-title">Prochains événements</h2>
+            <a class="link small" routerLink="/famille/rendez-vous">Tout l'agenda</a></div>
+          @for (s of upcoming(); track s.id) {
+            <nk-event-row [step]="s" (changed)="refresh()" />
+          } @empty { <nk-empty text="Aucun événement daté à venir." icon="calendar" /> }
+        </section>
+      </div>
+
+      <div class="quick">
+        <a class="card assistant-cta main-cta" routerLink="/famille/assistant">
+          <span class="tile"><nk-icon name="mic" [size]="22" /></span>
+          <span class="grow"><b>Demander à NUNYA</b>
+            <span class="list-sub">À voix haute, en images ou par écrit</span></span></a>
+        <a class="card assistant-cta" routerLink="/famille/messages">
+          <span class="tile"><nk-icon name="chat" [size]="22" /></span>
+          <span class="grow"><b>Écrire à un professionnel</b>
+            <span class="list-sub">Sage-femme, centre de santé, mairie, service social</span></span>
+          @if (dash()?.unread_messages) { <span class="badge badge-warn">{{ unreadText() }}</span> }</a>
+        <a class="card assistant-cta" routerLink="/famille/eveil">
+          <span class="tile"><nk-icon name="sun" [size]="22" /></span>
+          <span class="grow"><b>Chansons et histoires</b>
+            <span class="list-sub">À partager avec l'enfant</span></span></a>
+      </div>
     </div>
 
-    <!-- alertes par ordre d'importance -->
-    @if (alerts().length) {
-      <div class="stack" role="region" aria-label="Alertes" style="gap:8px">
-        @for (a of alerts(); track a.text) {
-          <div class="alert" [class.alert-warn]="a.level === 'high'" [class.alert-info]="a.level === 'normal'">
-            <nk-icon [name]="a.icon" [size]="18" /><span class="grow">{{ a.text }}</span>
-            <a class="link small" [routerLink]="a.link">{{ a.label }} →</a></div>
-        }
-      </div>
-    }
-
-    <!-- services -->
-    <div role="region" aria-label="Services">
+    <section aria-label="Services">
       <h2 class="section-h">Mes services</h2>
       <div class="service-grid">
         @for (s of services; track s.key) {
           <a class="service-tile card" [routerLink]="s.link">
             <span class="tile"><nk-icon [name]="s.icon" [size]="22" /></span>
-            <b>{{ s.label }}</b><small>{{ s.desc }}</small>
-            @if (serviceBadge(s.key); as b) { <span class="badge badge-info">{{ b }}</span> }
-          </a>
+            <b>{{ s.label }}</b><small>{{ serviceBadge(s.key) || s.desc }}</small></a>
         }
       </div>
-    </div>
+    </section>
 
-    <div class="card">
-        <div class="card-header"><span class="card-title">Mes prochains événements</span>
-          <a class="link small" routerLink="/famille/rendez-vous">Agenda →</a></div>
-        @for (s of upcoming(); track s.id) {
-          <nk-event-row [step]="s" (changed)="refresh()" />
-        } @empty { <nk-empty text="Aucun événement daté à venir." icon="calendar" /> }
-    </div>
-
-    <div class="quick-grid">
-        <a class="card assistant-cta" routerLink="/famille/assistant">
-          <span class="tile" style="margin:0;width:44px;height:44px"><nk-icon name="mic" [size]="22" /></span>
-          <span class="grow"><b>NUNYA, votre assistant</b>
-            <span class="list-sub">« Quel est mon rendez-vous de demain ? », « Où en est l'acte de naissance ? »… à voix haute ou par écrit</span></span>
-          <span class="btn btn-primary btn-sm" aria-hidden="true">Parler</span>
-        </a>
-        <a class="card assistant-cta" routerLink="/famille/messages">
-          <span class="tile" style="margin:0;width:44px;height:44px"><nk-icon name="chat" [size]="22" /></span>
-          <span class="grow"><b>Mon espace d'accompagnement</b>
-            <span class="list-sub">Écrire à la sage-femme, au centre de santé, à la mairie, au service social…</span></span>
-          @if (dash()?.unread_messages) { <span class="badge badge-warn">{{ unreadText() }}</span> }
-        </a>
-        <a class="card assistant-cta" routerLink="/famille/eveil">
-          <span class="tile" style="margin:0;width:44px;height:44px"><nk-icon name="sun" [size]="22" /></span>
-          <span class="grow"><b>Mon univers d'éveil</b>
-            <span class="list-sub">Chansons en vidéo et petites histoires, à partager avec l'enfant</span></span>
-        </a>
-    </div>
-
-    <div class="card">
-      <div class="card-header"><span class="card-title">{{ c.stage === 'GROSSESSE' ? 'Conseils pour la grossesse' : 'Conseils adaptés à ' + c.age_label }}</span>
-        <a class="link small" [routerLink]="c.stage === 'GROSSESSE' ? '/famille/nutrition' : '/famille/conseils'">Voir plus →</a></div>
-      <div class="three-col" style="padding:16px">
+    <section>
+      <div class="row section-row"><h2 class="section-h">{{ c.stage === 'GROSSESSE' ? 'Conseils pour la grossesse' : 'Conseils pour ' + c.display_name }}</h2><span class="spacer"></span>
+        <a class="link small" [routerLink]="c.stage === 'GROSSESSE' ? '/famille/nutrition' : '/famille/conseils'">Tous les conseils</a></div>
+      <div class="three-col">
         @for (t of tips(); track t.id) {
-          <div class="tip-card card" style="box-shadow:none">
-            <div class="tile" style="width:40px;height:40px;margin:0"><nk-icon [name]="catIcon(t.category)" [size]="20" /></div>
+          <article class="tip-card card">
             <h4>{{ t.title }}</h4><p>{{ t.summary }}</p>
-            @if (t.is_demo) { <div class="tip-meta"><span class="badge badge-info">Contenu de démonstration</span></div> }
-          </div>
-        } @empty { <nk-empty text="Les conseils apparaîtront ici." icon="book" /> }
+            @if (t.is_demo) { <span class="demo-note">Contenu de démonstration</span> }
+          </article>
+        } @empty { <div class="card span-all"><nk-empty text="Les conseils apparaîtront ici." icon="book" /></div> }
       </div>
-    </div>
+    </section>
 
     <div class="alert alert-info"><nk-icon name="info" [size]="18" />
-      <span>@if (demo) { Contenus de démonstration. Dans le pilote, chaque contenu sera validé et daté par un professionnel de santé désigné avant d'être visible. } Les dates de vaccination et de consultation sont fixées uniquement par le centre de santé.
-        L’application ne formule aucun diagnostic et ne recommande aucun traitement.</span></div>
+      <span>Les dates de vaccination et de consultation sont fixées uniquement par le centre de santé.
+        L’application ne formule aucun diagnostic et ne recommande aucun traitement.
+        @if (demo) { Contenus de démonstration : dans le pilote, chaque contenu sera validé et daté par un professionnel de santé désigné avant d'être visible. }</span></div>
   } @else if (store.loaded()) {
     <nk-empty text="Aucun profil enregistré. Ajoutez un enfant ou un suivi de grossesse pour voir les premières étapes." icon="baby" />
   }
@@ -211,7 +190,7 @@ export const SERVICES = [
 
   @if (birthOpen() && child(); as c) {
     <nk-modal title="Mon bébé est né" (closed)="birthOpen.set(false)">
-      <p style="font-size:13.5px;line-height:1.6">Félicitations ! Le suivi de grossesse devient le profil de votre enfant :
+      <p>Félicitations ! Le suivi de grossesse devient le profil de votre enfant :
         le parcours continue, avec les premières étapes après la naissance.</p>
       <div class="form-group"><label for="b1">Date de naissance</label><input id="b1" type="date" [max]="today" [(ngModel)]="birth.birth_date"></div>
       <div class="form-group"><label for="b2">Prénom (facultatif)</label><input id="b2" [(ngModel)]="birth.first_name"></div>
@@ -256,16 +235,13 @@ export class FamilyDashboard {
   protected readonly child = this.store.selected;
   protected readonly stats = computed(() => this.dash()?.children.find((c) => c.id === this.child()?.id) ?? null);
   protected readonly phase = computed(() => phaseOf(this.child()));
-  protected readonly de = de;
   protected readonly stepsText = computed(() => {
     const done = this.stats()?.steps_done ?? 0, total = this.stats()?.steps_total ?? 0;
     return `${done} étape${done > 1 ? 's' : ''} réalisée${done > 1 ? 's' : ''} sur ${total}`;
   });
   protected readonly unreadText = computed(() => { const n = this.dash()?.unread_messages ?? 0; return n > 1 ? `${n} non lus` : `${n} non lu`; });
-  protected readonly progress = computed(() => {
-    const s = this.stats();
-    return s && s.steps_total ? Math.round((100 * s.steps_done) / s.steps_total) : 0;
-  });
+  protected readonly firstName = computed(() => (this.auth.user()?.display_name ?? '').replace(/\s*\(.*\)/, ''));
+  protected readonly phoneToCheck = computed(() => { const u = this.auth.user(); return !!u?.sms_available && u.phone_verified === false; });
   protected readonly upcoming = computed(() => this.steps()
     .filter((s) => (s.date && s.date >= this.today && ['UPCOMING', 'CONFIRMED', 'POSTPONED'].includes(s.status)) || s.needs_regularization)
     .sort((a, b) => Number(b.needs_regularization) - Number(a.needs_regularization) || (a.date ?? '').localeCompare(b.date ?? '') || (a.time ?? '').localeCompare(b.time ?? ''))
@@ -293,12 +269,6 @@ export class FamilyDashboard {
     if (c.stage === 'GROSSESSE') return this.contents().filter((t) => t.audience === 'GROSSESSE').slice(0, 3);
     const m = c.age_months;
     return this.contents().filter((t) => t.audience !== 'GROSSESSE' && t.language === 'FR' && t.min_age_months <= m && m <= t.max_age_months).slice(0, 3);
-  });
-  protected readonly subtitle = computed(() => {
-    const c = this.child();
-    if (!c) return 'Espace famille';
-    const d = this.stats()?.days_to_next;
-    return `${c.stage === 'GROSSESSE' ? 'Suivi de grossesse' : 'Profil ' + de(c.display_name)} · ${c.age_label}` + (d !== null && d !== undefined ? ` · ${this.daysText(d)}` : '');
   });
 
   constructor() {
@@ -334,9 +304,9 @@ export class FamilyDashboard {
 
   protected daysText(d: number | null | undefined) {
     if (d === null || d === undefined) return '';
-    if (d === 0) return "Aujourd'hui";
-    if (d === 1) return 'Demain';
-    return `Dans ${d} jours`;
+    if (d === 0) return "aujourd'hui";
+    if (d === 1) return 'demain';
+    return `dans ${d} jours`;
   }
 
   protected catIcon(c: string) {

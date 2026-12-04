@@ -9,7 +9,7 @@ import { Icon } from '../../shared/icon';
   imports: [DatePipe, Icon],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <div class="list-row" style="border-bottom:none;padding-bottom:4px">
+    <div class="list-row">
       <div class="grow"><div class="list-title">Vers {{ referral().to_structure.name }}</div>
         <div class="list-sub">{{ referral().reason }} · réf. {{ referral().reference }}</div>
         <div class="list-sub">Fiche minimale · partagée avec votre accord</div></div>

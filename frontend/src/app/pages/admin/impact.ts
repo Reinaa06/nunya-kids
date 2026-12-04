@@ -19,7 +19,7 @@ interface Tile { k: string; v: string; s: string; pct?: number | null; }
       Dans le pilote, les mêmes indicateurs seraient suivis par district, sans aucune donnée nominative.</span></div> }
   @if (error()) { <div class="form-error">{{ error() }}</div> }
   @for (g of groups(); track g.title) {
-    <h2 class="section-title" style="margin:18px 0 10px;font-size:15px">{{ g.title }}</h2>
+    <h2 class="section-h">{{ g.title }}</h2>
     <div class="impact-grid">
       @for (t of g.tiles; track t.k) {
         <div class="impact-card"><div class="k">{{ t.k }}</div><div class="v">{{ t.v }}</div><div class="s">{{ t.s }}</div>
@@ -30,7 +30,7 @@ interface Tile { k: string; v: string; s: string; pct?: number | null; }
       }
     </div>
   }
-  @if (data(); as d) { <p class="small muted" style="margin-top:16px">Calculé le {{ d.generated_at | date: 'd MMMM y à HH:mm' }} · {{ d.note }}</p> }
+  @if (data(); as d) { <p class="small muted">Calculé le {{ d.generated_at | date: 'd MMMM y à HH:mm' }} · {{ d.note }}</p> }
   `,
 })
 export class ImpactPage {

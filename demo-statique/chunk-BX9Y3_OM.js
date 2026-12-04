@@ -1,1 +1,0 @@
-function i(e){let n=(e??``).trim();return n?/^bébé à naître$/i.test(n)?`du bébé à naître`:/^mon enfant$/i.test(n)?`de mon enfant`:/^votre enfant$/i.test(n)?`de votre enfant`:/^[aeiouyhàâäéèêëîïôöùûü]/i.test(n)?`d\u2019${n}`:`de ${n}`:`de votre enfant`}function s(e,n,r){let t=e??0;return`${t} ${t>1?r??n+`s`:n}`}export{s as n,i as t};

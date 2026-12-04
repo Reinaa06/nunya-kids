@@ -49,7 +49,7 @@ import { PageHeader } from './ui';
   @if (off.rejected().length) {
     <div class="card">
       <div class="card-header"><span class="card-title">Refusées par le serveur ({{ off.rejected().length }})</span></div>
-      <p class="card-pad small muted" style="padding-bottom:0">La situation a changé pendant que vous étiez hors connexion (par exemple, un rendez-vous déplacé par le professionnel). Sa décision l'emporte : vérifiez les informations à jour.</p>
+      <p class="card-pad small muted">La situation a changé pendant que vous étiez hors connexion (par exemple, un rendez-vous déplacé par le professionnel). Sa décision l'emporte : vérifiez les informations à jour.</p>
       <ul class="sync-list">
         @for (a of off.rejected(); track a.client_id) {
           <li><span class="badge badge-danger">Refusée</span>
@@ -62,9 +62,9 @@ import { PageHeader } from './ui';
 
   @if (off.demo) {
     <div class="card card-pad">
-      <div class="card-title" style="margin-bottom:6px">Pour la démonstration</div>
-      <p class="small muted" style="margin:0 0 10px">Simulez une coupure de réseau sans passer en mode avion : les actions sont alors mises en file d'attente, puis envoyées quand vous rétablissez la connexion.</p>
-      <button class="btn btn-sm" [class.btn-primary]="!off.simulated()" (click)="off.setSimulated(!off.simulated())">
+      <div class="card-title mb-2">Pour la démonstration</div>
+      <p class="small muted mb-3">Simulez une coupure de réseau sans passer en mode avion : les actions sont alors mises en file d'attente, puis envoyées quand vous rétablissez la connexion.</p>
+      <button class="btn btn-sm" [class.btn-primary]="!off.simulated()" [class.btn-secondary]="off.simulated()" (click)="off.setSimulated(!off.simulated())">
         <nk-icon [name]="off.simulated() ? 'sync' : 'offline'" [size]="13" /> {{ off.simulated() ? 'Rétablir la connexion' : 'Simuler hors connexion' }}</button>
     </div>
   }

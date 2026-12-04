@@ -25,9 +25,9 @@ const TYPES: Record<string, string> = { opus: 'audio/ogg', ogg: 'audio/ogg', m4a
   host: { '(window:beforeunload)': 'leaving($event)' },
   styles: `.page{max-width:560px;margin:0 auto;display:flex;flex-direction:column;gap:16px}
     .body{padding:20px;display:flex;flex-direction:column;gap:16px}
-    .fr{font-size:20px;font-weight:700;line-height:1.4;color:var(--ink);margin:0}
-    textarea{font-size:17px;min-height:88px}
-    .letters{display:flex;flex-wrap:wrap;gap:6px}.letters button{min-width:44px;min-height:44px;font-size:18px}
+    .fr{font-size:var(--t-xl);font-weight:700;line-height:1.4;color:var(--ink);margin:0}
+    textarea{font-size:var(--t-lg);min-height:88px}
+    .letters{display:flex;flex-wrap:wrap;gap:6px}.letters button{min-width:44px;min-height:44px;font-size:var(--t-lg)}
     .rec{display:flex;flex-direction:column;align-items:center;gap:10px;text-align:center}
     .mic{width:92px;height:92px;border-radius:50%;border:0;background:var(--accent);color:#fff;display:grid;place-items:center;cursor:pointer}
     .mic.on{background:var(--danger)} .mic:disabled{opacity:.5}
@@ -35,22 +35,22 @@ const TYPES: Record<string, string> = { opus: 'audio/ogg', ogg: 'audio/ogg', m4a
     .file:focus-within{outline:3px solid var(--accent-text);outline-offset:2px}
     .todo{text-align:left;width:100%;justify-content:flex-start;white-space:normal}`,
   template: `
-  <div class="top-bar"><span class="logo"><nk-logo [size]="34" /><div><span>NUNYA KIDS</span><small>Voix en {{ lang()?.label ?? 'langue locale' }}</small></div></span></div>
+  <div class="top-bar"><span class="logo"><nk-logo [size]="40" /><div><b>NUNYA KIDS</b><small>Voix en {{ lang()?.label ?? 'langue locale' }}</small></div></span></div>
   <main class="main page" id="contenu">
     @if (fatal()) { <div class="alert alert-warn" role="alert"><nk-icon name="info" [size]="16" /><span>{{ fatal() }}</span></div> }
     @else if (lang(); as l) {
       @if (!started()) {
         <div class="card"><div class="body">
           <h1 class="fr">Prêtez votre voix en {{ l.label }}</h1>
-          <p style="margin:0">Vous allez traduire et lire {{ keys.length }} petites phrases. Elles aideront des parents qui ne lisent pas le français. Vous pouvez vous arrêter et revenir plus tard.</p>
+          <p>Vous allez traduire et lire {{ keys.length }} petites phrases. Elles aideront des parents qui ne lisent pas le français. Vous pouvez vous arrêter et revenir plus tard.</p>
           <div class="form-group"><label for="n">Votre nom</label><input id="n" [ngModel]="speaker()" (ngModelChange)="speaker.set($event)" maxlength="80" autocomplete="name"></div>
-          <label class="row" style="align-items:flex-start;flex-wrap:nowrap"><input type="checkbox" [ngModel]="consent()" (ngModelChange)="consent.set($event)" style="width:22px;height:22px;flex:none">
+          <label class="row check-line"><input type="checkbox" [ngModel]="consent()" (ngModelChange)="consent.set($event)">
             <span>J'ai 18 ans ou plus. J'accepte que mon nom soit gardé par NUNYA KIDS et que ma voix soit écoutée par les familles. Je peux demander à tout moment de retirer mes enregistrements.</span></label>
           <button class="btn btn-primary" [disabled]="speaker().trim().length < 2 || !consent()" (click)="start()">Commencer</button>
         </div></div>
       } @else {
         <div><div class="small muted">Phrases enregistrées : {{ done() }} sur {{ keys.length }}</div>
-          <div class="progress" style="margin-top:6px"><div class="progress-bar green" [style.width.%]="done() / keys.length * 100"></div></div></div>
+          <div class="progress mt-2"><div class="progress-bar green" [style.width.%]="done() / keys.length * 100"></div></div></div>
         @if (key(); as k) {
           <div class="card"><div class="body">
             <div><div class="small muted">Phrase {{ index() + 1 }}{{ k.startsWith('carte_') ? ' · nom d’un bouton' : '' }}</div>
@@ -74,7 +74,7 @@ const TYPES: Record<string, string> = { opus: 'audio/ogg', ogg: 'audio/ogg', m4a
             </div>
             @if (error()) { <div class="form-error" role="alert">{{ error() }}
               @if (pending()) { <button class="btn btn-secondary btn-sm" (click)="sendSound()">Réessayer</button> }</div> }
-            <div class="row" style="justify-content:space-between">
+            <div class="row between">
               <button class="btn btn-secondary" [disabled]="busy() || index() === 0" (click)="go(index() - 1)">Précédent</button>
               <button class="btn btn-primary" [disabled]="busy()" (click)="go(index() + 1)">{{ saving() ? 'Envoi…' : 'Suivant' }}</button></div>
           </div></div>
@@ -85,7 +85,7 @@ const TYPES: Record<string, string> = { opus: 'audio/ogg', ogg: 'audio/ogg', m4a
               @for (k of missing(); track k) { <button class="btn btn-secondary todo" (click)="open(keys.indexOf(k))">{{ phrases[k] }}</button> }
             } @else {
               <h1 class="fr">Merci {{ speaker() }} !</h1>
-              <p style="margin:0">Toutes les phrases sont enregistrées. Elles seront écoutées par une autre personne avant d'arriver chez les familles.</p>
+              <p>Toutes les phrases sont enregistrées. Elles seront écoutées par une autre personne avant d'arriver chez les familles.</p>
             }
             <button class="btn btn-secondary" (click)="open(0)">Revoir les phrases</button>
           </div></div>

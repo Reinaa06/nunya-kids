@@ -8,6 +8,7 @@ import { Icon } from './icon';
 import { Empty, PageHeader } from './ui';
 
 const CACHE_KEY = 'nunya.contents.cache';
+const SUBTITLE = environment.demo ? 'Contenus de démonstration, gardés sur le téléphone et lisibles hors connexion' : 'Gardés sur le téléphone et lisibles hors connexion';
 
 const CATS = [
   { v: '', l: 'Tout' }, { v: 'NUTRITION', l: 'Nutrition' }, { v: 'EVEIL', l: 'Éveil' },
@@ -40,8 +41,8 @@ const CATS = [
   <div class="content-grid">
     @for (t of visible(); track t.id) {
       <div class="card tip-card">
-        <div class="row"><div class="tile" style="width:40px;height:40px;margin:0"><nk-icon [name]="icon(t.category)" [size]="20" /></div>
-          <span class="spacer"></span><span class="badge badge-neutral">{{ t.category_label }}</span></div>
+        <div class="row"><div class="tile"><nk-icon [name]="icon(t.category)" [size]="20" /></div>
+          <span class="small muted">{{ t.category_label }}</span></div>
         <h4>{{ t.title }}</h4><p>{{ t.summary }}</p>
         @if (open() === t.id) { <div class="tip-body">{{ t.body }}</div> }
         <div class="tip-meta">
@@ -50,12 +51,10 @@ const CATS = [
             <button class="btn btn-secondary btn-sm audio-btn" (click)="speak(t)">
               <nk-icon [name]="speaking() === t.id ? 'stop' : 'audio'" [size]="13" />{{ speaking() === t.id ? 'Arrêter' : 'Écouter' }}</button>
           }
-          <span class="spacer"></span>
-          @if (t.is_demo) { <span class="badge badge-info" title="Contenu fictif clairement signalé">Démonstration</span> }
-          <span class="badge badge-success" title="Gardé sur le téléphone">Hors connexion</span>
+          @if (t.is_demo) { <span class="demo-note">Contenu de démonstration</span> }
         </div>
       </div>
-    } @empty { <div class="card" style="grid-column:1/-1"><nk-empty text="Aucun contenu ne correspond à votre recherche." icon="book" /></div> }
+    } @empty { <div class="card span-all"><nk-empty text="Aucun contenu ne correspond à votre recherche." icon="book" /></div> }
   </div>
   <div class="alert alert-info"><nk-icon name="info" [size]="18" />
     <span>@if (demo) { Contenus de démonstration. Dans le pilote, chaque contenu sera validé et daté par un professionnel de santé désigné avant d'être visible. } Ces conseils ne remplacent pas un avis médical : en cas de doute,
@@ -65,8 +64,9 @@ export class Library implements OnDestroy {
   protected readonly demo = environment.demo;
   protected readonly auth = inject(AuthService);
   private readonly api = inject(ApiService);
-  readonly title = input('Conseils et éveil');
-  readonly subtitle = input(environment.demo ? 'Bibliothèque de contenus de démonstration · consultables hors connexion' : 'Consultables hors connexion');
+  // Le routeur met à « undefined » les entrées absentes de la route : on garde alors le texte par défaut.
+  readonly title = input('Conseils et éveil', { transform: (v?: string) => v ?? 'Conseils et éveil' });
+  readonly subtitle = input(SUBTITLE, { transform: (v?: string) => v ?? SUBTITLE });
   readonly audioOnly = input(false);
   protected readonly cats = CATS;
   protected readonly items = signal<Content[]>([]);

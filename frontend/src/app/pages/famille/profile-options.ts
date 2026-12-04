@@ -33,7 +33,7 @@ import { ConfirmService, Modal, ToastService } from '../../shared/ui';
           et tout ce qui concerne les services sociaux ou la protection restent visibles de vous seule ou seul.</div>
       }
       @if (invite(); as i) {
-        <div class="alert alert-info" style="margin-top:10px"><nk-icon name="key" [size]="16" />
+        <div class="alert alert-info mt-3"><nk-icon name="key" [size]="16" />
           <span>Code à donner à l'autre parent : <b class="mono">{{ i.code }}</b><br>Valable jusqu'au {{ i.expires_at | date: 'd MMMM' }}, une seule fois.
             Il se saisit dans « Confidentialité et langue », « Rejoindre un profil ».</span></div>
       }</div>
@@ -57,9 +57,9 @@ import { ConfirmService, Modal, ToastService } from '../../shared/ui';
   }
   @if (stopping()) {
     <nk-modal title="Arrêter ce suivi" (closed)="stopping.set(false)">
-      <p style="font-size:13.5px;line-height:1.6">Les rappels et les rendez-vous de ce profil s'arrêtent tout de suite.
+      <p>Les rappels et les rendez-vous de ce profil s'arrêtent tout de suite.
         Vous pourrez reprendre ce suivi pendant un an. Il sera ensuite effacé, sans message. Vous pouvez aussi le supprimer avant.</p>
-      <p style="font-size:13.5px;line-height:1.6">Si vous avez besoin de parler à quelqu'un, la sage-femme et le centre de santé
+      <p>Si vous avez besoin de parler à quelqu'un, la sage-femme et le centre de santé
         restent joignables dans « Messages ».</p>
       <div foot class="row"><button class="btn btn-secondary" (click)="stopping.set(false)">Annuler</button>
         <button class="btn btn-primary" (click)="stop()">Arrêter le suivi</button></div>

@@ -1,0 +1,83 @@
+/* Cadre de l'application : bandeau de démonstration, en-tête, menu, barre du bas */
+.app-shell{min-height:100vh;display:flex;flex-direction:column}
+.app-head{position:sticky;top:0;z-index:120}
+
+/* « Données fictives » : toujours visible, sur une seule ligne, hors de la zone de lecture */
+.demo-banner{display:flex;align-items:center;justify-content:flex-end;gap:0 var(--s5);min-height:36px;padding:0 var(--s6);background:var(--demo-bg);color:var(--demo-fg);font-size:var(--t-xs)}
+.demo-banner b{margin-right:auto}
+.demo-banner b::before{content:'';display:inline-block;width:8px;height:8px;margin-right:var(--s2);border-radius:50%;background:var(--now)}
+.demo-banner button{display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0;border:none;background:none;color:inherit;font-weight:600;white-space:nowrap;cursor:pointer}
+.demo-banner button:hover{text-decoration:underline;text-underline-offset:3px}
+.offline-bar{display:flex;align-items:center;justify-content:center;gap:var(--s2);padding:7px var(--s4);background:var(--now);color:var(--on-now);font-size:var(--t-sm);font-weight:600}
+
+.top-bar{display:flex;align-items:center;gap:var(--s3);min-height:64px;padding:0 var(--s6);background:var(--surface);border-bottom:1px solid var(--border)}
+.logo{display:flex;align-items:center;gap:var(--s3);min-width:0}
+.logo b{display:block;font:700 19px/1.2 var(--font-title);color:var(--ink);white-space:nowrap}
+.logo small{display:block;font-size:var(--t-xs);line-height:1.3;color:var(--ink3);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.logo>div{min-width:0}
+nk-logo{flex:none}
+.user-chip{margin-left:auto;display:flex;align-items:center;gap:10px;flex:none}
+.net-chip{display:inline-flex;align-items:center;gap:6px;min-height:38px;padding:0 12px;border-radius:var(--radius-full);color:var(--ink2);font-size:var(--t-sm);font-weight:600;white-space:nowrap}
+.net-chip:hover{background:var(--hover)}
+.net-chip nk-icon{color:var(--success)}
+.net-chip.wait{background:var(--warn-lt);color:var(--warn)}
+.net-chip.wait nk-icon{color:inherit}
+.a11y-btn{display:inline-flex;align-items:center;gap:6px;min-height:38px;padding:0 12px;border:1px solid var(--border);border-radius:var(--radius);background:var(--surface);color:var(--ink2);font-size:var(--t-sm);font-weight:600;cursor:pointer}
+.a11y-btn:hover{background:var(--hover)}
+.avatar-circle{display:flex;align-items:center;justify-content:center;width:40px;height:40px;flex:none;border-radius:50%;background:var(--accent);color:#fff;font-size:var(--t-sm);font-weight:600}
+
+.app-body{display:flex;flex:1}
+.sidebar{position:sticky;top:var(--head,64px);align-self:flex-start;display:flex;flex-direction:column;width:264px;flex:none;height:calc(100vh - var(--head,64px));overflow-y:auto;padding:var(--s4) var(--s3) var(--s6);background:var(--surface);border-right:1px solid var(--border)}
+.demo-mode{--head:100px}
+.sidebar-avatar{display:flex;align-items:center;gap:var(--s3);padding:var(--s1) var(--s2) var(--s4)}
+.avatar-name{font-size:var(--t-sm);font-weight:600}
+.avatar-role{font-size:var(--t-xs);color:var(--ink3)}
+.sidebar-section{padding:var(--s4) var(--s3) var(--s1);font-size:var(--t-xs);font-weight:600;color:var(--ink3)}
+.nav-item{display:flex;align-items:center;gap:var(--s3);min-height:40px;padding:8px var(--s3);border:none;border-radius:var(--radius);background:none;color:var(--ink2);font-size:var(--t-sm);text-align:left;cursor:pointer}
+.nav-item:hover{background:var(--hover);color:var(--ink)}
+.nav-item.active{background:var(--teal-lt);color:var(--teal-dk);font-weight:600}
+.sidebar-foot{margin-top:auto;padding:var(--s5) var(--s3) 0;font-size:var(--t-xs);color:var(--ink3)}
+
+.main{flex:1;min-width:0;padding:var(--s8) var(--s8) var(--s16);outline:none}
+.main>router-outlet{display:none}
+.load-error{align-items:center;max-width:var(--content);margin:0 auto var(--s5)}
+/* La page affichée est un seul élément : ses blocs gardent le même espace entre eux.
+   :where() laisse la priorité aux marges déjà prévues par une page. */
+.main>router-outlet+*{display:block;max-width:var(--content);margin-inline:auto}
+:where(.main>router-outlet+*>*+*){margin-top:var(--s5)}
+nk-page-header,nk-empty,nk-referral-tracker,nk-library,nk-admin-stats{display:block}
+.page-header{display:flex;justify-content:space-between;align-items:center;gap:var(--s3) var(--s6);flex-wrap:wrap;padding-bottom:var(--s1)}
+.page-header>:empty{display:none}
+.page-title{font:700 var(--t-2xl)/1.2 var(--font-title);color:var(--ink)}
+.page-subtitle::first-letter{text-transform:uppercase}
+.page-subtitle{margin-top:4px;max-width:70ch;color:var(--ink3);font-size:var(--t-sm)}
+
+.bottom-nav{display:none}
+.menu-list{display:flex;flex-direction:column;margin:calc(var(--s4)*-1) calc(var(--s3)*-1) 0}
+.menu-list .nav-item{min-height:48px;font-size:16px}
+
+@media(max-width:1000px){
+  /* sur téléphone, seul le bandeau reste fixé : l'en-tête laisse la place au contenu */
+  .app-head{display:contents}
+  .demo-banner{position:sticky;top:0;z-index:120;min-height:40px;padding:0 var(--s4);gap:0 var(--s4)}
+  .demo-banner button{min-height:40px}
+  .top-bar{min-height:60px;padding:0 var(--s4)}
+  .sidebar{display:none}
+  .net-chip{padding:0 10px}
+  .a11y-btn{min-height:var(--tap);min-width:var(--tap);justify-content:center}
+  .main{padding:var(--s5) var(--s4) 104px}
+  .page-title{font-size:25px}
+  .page-header>.row{width:100%}
+  .page-header>.row>.btn{flex:1 1 auto}
+  .bottom-nav{display:flex;position:fixed;inset:auto 0 0;z-index:150;padding-bottom:env(safe-area-inset-bottom);background:var(--surface);border-top:1px solid var(--border)}
+  .bottom-nav :is(a,button){position:relative;flex:1 1 auto;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:62px;padding:6px 2px;border:none;background:none;color:var(--ink2);font-size:var(--t-xs);line-height:1.2;text-align:center;cursor:pointer}
+  .bottom-nav a.active{color:var(--teal-dk);font-weight:600}
+  .bottom-nav a.active::before{content:'';position:absolute;top:0;left:22%;right:22%;height:3px;border-radius:0 0 3px 3px;background:var(--teal)}
+}
+/* texte très agrandi sur téléphone : l'état « En ligne » garde son pictogramme, le nom reste lisible */
+@media(max-width:640px){
+  html:is([data-text="130"],[data-text="150"]) .net-chip:not(.wait){font-size:0}
+  html[data-text="150"] .top-bar nk-logo{display:none}
+  .logo b{overflow:hidden;text-overflow:ellipsis}
+}
+@media(max-width:360px){.top-bar .logo b{font-size:17px}.top-bar{gap:var(--s2)}}

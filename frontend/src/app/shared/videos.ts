@@ -38,10 +38,10 @@ const PLAYER = 'https://www.youtube-nocookie.com';
     <div class="filters" role="group" aria-label="Type de vidéo">
       @for (c of categories(); track c.v) { <button class="chip" [class.sel]="cat() === c.v" [attr.aria-pressed]="cat() === c.v" (click)="cat.set(c.v)">{{ c.l }}</button> }
     </div>
-    <div class="filters" role="group" aria-label="Langue" style="margin-top:10px">
+    <div class="filters mt-3" role="group" aria-label="Langue">
       @for (l of languages(); track l.v) { <button class="chip" [class.sel]="lang() === l.v" [attr.aria-pressed]="lang() === l.v" (click)="lang.set(l.v)">{{ l.l }}</button> }
     </div>
-    <div class="content-grid" style="margin-top:16px">
+    <div class="content-grid mt-4">
       @for (v of visible(); track v.id) {
         <div class="card video-card">
           <button class="video-open" (click)="play(v)">
@@ -55,7 +55,7 @@ const PLAYER = 'https://www.youtube-nocookie.com';
               <button class="btn btn-ghost btn-sm" [attr.aria-label]="'Retirer ' + v.title" (click)="removed.emit(v)"><nk-icon name="trash" [size]="14" /> Retirer</button> }
           </div>
         </div>
-      } @empty { @if (loaded()) { <div class="card" style="grid-column:1/-1"><nk-empty text="Aucune vidéo pour ce choix." icon="play" /></div> } }
+      } @empty { @if (loaded()) { <div class="card span-all"><nk-empty text="Aucune vidéo pour ce choix." icon="play" /></div> } }
     </div>
   }`,
 })

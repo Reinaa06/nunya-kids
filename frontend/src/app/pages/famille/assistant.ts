@@ -52,29 +52,29 @@ const SUGGESTIONS_GROSSESSE = [
   styles: [`
     .asst{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:20px;align-items:start}
     .mic-zone{display:flex;flex-direction:column;align-items:center;gap:12px;padding:26px 20px;text-align:center}
-    .mic{width:96px;height:96px;border-radius:50%;border:none;background:var(--accent);color:#fff;cursor:pointer;display:flex;align-items:center;justify-content:center;box-shadow:var(--shadow-lg);position:relative}
+    .mic{width:96px;height:96px;border-radius:50%;border:none;background:var(--accent);color:#fff;cursor:pointer;display:flex;align-items:center;justify-content:center;position:relative}
     .mic:disabled{background:var(--track);color:var(--ink2);cursor:not-allowed;box-shadow:none}
     .mic.on{background:var(--danger)}
     .mic.on::after{content:'';position:absolute;inset:-8px;border-radius:50%;border:3px solid var(--danger);animation:pulse 1.2s ease-out infinite}
     @keyframes pulse{from{transform:scale(.92);opacity:1}to{transform:scale(1.25);opacity:0}}
-    .mic-label{font-weight:700;font-size:15px;color:var(--ink)}
-    .heard{font-size:14px;color:var(--ink2);min-height:20px;font-style:italic}
+    .mic-label{font-weight:700;font-size:var(--t-md);color:var(--ink)}
+    .heard{font-size:var(--t-md);color:var(--ink2);min-height:20px;font-style:italic}
     .ask{display:flex;gap:8px;width:100%}
-    .ask input{flex:1;font-size:15px;padding:12px 14px}
+    .ask input{flex:1;min-width:0;font-size:var(--t-md);padding:12px 14px}
     .turns{display:flex;flex-direction:column;gap:14px;padding:18px 20px}
-    .q{align-self:flex-end;max-width:85%;background:var(--accent);color:#fff;border-radius:14px 14px 4px 14px;padding:10px 14px;font-size:14px}
-    .a{align-self:flex-start;max-width:92%;background:var(--surface-2);color:var(--ink);border:1px solid var(--border);border-radius:14px 14px 14px 4px;padding:12px 14px;font-size:14px;line-height:1.6;white-space:pre-line}
+    .q{align-self:flex-end;max-width:85%;background:var(--accent);color:#fff;border-radius:14px 14px 4px 14px;padding:10px 14px;font-size:var(--t-md)}
+    .a{align-self:flex-start;max-width:92%;background:var(--surface-2);color:var(--ink);border:1px solid var(--border);border-radius:14px 14px 14px 4px;padding:12px 14px;font-size:var(--t-md);line-height:1.6;white-space:pre-line}
     .a.urgent{background:var(--danger-bg);border:2px solid var(--danger);color:var(--danger-fg)}
     .a .tools{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px;white-space:normal}
-    .a .disc{display:block;margin-top:8px;font-size:11.5px;color:var(--ink3);white-space:normal}
-    .urgent-title{display:flex;gap:8px;align-items:center;font-weight:800;margin-bottom:6px}
+    .a .disc{display:block;margin-top:8px;font-size:var(--t-xs);color:var(--ink3);white-space:normal}
+    .urgent-title{display:flex;gap:8px;align-items:center;font-weight:600;margin-bottom:6px}
     .langs{display:flex;flex-direction:column;gap:6px}
-    .lang{display:flex;justify-content:space-between;align-items:center;gap:8px;border:1.5px solid var(--border);border-radius:10px;padding:9px 12px;background:var(--surface);color:var(--ink);font-family:inherit;font-size:13px;font-weight:600;text-align:left;min-height:44px}
+    .lang{display:flex;justify-content:space-between;align-items:center;gap:8px;border:1px solid var(--input-border);border-radius:10px;padding:9px 12px;background:var(--surface);color:var(--ink);font-size:var(--t-xs);font-weight:600;text-align:left;min-height:44px}
     .lang[aria-checked="true"]{border-color:var(--accent-text);box-shadow:inset 0 0 0 2px var(--accent-text)}
     .lang:disabled{opacity:1;color:var(--ink3);background:var(--surface-2);cursor:not-allowed}
-    .lang small{font-weight:500;font-size:11px}
-    .sugg{display:flex;flex-wrap:wrap;gap:8px}
-    @media(max-width:1000px){.asst{grid-template-columns:1fr}.mic{width:84px;height:84px}}
+    .lang small{font-weight:500;font-size:var(--t-xs)}
+    .sugg{display:flex;flex-wrap:wrap;gap:8px} .sugg .chip{white-space:normal}
+    @media(max-width:1000px){.asst{grid-template-columns:minmax(0,1fr)}.mic{width:84px;height:84px}}
   `],
   template: `
   <nk-page-header title="Assistant" [subtitle]="subtitle()" />
@@ -83,7 +83,7 @@ const SUGGESTIONS_GROSSESSE = [
     <div class="stack">
       <div class="card">
         <div class="card-pad">
-          <div class="mic-label" style="margin-bottom:10px">{{ local() ? 'Touchez une image : NUNYA vous répond en ' + localLabel() : 'Touchez une question' }}</div>
+          <div class="mic-label mb-3">{{ local() ? 'Touchez une image : NUNYA vous répond en ' + localLabel() : 'Touchez une question' }}</div>
           <div class="ask-cards" role="group" aria-label="Questions">
             @for (c of cards; track c.key) {
               <button type="button" class="ask-card" [class.urgent]="c.urgent" (click)="askCard(c)">
@@ -95,7 +95,7 @@ const SUGGESTIONS_GROSSESSE = [
           </div>
         </div>
         @if (!local()) {
-          <div class="mic-zone" style="border-top:1px solid var(--border)">
+          <div class="mic-zone line-top">
             @if (speech.canListen) {
               <button type="button" class="mic" [class.on]="speech.listening()"
                 (click)="toggleListen()" [attr.aria-pressed]="speech.listening()"
@@ -106,11 +106,11 @@ const SUGGESTIONS_GROSSESSE = [
                 @if (speech.listening()) { J'écoute… parlez maintenant } @else { Ou appuyez sur le micro et posez votre question }
               </div>
             } @else {
-              <p class="small muted" style="max-width:440px;line-height:1.5;margin:0">Ce navigateur ne propose pas la dictée vocale :
+              <p class="small muted">Ce navigateur ne propose pas la dictée vocale :
                 touchez une question ci-dessus ou écrivez-la. La réponse est lue à voix haute.</p>
             }
             @if (speech.interim()) { <div class="heard">« {{ speech.interim() }} »</div> }
-            @if (listenError()) { <div class="alert alert-warn" role="alert" style="width:100%"><nk-icon name="info" [size]="16" /><span>{{ listenError() }}</span></div> }
+            @if (listenError()) { <div class="alert alert-warn span-all" role="alert"><nk-icon name="info" [size]="16" /><span>{{ listenError() }}</span></div> }
 
             <form class="ask" (ngSubmit)="send()">
               <label class="sr-only" for="ask">Votre question</label>
@@ -122,7 +122,7 @@ const SUGGESTIONS_GROSSESSE = [
             </div>
           </div>
         } @else {
-          <p class="card-pad small muted" style="border-top:1px solid var(--border);margin:0">
+          <p class="card-pad small muted line-top">
             En {{ localLabel() }}, NUNYA répond avec des phrases enregistrées par des locuteurs natifs (traduction à valider).
             Les dates et les lieux restent écrits en grand. Pour écrire ou parler, choisissez le français.</p>
         }
@@ -130,7 +130,7 @@ const SUGGESTIONS_GROSSESSE = [
 
       <div class="card">
         @if (local() && voice.missing()) {
-          <div class="alert alert-warn" role="status" style="margin:12px 16px 0"><nk-icon name="audio" [size]="16" />
+          <div class="alert alert-warn inset" role="status"><nk-icon name="audio" [size]="16" />
             <span>Enregistrement en {{ localLabel() }} pas encore disponible pour cette phrase : le texte reste affiché. Aucune voix de synthèse n'est utilisée.</span></div>
         }
         <div class="card-header"><span class="card-title">Conversation</span>
@@ -142,12 +142,12 @@ const SUGGESTIONS_GROSSESSE = [
             <div class="a" [class.urgent]="t.answer.urgent">
               @if (t.answer.urgent) { <div class="urgent-title"><nk-icon name="alert" [size]="18" /> Attention</div> }
               @if (t.local; as l) {
-                <div class="local-answer" style="white-space:normal">
+                <div class="local-answer">
                   @if (voice.text(l.lang, l.key); as tr) { <div class="tr" [attr.lang]="l.lang">{{ tr }}</div> }
                   @else if (l.key) { <div class="tr">{{ phrase(l.key) }}</div><div class="small muted">Traduction écrite en {{ langName(l.lang) }} à venir · voix enregistrée si disponible</div> }
                   @if (l.date) { <div class="big-date">{{ l.date | date: 'EEEE d MMMM' }}{{ l.time ? ' · ' + l.time.slice(0, 5) : '' }}</div> }
                 </div>
-                <details style="margin-top:8px;white-space:pre-line"><summary class="small">Détails en français</summary>{{ t.answer.text }}</details>
+                <details class="pre mt-2"><summary class="small">Détails en français</summary>{{ t.answer.text }}</details>
               } @else {
                 {{ t.answer.text }}
               }
@@ -168,7 +168,7 @@ const SUGGESTIONS_GROSSESSE = [
                   }
                 }
                 @if (!t.local) { <button class="btn btn-ghost btn-sm" (click)="rephrase(t)">Reformuler</button> }
-                @if (t.answer.link) { <a class="btn btn-ghost btn-sm" [routerLink]="t.answer.link.route">{{ t.answer.link.label }} →</a> }
+                @if (t.answer.link) { <a class="btn btn-ghost btn-sm" [routerLink]="t.answer.link.route">{{ t.answer.link.label }}</a> }
               </div>
               @if (t.answer.offer && pending()?.stepId === t.answer.offer.stepId) {
                 <div class="tools">
@@ -179,7 +179,7 @@ const SUGGESTIONS_GROSSESSE = [
             </div>
             }
           } @empty {
-            <p class="muted" style="font-size:13.5px;line-height:1.6">Posez une question sur le parcours {{ de(child()?.display_name) }},
+            <p class="muted">Posez une question sur le parcours {{ de(child()?.display_name) }},
               ses rendez-vous, ses rappels, une orientation, ou demandez un conseil de la bibliothèque (éveil, nutrition, hygiène, sécurité).</p>
           }
         </div>
@@ -205,7 +205,7 @@ const SUGGESTIONS_GROSSESSE = [
           <div class="setting"><div class="grow"><div class="list-title">Réponses par intelligence artificielle</div>
             <div class="list-sub">Vos questions écrites ou dictées et l'âge de l'enfant sont envoyés à Groq, aux États-Unis. Les prénoms connus et les numéros de téléphone sont retirés.
               N'écrivez pas d'information que vous voulez garder secrète.</div></div>
-            <label class="switch"><input type="checkbox" [checked]="!!auth.user()?.ai_answers" (change)="setAi($any($event.target).checked)" aria-label="Réponses par intelligence artificielle"><span></span></label></div>
+            <label class="switch"><input type="checkbox" [checked]="!!auth.user()?.ai_answers" (change)="setAi($event)" aria-label="Réponses par intelligence artificielle"><span></span></label></div>
         </div>
       }
 
@@ -347,10 +347,12 @@ export class AssistantPage implements OnDestroy {
     if (turn.local || (this.speech.canSpeak && (viaVoice || a.urgent || !!card))) this.play(turn, !!card);
   }
 
-  protected setAi(on: boolean) {
+  protected setAi(ev: Event) {
+    const box = ev.target as HTMLInputElement;
+    const on = box.checked;
     this.auth.updateMe({ ai_answers: on }).subscribe({
       next: () => this.toast.ok(on ? 'Réponses par intelligence artificielle activées.' : 'Réponses par intelligence artificielle désactivées.'),
-      error: () => this.toast.error("Le choix n'a pas pu être enregistré."),
+      error: () => { box.checked = !on; this.toast.error("Le choix n'a pas pu être enregistré."); },
     });
   }
 

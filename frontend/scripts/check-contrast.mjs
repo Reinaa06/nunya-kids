@@ -67,6 +67,12 @@ const PAIRS = [
   ['--wait-dot', '--surface', 3, 'Point d’étape à venir'],
   ['--accent-text', '--surface', 3, 'Bordure de l’option choisie'],
   ['--success', '--surface', 3, 'Point d’étape faite'],
+  ['--on-now', '--now', 4.5, 'Date ou tâche « maintenant »'],
+  ['--on-navy', '--navy', 4.5, 'Texte sur fond marine'],
+  ['--on-navy-2', '--navy', 4.5, 'Texte secondaire sur fond marine'],
+  ['--teal-hi', '--navy', 4.5, 'Repères turquoise sur fond marine'],
+  ['--ink', '--teal-lt', 4.5, 'Texte sur fond turquoise clair'],
+  ['--teal-dk', '--teal-lt', 4.5, 'Menu actif'],
 ];
 // Couleurs de texte posées sur certains fonds selon le thème (voir styles.css)
 const FIXED = {

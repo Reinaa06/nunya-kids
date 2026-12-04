@@ -14,14 +14,14 @@ import { PageHeader } from '../shared/ui';
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
   @if (standalone()) {
-    <div class="top-bar"><a class="logo" routerLink="/"><nk-logo [size]="34" /><div><span>NUNYA KIDS</span><small>← Accueil</small></div></a></div>
+    <div class="top-bar"><a class="logo" routerLink="/"><nk-logo [size]="40" /><div><b>NUNYA KIDS</b><small>Retour à l'accueil</small></div></a></div>
   }
-  <div [class.main]="standalone()" [style.maxWidth]="standalone() ? '1200px' : null" [style.margin]="standalone() ? '0 auto' : null">
+  <div class="stack" [class.main]="standalone()" [class.page-wide]="standalone()">
     <nk-page-header title="Parcours type de l’enfant" subtitle="De la grossesse à l’entrée au primaire (0–6 ans) · illustratif, à aligner sur les consignes officielles" />
     <div class="card">
       <div class="card-header"><span class="card-title">Étapes du parcours</span></div>
       @for (p of phases(); track p.n) {
-        <div class="cal-phase-row" [class]="'cal-phase-row ' + (p.n < 3 ? 'ph-done' : p.n === 3 ? 'ph-actif' : 'ph-wait')">
+        <div class="cal-phase-row" >
           <div class="ph-num">{{ p.n }}</div>
           <div><div class="ph-title">{{ p.title }}</div><div class="ph-desc">{{ p.desc }}</div></div>
           <div class="ph-period">{{ p.period }}</div>

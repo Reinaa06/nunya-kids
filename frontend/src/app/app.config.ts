@@ -8,6 +8,7 @@ import { provideServiceWorker } from '@angular/service-worker';
 import { routes } from './app.routes';
 import { authInterceptor } from './core/auth.interceptor';
 import { demoBackendInterceptor } from './core/demo/demo-backend.interceptor';
+import { loadStateInterceptor } from './core/load-state';
 import { offlineInterceptor } from './core/offline/offline.interceptor';
 
 registerLocaleData(localeFr);
@@ -18,8 +19,8 @@ export const appConfig: ApplicationConfig = {
     { provide: LOCALE_ID, useValue: 'fr-FR' },
     // Routage par « # » : fonctionne sur tout hébergement statique sans réécriture d'URL.
     provideRouter(routes, withHashLocation(), withComponentInputBinding(), withInMemoryScrolling({ scrollPositionRestoration: 'top', anchorScrolling: 'enabled' })),
-    // L'ordre compte : jeton, puis identifiant d'action et file d'attente hors connexion, puis backend démo.
-    provideHttpClient(withInterceptors([authInterceptor, offlineInterceptor, demoBackendInterceptor])),
+    // L'ordre compte : suivi du chargement, jeton, puis identifiant d'action et file d'attente hors connexion, puis backend démo.
+    provideHttpClient(withInterceptors([loadStateInterceptor, authInterceptor, offlineInterceptor, demoBackendInterceptor])),
     provideServiceWorker('ngsw-worker.js', {
       // Actif aussi en démo : la démo du jury doit s'ouvrir sans internet.
       enabled: !isDevMode(),

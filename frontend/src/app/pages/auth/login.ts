@@ -8,20 +8,23 @@ import { AuthService } from '../../core/auth.service';
 import { ROLE_OPTIONS, Role } from '../../core/models';
 import { DisplaySettings } from '../../shared/display-settings';
 import { Icon, Logo } from '../../shared/icon';
+import { JourneyPath } from '../../shared/path';
 import { ToastService } from '../../shared/ui';
 
 @Component({
   selector: 'nk-login',
-  imports: [FormsModule, RouterLink, Icon, Logo, DisplaySettings],
+  imports: [FormsModule, RouterLink, Icon, JourneyPath, Logo, DisplaySettings],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-  <div class="login-page" style="min-height:100vh">
+  <div class="login-page">
+    <div class="login-side on-dark">
+      <a class="logo" routerLink="/" aria-label="NUNYA KIDS : retour à l’accueil"><nk-logo [size]="40" /><div><b>NUNYA KIDS</b><small>{{ demo ? 'Démonstration, données fictives' : 'Petite enfance au Togo' }}</small></div></a>
+      <div><h1>Aucun enfant ne doit être oublié</h1>
+        <p>Rendez-vous, naissance, orientations : chaque étape au même endroit, de la grossesse à l’entrée au primaire.</p></div>
+      <nk-path [months]="72" />
+    </div>
     <main class="login-box" id="contenu">
-      <div style="display:flex;justify-content:flex-end;margin:-24px -20px 4px 0"><nk-display-settings [onLight]="true" /></div>
-      <div class="login-logo">
-        <a routerLink="/" style="display:flex;justify-content:center;margin-bottom:10px" title="Accueil" aria-label="NUNYA KIDS : retour à l’accueil"><nk-logo [size]="52" /></a>
-        <h1>NUNYA KIDS</h1><p>UN PARCOURS COORDONNÉ POUR QU’AUCUN ENFANT NE SOIT OUBLIÉ</p>
-      </div>
+      <div class="login-top"><h2>{{ tab() === 'login' ? 'Se connecter' : 'Créer un profil' }}</h2><nk-display-settings /></div>
 
       @if (expired()) {
         <div class="alert alert-info" role="status"><nk-icon name="lock" [size]="16" />
@@ -38,17 +41,17 @@ import { ToastService } from '../../shared/ui';
             <input id="lc1" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="7" [(ngModel)]="code" required></div>
           @if (error()) { <div class="form-error" role="alert">{{ error() }}</div> }
           <button class="btn btn-primary" type="submit" [disabled]="busy()">{{ busy() ? 'Connexion…' : 'Confirmer' }}</button>
-          <button class="link" style="font-size:13px" type="button" (click)="back()">Retour</button>
+          <button class="link" type="button" (click)="back()">Retour</button>
         </form>
       } @else if (tab() === 'login' && step() === 'forgot') {
         <form class="login-form" (ngSubmit)="forgot()">
-          <p class="small muted" style="margin:0">Nous envoyons un code au téléphone vérifié de votre compte famille.
+          <p class="small muted">Nous envoyons un code au téléphone vérifié de votre compte famille.
             Professionnels : adressez-vous à votre administration.</p>
           <div class="form-group"><label for="lf1">Identifiant ou numéro de téléphone</label>
             <input id="lf1" name="username" autocomplete="username" [(ngModel)]="username" required></div>
           @if (error()) { <div class="form-error" role="alert">{{ error() }}</div> }
           <button class="btn btn-primary" type="submit" [disabled]="busy()">Recevoir un code</button>
-          <button class="link" style="font-size:13px" type="button" (click)="back()">Retour</button>
+          <button class="link" type="button" (click)="back()">Retour</button>
         </form>
       } @else if (tab() === 'login' && step() === 'reset') {
         <form class="login-form" (ngSubmit)="reset()">
@@ -59,26 +62,26 @@ import { ToastService } from '../../shared/ui';
             <input id="lr2" name="new_password" type="password" autocomplete="new-password" [(ngModel)]="newPassword" required></div>
           @if (error()) { <div class="form-error" role="alert">{{ error() }}</div> }
           <button class="btn btn-primary" type="submit" [disabled]="busy()">Changer le mot de passe</button>
-          <button class="link" style="font-size:13px" type="button" (click)="back()">Retour</button>
+          <button class="link" type="button" (click)="back()">Retour</button>
         </form>
       } @else if (tab() === 'login') {
         @if (demo) {
-        <p style="font-size:12px;color:var(--ink3);margin-bottom:12px;font-weight:700;letter-spacing:.5px;text-transform:uppercase">Connexion en tant que</p>
-        <div class="role-selector">
+        <p id="roles">Choisissez un espace à découvrir :</p>
+        <div class="role-selector" role="group" aria-labelledby="roles">
           @for (o of roles; track o.label) {
             <button type="button" class="role-opt" [class.sel]="picked() === o.label" [attr.aria-pressed]="picked() === o.label" (click)="pickRole(o)">
               <nk-icon [name]="o.icon" [size]="20" />{{ o.label }}</button>
           }
         </div>
         }
-        <form class="login-form" style="margin-top:18px" (ngSubmit)="login()">
+        <form class="login-form" (ngSubmit)="login()">
           <div class="form-group"><label for="lg1">Identifiant ou numéro de téléphone</label>
             <input id="lg1" name="username" autocomplete="username" [(ngModel)]="username" required></div>
           <div class="form-group"><label for="lg2">Mot de passe</label>
             <input id="lg2" name="password" type="password" autocomplete="current-password" [(ngModel)]="password" required></div>
           @if (error()) { <div class="form-error" role="alert">{{ error() }}</div> }
-          <button class="btn btn-primary" type="submit" [disabled]="busy()">{{ busy() ? 'Connexion…' : 'Se connecter →' }}</button>
-          @if (!demo) { <button class="link" style="font-size:13px" type="button" (click)="go('forgot')">Mot de passe oublié ?</button> }
+          <button class="btn btn-primary" type="submit" [disabled]="busy()">{{ busy() ? 'Connexion…' : 'Se connecter' }}</button>
+          @if (!demo) { <button class="link" type="button" (click)="go('forgot')">Mot de passe oublié ?</button> }
           @if (demo) { <div class="demo-accounts"><b>Comptes de démonstration</b> : choisissez un rôle ci-dessus, l'identifiant se remplit.
             Mot de passe commun : <span class="mono">demo1234</span>. Autre compte : <span class="mono">nutrition</span> (service de nutrition).</div> }
         </form>
@@ -131,14 +134,13 @@ import { ToastService } from '../../shared/ui';
           <label class="check-line"><input type="checkbox" name="cd" [(ngModel)]="reg.consent_data" required>
             Je suis le parent ou le représentant légal et j'accepte l'enregistrement de ces informations minimales.
             Je peux les rectifier ou les supprimer quand je le souhaite.</label>
-          <p class="small" style="margin:0"><a class="link" routerLink="/donnees-personnelles" target="_blank">Ce qui est enregistré, pour combien de temps, et vos droits</a></p>
+          <p class="small"><a class="link" routerLink="/donnees-personnelles" target="_blank">Ce qui est enregistré, pour combien de temps, et vos droits</a></p>
           @if (error()) { <div class="form-error" role="alert">{{ error() }}</div> }
-          <button class="btn btn-primary" type="submit" [disabled]="busy()">{{ busy() ? 'Création…' : 'Créer mon profil →' }}</button>
+          <button class="btn btn-primary" type="submit" [disabled]="busy()">{{ busy() ? 'Création…' : 'Créer mon profil' }}</button>
         </form>
       }
       @if (demo) {
-        <p style="text-align:center;font-size:12px;color:var(--ink3);margin-top:14px">
-          Prototype de démonstration · aucune donnée réelle d’enfant · fonctionne sans serveur</p>
+        <p class="demo-accounts mt-4">Aucune donnée réelle d’enfant. Cette démonstration fonctionne sans serveur.</p>
       }
     </main>
   </div>`,

@@ -91,6 +91,8 @@ export class OfflineService {
   /** Bouton « Simuler hors connexion » (démo du jury) : force la mise en file d'attente. */
   readonly simulated = signal<boolean>(read<boolean>(SIM_KEY, false, 'session'));
   readonly offline = computed(() => !this.networkOnline() || this.simulated());
+  /** Moment de la coupure : les informations affichées datent d'avant. */
+  readonly offlineSince = signal<string | null>(null);
   readonly queue = signal<PendingAction[]>(read<PendingAction[]>(QUEUE_KEY, []));
   readonly pending = computed(() => this.queue().filter((a) => a.status === 'pending'));
   readonly rejected = computed(() => this.queue().filter((a) => a.status === 'rejected'));
@@ -104,7 +106,7 @@ export class OfflineService {
   constructor() {
     if (typeof window !== 'undefined') {
       window.addEventListener('online', () => { this.networkOnline.set(true); this.flush(); });
-      window.addEventListener('offline', () => this.networkOnline.set(false));
+      window.addEventListener('offline', () => { this.offlineSince.set(new Date().toISOString()); this.networkOnline.set(false); });
       setInterval(() => this.flush(), 60_000);
       setTimeout(() => this.flush(), 3_000);
     }
@@ -136,6 +138,7 @@ export class OfflineService {
   }
 
   setSimulated(on: boolean, flush = true) {
+    if (on) this.offlineSince.set(new Date().toISOString());
     this.simulated.set(on);
     write(SIM_KEY, on ? true : null, 'session');
     if (!on && flush) this.flush();

@@ -5,9 +5,8 @@ import { RouterLink } from '@angular/router';
 import { ApiService, errorMessage } from '../../core/api.service';
 import { ServiceRequest, Step } from '../../core/models';
 import { Icon } from '../../shared/icon';
-import { Empty, Modal, PageHeader, StatusBadge, ToastService, todayIso } from '../../shared/ui';
+import { DateBlock, Empty, Modal, PageHeader, StatusBadge, ToastService, todayIso } from '../../shared/ui';
 import { FamilyStore } from './family.store';
-import { categoryIcon } from './journey';
 
 /** Catégories dont la date est gérée par une structure (report = demande à la structure). */
 const PRO_MANAGED = ['CONSULTATION', 'VACCINATION', 'NUTRITION', 'PRENATAL', 'EVEIL', 'PRESCOLAIRE', 'SOCIAL'];
@@ -15,39 +14,39 @@ const PRO_MANAGED = ['CONSULTATION', 'VACCINATION', 'NUTRITION', 'PRENATAL', 'EV
 /** Une ligne d'agenda : date, heure, lieu, importance, et les actions de la famille. */
 @Component({
   selector: 'nk-event-row',
-  imports: [DatePipe, FormsModule, RouterLink, Icon, Modal, StatusBadge],
+  imports: [DateBlock, DatePipe, FormsModule, RouterLink, Icon, Modal, StatusBadge],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { style: 'display:block' },
   template: `
   @let s = step();
   <div class="list-row event-row" [class.important]="s.priority === 'HAUTE' && !done()">
-    <span class="date-pill">{{ s.date ? (s.date | date: 'd MMM') : 'À fixer' }}@if (s.time) {<br>{{ s.time.slice(0, 5) }}}</span>
-    <div class="tile hide-sm" style="width:36px;height:36px;margin:0;border-radius:10px"><nk-icon [name]="icon(s.category)" [size]="17" /></div>
+    <nk-date [date]="s.date" [time]="s.time" [highlight]="!done() && !s.needs_regularization" />
     <div class="grow">
-      <div class="list-title">{{ s.title }}
-        @if (s.priority === 'HAUTE' && !done()) { <span class="badge badge-warn">Important</span> }</div>
+      <div class="list-title">{{ s.title }}</div>
       <div class="list-sub">{{ s.place || s.structure_name || s.note || 'Lieu à préciser' }}@if (who()) { · {{ who() }} }
-        @if (s.date && !s.needs_regularization && !done()) { · {{ s.date | date: 'EEEE d MMMM' }} }</div>
-      @if (s.has_reminder && !done() && !s.needs_regularization) { <div class="list-sub"><nk-icon name="bell" [size]="11" /> Rappel la veille</div> }
+        @if (s.date && !s.needs_regularization && !done()) {&nbsp;·&nbsp;{{ s.date | date: 'EEEE' }} }</div>
+      <div class="states">
+        @if (s.needs_regularization) { <nk-status status="TO_CONFIRM" /> } @else { <nk-status [status]="s.status" [label]="s.status_label" /> }
+        @if (s.priority === 'HAUTE' && !done()) { <span class="badge badge-warn">Important</span> }
+        @if (s.has_reminder && !done() && !s.needs_regularization) { <span class="list-sub"><nk-icon name="bell" [size]="13" /> Rappel la veille</span> }
+      </div>
     </div>
     <div class="tl-actions">
       @if (s.needs_regularization) {
-        <nk-status status="TO_CONFIRM" />
         <a class="btn btn-secondary btn-sm" routerLink="/famille/regulariser">Régulariser</a>
       } @else {
-        <nk-status [status]="s.status" [label]="s.status_label" />
         @if (canConfirm()) {
           <button class="btn btn-primary btn-sm" [disabled]="busy()" (click)="confirmPresence()"><nk-icon name="check" [size]="13" /> Je serai présent·e</button>
         }
         @if (canReport()) {
-          <button class="btn btn-ghost btn-sm" (click)="reporting.set(true)">Demander un report</button>
+          <button class="btn btn-secondary btn-sm" (click)="reporting.set(true)" aria-label="Demander un report">Reporter</button>
         }
       }
     </div>
   </div>
   @if (reporting()) {
     <nk-modal title="Demander un report" (closed)="reporting.set(false)">
-      <p style="font-size:13.5px;line-height:1.6">Votre demande est envoyée à <b>{{ s.structure_name || s.place || 'la structure' }}</b>,
+      <p>Votre demande est envoyée à <b>{{ s.structure_name || s.place || 'la structure' }}</b>,
         qui vous proposera une nouvelle date. Le rendez-vous actuel est marqué « report demandé ».</p>
       <div class="form-group"><label for="rp1">Raison (facultative, sans information médicale)</label>
         <input id="rp1" [(ngModel)]="reason" placeholder="Ex. : je travaille ce jour-là"></div>
@@ -65,7 +64,6 @@ export class EventRow {
   private readonly store = inject(FamilyStore);
   readonly step = input.required<Step>();
   readonly changed = output<void>();
-  protected readonly icon = categoryIcon;
   protected readonly busy = signal(false);
   protected readonly reporting = signal(false);
   protected readonly error = signal('');
@@ -114,7 +112,7 @@ export class EventRow {
 // =========================================================================== événements à régulariser
 @Component({
   selector: 'nk-regularize',
-  imports: [DatePipe, FormsModule, Icon, Modal, PageHeader, StatusBadge, Empty],
+  imports: [DateBlock, DatePipe, FormsModule, Icon, Modal, PageHeader, StatusBadge, Empty],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
   <nk-page-header title="Mes événements à régulariser"
@@ -126,10 +124,10 @@ export class EventRow {
     @for (s of pending(); track s.id) {
       <div class="card regul-card">
         <div class="card-header"><span class="card-title">{{ s.title }}</span><nk-status status="TO_CONFIRM" /></div>
-        <div class="card-pad stack" style="gap:12px">
-          <p style="font-size:13.5px;line-height:1.6">Ce rendez-vous était prévu le <b>{{ s.date | date: 'EEEE d MMMM' }}</b>{{ s.time ? ' à ' + s.time.slice(0, 5) : '' }}
+        <div class="card-pad stack tight">
+          <p>Ce rendez-vous était prévu le <b>{{ s.date | date: 'EEEE d MMMM' }}</b>{{ s.time ? ' à ' + s.time.slice(0, 5) : '' }}
             {{ s.place ? '(' + s.place + ')' : '' }}{{ childName(s.child) }}. Il n'a pas encore été confirmé. Que s'est-il passé ?</p>
-          <div class="row" style="flex-wrap:wrap;gap:8px">
+          <div class="row">
             <button class="btn btn-primary btn-sm" [disabled]="busy()" (click)="answer(s, 'done')"><nk-icon name="check" [size]="13" /> C'est fait</button>
             <button class="btn btn-secondary btn-sm" [disabled]="busy()" (click)="open(s, 'not_done')">Ça n'a pas eu lieu</button>
             <button class="btn btn-secondary btn-sm" [disabled]="busy()" (click)="open(s, 'reschedule')"><nk-icon name="calendar" [size]="13" /> Je veux un nouveau rendez-vous</button>
@@ -144,7 +142,7 @@ export class EventRow {
   <div class="card">
     <div class="card-header"><span class="card-title">Mes demandes de nouveau rendez-vous</span></div>
     @for (r of requests(); track r.id) {
-      <div class="list-row"><span class="date-pill">{{ r.created_at | date: 'd MMM' }}</span>
+      <div class="list-row"><nk-date [date]="r.created_at" />
         <div class="grow"><div class="list-title">{{ r.category }} · {{ r.to_structure.name }}</div>
           <div class="list-sub">{{ r.reply || r.message || 'Demande envoyée' }}</div></div>
         <nk-status [status]="r.status" [label]="r.status_label" /></div>
