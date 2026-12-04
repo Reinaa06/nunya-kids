@@ -1,6 +1,7 @@
 import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { environment } from '../../../environments/environment';
 import { ApiService, errorMessage } from '../../core/api.service';
 import { AuthService } from '../../core/auth.service';
 import { BirthRecord, ProDashboard, Structure } from '../../core/models';
@@ -28,8 +29,8 @@ const ACTIONS: Record<string, { a: BirthAction; l: string; primary?: boolean }[]
   <nk-page-header [title]="mairie ? 'Naissances à enregistrer' : 'Naissances'"
     [subtitle]="mairie ? (auth.user()?.structure?.name ?? '') + ' · dossiers transmis par les centres de santé' : 'Déclarer une naissance et transmettre la fiche à la mairie'" />
   <div class="alert alert-warn"><nk-icon name="info" [size]="18" />
-    <span>Démonstration : ce suivi n'est pas un acte officiel d'état civil. L'intégration avec les registres réels se fera
-      uniquement avec l'accord et selon les procédures des autorités compétentes.</span></div>
+    <span>Ce suivi n'est pas un acte officiel d'état civil. @if (demo) { Démonstration : l'intégration avec les registres réels se fera
+      uniquement avec l'accord et selon les procédures des autorités compétentes. }</span></div>
 
   @if (mairie) {
     <div class="stats-grid">
@@ -78,6 +79,13 @@ const ACTIONS: Record<string, { a: BirthAction; l: string; primary?: boolean }[]
             <div class="form-group"><label for="b2">Date de naissance</label>
               <input id="b2" name="date" type="date" [max]="today" [(ngModel)]="f.birth_date" required></div>
             <div class="form-group"><label for="b3">Prénom (facultatif)</label><input id="b3" name="fn" [(ngModel)]="f.first_name"></div>
+            <div class="form-group"><label for="b6">Nombre de bébés</label>
+        <select id="b6" name="babies" [ngModel]="f.other_babies.length + 1" (ngModelChange)="setBabies(+$event)">
+          <option [ngValue]="1">Un bébé</option><option [ngValue]="2">Des jumeaux</option><option [ngValue]="3">Des triplés</option><option [ngValue]="4">Quatre bébés</option></select></div>
+      @for (b of f.other_babies; track $index) {
+        <div class="form-group"><label [for]="'b6n' + $index">Prénom du bébé n° {{ $index + 2 }} (facultatif)</label>
+          <input [id]="'b6n' + $index" [name]="'baby' + $index" [(ngModel)]="f.other_babies[$index]"></div>
+      }
             <div class="form-group"><label for="b4">Lieu de naissance</label>
               <input id="b4" name="place" [(ngModel)]="f.birth_place" [placeholder]="auth.user()?.structure?.name ?? ''"></div>
             <div class="form-group full"><label for="b5">Mairie destinataire</label>
@@ -118,6 +126,7 @@ const ACTIONS: Record<string, { a: BirthAction; l: string; primary?: boolean }[]
   }`,
 })
 export class BirthsPage {
+  protected readonly demo = environment.demo;
   protected readonly auth = inject(AuthService);
   private readonly api = inject(ApiService);
   private readonly toast = inject(ToastService);
@@ -135,7 +144,7 @@ export class BirthsPage {
   protected readonly asking = signal<BirthRecord | null>(null);
   protected readonly detail = signal<BirthRecord | null>(null);
   protected note = '';
-  protected f = { child_code: '', birth_date: '', first_name: '', birth_place: '', mairie_id: null as number | null };
+  protected f = { child_code: '', birth_date: '', first_name: '', birth_place: '', mairie_id: null as number | null, other_babies: [] as string[] };
 
   constructor() {
     this.reload();
@@ -171,6 +180,10 @@ export class BirthsPage {
       error: (e) => this.toast.error(errorMessage(e)),
     });
   }
+  protected setBabies(n: number) {
+    const names = this.f.other_babies;
+    this.f.other_babies = Array.from({ length: n - 1 }, (_, i) => names[i] ?? '');
+  }
   protected declare() {
     this.busy.set(true);
     this.error.set('');
@@ -178,7 +191,7 @@ export class BirthsPage {
       next: (r) => {
         this.busy.set(false);
         this.toast.ok(`Naissance enregistrée (${r.reference})${r.status === 'SENT' ? ' et transmise à la mairie' : ''}. La famille est prévenue.`);
-        this.f = { child_code: '', birth_date: '', first_name: '', birth_place: '', mairie_id: this.mairies()[0]?.id ?? null };
+        this.f = { child_code: '', birth_date: '', first_name: '', birth_place: '', mairie_id: this.mairies()[0]?.id ?? null, other_babies: [] };
         this.reload();
       },
       error: (e) => { this.busy.set(false); this.error.set(errorMessage(e)); },

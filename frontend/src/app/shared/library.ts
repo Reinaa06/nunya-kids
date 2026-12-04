@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, OnDestroy, computed, inject, input, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { environment } from '../../environments/environment';
 import { ApiService } from '../core/api.service';
 import { AuthService } from '../core/auth.service';
 import { Content } from '../core/models';
@@ -50,21 +51,22 @@ const CATS = [
               <nk-icon [name]="speaking() === t.id ? 'stop' : 'audio'" [size]="13" />{{ speaking() === t.id ? 'Arrêter' : 'Écouter' }}</button>
           }
           <span class="spacer"></span>
-          <span class="badge badge-info" title="Contenu fictif clairement signalé">Démonstration</span>
+          @if (t.is_demo) { <span class="badge badge-info" title="Contenu fictif clairement signalé">Démonstration</span> }
           <span class="badge badge-success" title="Gardé sur le téléphone">Hors connexion</span>
         </div>
       </div>
     } @empty { <div class="card" style="grid-column:1/-1"><nk-empty text="Aucun contenu ne correspond à votre recherche." icon="book" /></div> }
   </div>
   <div class="alert alert-info"><nk-icon name="info" [size]="18" />
-    <span>Contenus de démonstration. Dans le pilote, chaque contenu sera validé et daté par un professionnel de santé désigné avant d'être visible. Ils ne remplacent pas un avis médical : en cas de doute,
+    <span>@if (demo) { Contenus de démonstration. Dans le pilote, chaque contenu sera validé et daté par un professionnel de santé désigné avant d'être visible. } Ces conseils ne remplacent pas un avis médical : en cas de doute,
       adressez-vous à votre centre de santé.</span></div>`,
 })
 export class Library implements OnDestroy {
+  protected readonly demo = environment.demo;
   protected readonly auth = inject(AuthService);
   private readonly api = inject(ApiService);
   readonly title = input('Conseils et éveil');
-  readonly subtitle = input('Bibliothèque de contenus de démonstration · consultables hors connexion');
+  readonly subtitle = input(environment.demo ? 'Bibliothèque de contenus de démonstration · consultables hors connexion' : 'Consultables hors connexion');
   readonly audioOnly = input(false);
   protected readonly cats = CATS;
   protected readonly items = signal<Content[]>([]);

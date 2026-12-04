@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, inject, input, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { environment } from '../../environments/environment';
 import { ApiService } from '../core/api.service';
 import { JourneyPhase } from '../core/models';
 import { JOURNEY_TEMPLATE } from '../core/demo/demo-db';
@@ -29,13 +30,14 @@ import { PageHeader } from '../shared/ui';
       }
     </div>
     <div class="three-col">
-      <div class="rule-card"><nk-icon name="shield" [size]="18" /> Prototype : calendriers et contenus de démonstration. Dans le pilote, ils seront alignés sur les consignes officielles et validés par des professionnels avant d'être visibles.</div>
+      <div class="rule-card"><nk-icon name="shield" [size]="18" /> @if (demo) { Prototype : calendriers et contenus de démonstration. Dans le pilote, ils seront alignés sur les consignes officielles et validés par des professionnels avant d'être visibles. } @else { Étapes indicatives : les dates sont fixées par le centre de santé. }</div>
       <div class="rule-card"><nk-icon name="lock" [size]="18" /> Chaque acteur ne reçoit que les informations nécessaires à sa mission, avec le consentement du parent.</div>
       <div class="rule-card"><nk-icon name="info" [size]="18" /> Aucun diagnostic, aucun traitement recommandé : l’application organise, elle ne remplace pas les professionnels.</div>
     </div>
   </div>`,
 })
 export class JourneyTemplatePage {
+  protected readonly demo = environment.demo;
   readonly standalone = input(false);
   protected readonly phases = signal<JourneyPhase[]>(JOURNEY_TEMPLATE);
   constructor() {

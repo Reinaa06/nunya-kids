@@ -1,5 +1,6 @@
 import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
+import { environment } from '../../../environments/environment';
 import { ApiService, errorMessage } from '../../core/api.service';
 import { AuthService } from '../../core/auth.service';
 import { CommunityTask, ProDashboard, Referral } from '../../core/models';
@@ -48,7 +49,7 @@ import { Empty, PageHeader, Stat, StatusBadge, ToastService } from '../../shared
         } @empty { <tr><td colspan="7"><nk-empty text="Aucune orientation dans cette catégorie." icon="send" /></td></tr> }
       </tbody></table></div>
   </div>
-  @if (kind() === 'prescolaire') {
+  @if (demo && kind() === 'prescolaire') {
     <div class="card">
       <div class="card-header"><span class="card-title">Activités d’éveil proposées</span><span class="demo-chip">Données fictives</span></div>
       <div class="checklist">
@@ -65,6 +66,7 @@ import { Empty, PageHeader, Stat, StatusBadge, ToastService } from '../../shared
       Chaque consultation est journalisée.</span></div>`,
 })
 export class InboxPage {
+  protected readonly demo = environment.demo;
   protected readonly auth = inject(AuthService);
   private readonly api = inject(ApiService);
   private readonly toast = inject(ToastService);
@@ -139,7 +141,7 @@ export class SharingRulesPage {
   imports: [Icon, PageHeader, Stat, StatusBadge, Empty],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-  <nk-page-header title="Tâches du jour" subtitle="Quartier (démo) · tâches qui vous sont attribuées uniquement" />
+  <nk-page-header title="Tâches du jour" subtitle="Tâches qui vous sont attribuées uniquement" />
   <div class="stats-grid">
     <nk-stat label="Tâches du jour" color="blue" [value]="open()" [sub]="'dont ' + visits() + (visits() > 1 ? ' visites' : ' visite')" />
     <nk-stat label="Rappels à relayer" color="teal" [value]="relays()" sub="familles sans smartphone" />
@@ -152,7 +154,7 @@ export class SharingRulesPage {
       <thead><tr><th>Famille</th><th>Tâche</th><th class="hide-sm">Type</th><th class="hide-sm">Lieu</th><th>Statut</th><th></th></tr></thead>
       <tbody>
         @for (t of tasks(); track t.id) {
-          <tr [style.opacity]="t.status === 'DONE' ? .6 : 1"><td class="mono">Famille {{ t.family_label }}</td><td>{{ t.task }}</td>
+          <tr [style.opacity]="t.status === 'DONE' ? .6 : 1"><td class="mono">Famille {{ t.family_label }}</td><td>{{ t.task }}@if (t.contact) { <br><a class="link" [href]="'tel:' + t.contact">{{ t.contact }}</a> }</td>
             <td class="hide-sm">{{ t.kind_label }}</td><td class="hide-sm">{{ t.place }}</td><td><nk-status [status]="t.status" /></td>
             <td>
               @if (t.status === 'TODO') { <button class="btn btn-secondary btn-sm" (click)="set(t, 'PLANNED')">Planifier</button> }

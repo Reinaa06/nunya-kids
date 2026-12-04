@@ -26,12 +26,30 @@ export interface User {
   sms_reminders: boolean;
   last_login: string | null;
   is_active: boolean;
+  /** Absents dans la démonstration, qui n'envoie pas de SMS. */
+  phone_verified?: boolean;
+  sms_available?: boolean;
+  /** Assistant intelligent : proposé par le serveur, et accepté par la famille. */
+  ai_available?: boolean;
+  ai_answers?: boolean;
+  /** À terminer avant d'accéder aux données (mot de passe provisoire, téléphone d'un professionnel). */
+  setup_required?: ('password' | 'phone' | 'terms')[];
 }
+
+/** Responsable du traitement des données (réglages du serveur). */
+export interface PrivacyInfo { controller: string; contact: string; hosting: string }
 
 export interface AuthResponse {
   token: string;
   user: User;
 }
+
+/** Code envoyé par SMS : `challenge` identifie la demande. */
+export interface CodeSent { challenge: string; phone_hint: string; }
+/** Connexion d'un professionnel : le mot de passe est bon, il reste le code SMS. */
+export interface CodeRequired extends CodeSent { code_required: true; }
+
+export interface DeviceSession { id: number; device: string; created_at: string; last_used_at: string; current: boolean; }
 
 export type Stage = 'GROSSESSE' | 'NE';
 
@@ -53,6 +71,13 @@ export interface Child {
   consent_sharing: boolean;
   consent_date: string | null;
   created_at: string;
+  /** Faux pour le deuxième parent : il suit le profil sans le gérer. */
+  is_owner?: boolean;
+  owner_name?: string;
+  second_parent_name?: string | null;
+  closed?: boolean;
+  /** Date d'effacement annoncée (fin du parcours). */
+  deletion_on?: string | null;
 }
 
 export interface ChildMinimal {
@@ -121,6 +146,14 @@ export interface Referral {
   closed_at: string | null;
 }
 
+/** Réponse du modèle de langage : un texte, ou le sujet auquel l'application répond elle-même. */
+export interface AiReply { type: string; text?: string; source?: string; }
+
+/** Vidéo éducative pour les enfants, lue par YouTube. */
+/** Phrase de l'assistant en éwé ou en kabyè. `version` change à chaque enregistrement. */
+export interface VoicePhrase { key: string; text: string; audio: string; speaker: string; published: boolean; version: string; }
+export interface Video { id: number; title: string; youtube_id: string; category: string; language: string; }
+
 export interface Content {
   id: number;
   title: string;
@@ -146,6 +179,8 @@ export interface CommunityTask {
   family_label: string;
   task: string;
   place: string;
+  /** Numéro à rappeler, quand la famille l'a demandé. */
+  contact?: string;
   kind: string;
   kind_label: string;
   due_date: string;

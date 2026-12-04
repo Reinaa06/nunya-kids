@@ -3,8 +3,9 @@
  *   node --test tests/
  */
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { answer, normalize, searchContents, type AssistantContext } from '../src/app/core/assistant/assistant-engine.ts';
+import { answer, normalize, safetyAnswer, searchContents, type AssistantContext } from '../src/app/core/assistant/assistant-engine.ts';
 
 const TODAY = '2026-11-16';
 const content = (id: number, title: string, category: string, body: string, extra: Record<string, unknown> = {}) => ({
@@ -49,7 +50,8 @@ test('normalisation : accents et apostrophes', () => {
 });
 
 test('signe d’alerte : renvoi immédiat vers un service de santé, sans autre conseil', () => {
-  for (const q of ['Mon bébé a de la fièvre depuis hier', 'il fait des convulsions', 'elle respire mal', 'il a la diarrhée', 'Il ne boit plus']) {
+  for (const q of ['Mon bébé a de la fièvre depuis hier', 'il fait des convulsions', 'elle respire mal', 'il a la diarrhée', 'Il ne boit plus',
+    'le bébé ne veut plus prendre le sein', 'il ne veut plus manger', 'mon bébé refuse le biberon', 'je ne sens plus le bébé bouger']) {
     const a = answer(q, ctx());
     assert.equal(a.kind, 'alert', q);
     assert.equal(a.urgent, true);
@@ -58,10 +60,45 @@ test('signe d’alerte : renvoi immédiat vers un service de santé, sans autre 
   }
 });
 
+test('questions de parents : tout danger est reconnu sans IA, aucune question ordinaire ne déclenche d’alerte', () => {
+  const file = new URL('../../backend/core/assistant_questions.csv', import.meta.url);
+  const rows = readFileSync(file, 'utf8').replace('\uFEFF', '').trim().split(/\r?\n/).slice(1).map((l) => l.split(';'));
+  assert.ok(rows.length > 80);
+  for (const [expected, , question] of rows) {
+    if (/\||^ia-/.test(expected)) continue; // plusieurs réponses acceptées, ou danger que seule l'IA reconnaît
+    const want = expected === 'alerte' ? 'alert' : expected === 'protection' ? 'protection' : undefined;
+    assert.equal(safetyAnswer(question)?.kind, want, question);
+  }
+});
+
+test('médicament ou remède : aucun conseil, renvoi vers le centre de santé', () => {
+  const a = answer('quelle dose de paracétamol pour mon enfant', ctx());
+  assert.equal(a.kind, 'alert');
+  assert.match(a.text, /aucun médicament/);
+  assert.match(a.text, /centre de santé/);
+});
+
 test('protection de l’enfant : renvoi vers les services compétents', () => {
   const a = answer('un enfant est battu par un voisin', ctx());
   assert.equal(a.kind, 'protection');
   assert.match(a.text, /protection de l'enfance/);
+});
+
+test('« en danger » : protection de l’enfance, sauf signe médical (centre de santé d’abord)', () => {
+  for (const q of ['Un enfant est en danger', 'ma voisine : sa fille est battue', 'un enfant a été violé']) {
+    const a = answer(q, ctx());
+    assert.equal(a.kind, 'protection', q);
+    assert.equal(a.urgent, true);
+  }
+  assert.equal(answer('Mon bébé est en danger, il respire mal', ctx()).kind, 'alert');
+  assert.notEqual(answer('un objet violet', ctx()).kind, 'protection');
+});
+
+test('trait d’union : « rendez-vous » et « rendez vous » donnent la même réponse', () => {
+  for (const [a, b] of [['rendez-vous manqué', 'rendez vous manqué'], ['mon prochain rendez-vous', 'mon prochain rendez vous']]) {
+    assert.equal(answer(a, ctx()).kind, answer(b, ctx()).kind);
+    assert.notEqual(answer(a, ctx()).kind, 'unknown');
+  }
 });
 
 test('prochaine étape : date et lieu issus du parcours', () => {

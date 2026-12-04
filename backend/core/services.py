@@ -1,7 +1,8 @@
 """Logique métier partagée (parcours par défaut, orientations, journal)."""
 from datetime import date, timedelta
 
-from django.db import transaction
+from django.db import IntegrityError, transaction
+from django.db.models import Q
 from django.utils import timezone
 
 from .models import (AccessLog, BirthRecord, Category, Child, Conversation, JourneyStep, Message, Referral, Reminder,
@@ -11,6 +12,18 @@ from .models import (AccessLog, BirthRecord, Category, Child, Conversation, Jour
 def log_access(user, action, resource, object_ref=""):
     if user and user.is_authenticated:
         AccessLog.objects.create(user=user, action=action, resource=resource, object_ref=str(object_ref)[:40])
+
+
+def create_numbered(model, **fields):
+    """Crée un objet avec sa référence (ORI-, NAI-, DEM-). Si deux demandes arrivent au même instant et visent
+    la même référence, la seconde prend la suivante au lieu d'échouer."""
+    for attempt in range(5):
+        try:
+            with transaction.atomic():
+                return model.objects.create(reference=model.next_reference(), **fields)
+        except IntegrityError:
+            if attempt == 4:
+                raise
 
 
 def add_years(d: date, years: int) -> date:
@@ -87,30 +100,56 @@ def build_default_journey(child: Child, created_by=None, after_birth=False):
     JourneyStep.objects.bulk_create(([first] if first else []) + steps)
 
 
-def schedule_reminder(step: JourneyStep, channel=Reminder.Channel.APP):
+def reminder_channel(child: Child, to=None):
+    people = [to] if to else [child.parent, child.second_parent]
+    return Reminder.Channel.SMS if any(p and p.sms_reminders for p in people) else Reminder.Channel.APP
+
+
+def schedule_reminder(step: JourneyStep, channel=None):
     """Rappel la veille, message discret (ne révèle ni l'enfant ni le motif)."""
     if not step.date:
         return None
     return Reminder.objects.create(
-        child=step.child, step=step, remind_on=step.date - timedelta(days=1), channel=channel,
+        child=step.child, step=step, remind_on=step.date - timedelta(days=1),
+        channel=channel or reminder_channel(step.child),
         message="Rappel NUNYA KIDS : un rendez-vous est prévu demain. Ouvrez l'application pour les détails.",
     )
 
 
+def close_reminders(reminders):
+    """Le rendez-vous n'a plus lieu à cette date : un rappel pas encore parti est supprimé, un rappel parti est lu."""
+    reminders.filter(remind_on__gt=date.today()).delete()
+    reminders.filter(is_read=False).update(is_read=True, updated_at=timezone.now())
+
+
+def sync_reminders(step: JourneyStep, create=True):
+    """Aligne les rappels d'un rendez-vous sur sa date et son statut (déplacé, annulé, réalisé…)."""
+    S = JourneyStep.Status
+    if step.status not in (S.UPCOMING, S.CONFIRMED) or not step.date or step.date <= date.today():
+        return close_reminders(step.reminders.all())
+    if step.reminders.exists():
+        on = step.date - timedelta(days=1)
+        step.reminders.exclude(remind_on=on).update(remind_on=on, is_read=False, updated_at=timezone.now())
+    elif create:
+        schedule_reminder(step)
+
+
 @transaction.atomic
 def create_referral(*, child: Child, from_structure, to_structure, reason: str, user) -> Referral:
-    referral = Referral.objects.create(
-        reference=Referral.next_reference(), child=child, from_structure=from_structure,
+    referral = create_numbered(
+        Referral, child=child, from_structure=from_structure,
         to_structure=to_structure, reason=reason, created_by=user, consent_recorded=True,
     )
     JourneyStep.objects.create(
-        child=child, title=f"Orientation vers {to_structure.name}", category=Category.ORIENTATION,
+        child=child, title=f"Orientation vers {to_structure.name}"[:120], category=Category.ORIENTATION,
         status=JourneyStep.Status.UPCOMING, place=to_structure.name,
         note="Fiche minimale partagée avec votre accord", confirmed_by_professional=True,
         created_by=user, referral=referral,
     )
     Reminder.objects.create(
         child=child, remind_on=date.today(), channel=Reminder.Channel.APP,
+        # Une orientation vers la protection n'est annoncée qu'à la personne qui a créé le profil.
+        recipient=child.parent if Structure.Kind.SOCIAL in (from_structure.kind, to_structure.kind) else None,
         message="Nouvelle orientation disponible dans NUNYA KIDS : consultez où vous rendre.",
     )
     log_access(user, "create", "referral", referral.reference)
@@ -172,23 +211,81 @@ def add_history(obj, status, user=None, note="", at=None):
     }]
 
 
-def remind(child, message, step=None, on=None):
-    """Rappel ou notification discrète : jamais de donnée sensible dans le texte."""
-    return Reminder.objects.create(child=child, step=step, remind_on=on or date.today(),
-                                   channel=Reminder.Channel.SMS if child.parent.sms_reminders else Reminder.Channel.APP,
-                                   message=message)
+def remind(child, message, step=None, on=None, to=None):
+    """Rappel ou notification discrète : jamais de donnée sensible dans le texte. `to` : une seule personne."""
+    return Reminder.objects.create(child=child, step=step, remind_on=on or date.today(), recipient=to,
+                                   channel=reminder_channel(child, to), message=message)
+
+
+def sync_channels(user):
+    """La famille active ou coupe les SMS : les rappels déjà programmés suivent son choix."""
+    for child in Child.objects.filter(Q(parent=user) | Q(second_parent=user)).select_related("parent", "second_parent"):
+        child.reminders.filter(step__isnull=False, remind_on__gte=date.today(), is_read=False).update(
+            channel=reminder_channel(child), updated_at=timezone.now())
+
+
+# --------------------------------------------------------------------------- arrêt et reprise d'un suivi
+@transaction.atomic
+def close_followup(child: Child):
+    """Grossesse interrompue, décès, départ… : les rendez-vous sont annulés et plus aucun rappel ne part.
+    Aucune raison n'est demandée. Les orientations et les demandes en cours ne sont pas touchées."""
+    S = JourneyStep.Status
+    steps = list(child.steps.filter(status__in=[S.TO_PLAN, S.UPCOMING, S.CONFIRMED, S.LATER, S.POSTPONED],
+                                    referral__isnull=True))
+    child.closed_steps = {str(x.pk): [x.status, x.note] for x in steps}
+    child.closed_at = timezone.now()
+    child.save(update_fields=["closed_at", "closed_steps"])
+    child.steps.filter(pk__in=[x.pk for x in steps]).update(status=S.CANCELLED, note="Suivi arrêté par la famille",
+                                                            updated_at=timezone.now())
+    close_reminders(child.reminders.all())
+
+
+@transaction.atomic
+def reopen_followup(child: Child):
+    """Reprise après une erreur : les étapes reviennent ; un rendez-vous de professionnel est à fixer de nouveau."""
+    S = JourneyStep.Status
+    for step in child.steps.filter(pk__in=list(child.closed_steps), status=S.CANCELLED):
+        step.status, step.note = child.closed_steps[str(step.pk)]
+        if step.confirmed_by_professional and step.date:
+            step.status, step.date, step.time, step.note = S.TO_PLAN, None, None, "À fixer de nouveau avec la structure"
+        step.save()
+        sync_reminders(step)
+    child.closed_at, child.closed_steps = None, {}
+    child.save(update_fields=["closed_at", "closed_steps"])
 
 
 # --------------------------------------------------------------------------- naissance et état civil
+# Écart accepté entre la date indiquée par la famille et celle du centre de santé (erreur de saisie de quelques jours).
+BIRTH_DATE_TOLERANCE_DAYS = 7
+
+
+def add_twin(child: Child, first_name: str, user) -> Child:
+    """Jumeaux, triplés : chaque bébé a son profil, son parcours et son dossier d'état civil."""
+    twin = Child.objects.create(
+        parent=child.parent, second_parent=child.second_parent, code=Child.new_code(), stage=Child.Stage.NE,
+        first_name=first_name, birth_date=child.birth_date, consent_sharing=child.consent_sharing,
+        consent_date=child.consent_date)
+    build_default_journey(twin, created_by=user, after_birth=True)
+    JourneyStep.objects.create(child=twin, title="Enregistrement de la naissance à la mairie", category=Category.ETAT_CIVIL,
+                               status=JourneyStep.Status.TO_PLAN, note="À préparer avec le centre de santé (fiche pour la mairie)",
+                               created_by=user)
+    return twin
+
+
 @transaction.atomic
-def record_birth(*, child: Child, birth_date, first_name: str, birth_place: str, user, mairie=None) -> BirthRecord:
+def record_birth(*, child: Child, birth_date, first_name: str, birth_place: str, user, mairie=None,
+                 other_babies=()) -> BirthRecord:
     """Le centre de santé déclare la naissance : le profil de grossesse devient le profil de l'enfant
-    (même dossier, parcours continu) et une fiche est préparée pour la mairie."""
+    (même dossier, parcours continu) et une fiche est préparée pour la mairie.
+    Le prénom déjà choisi par la famille n'est jamais remplacé."""
     was_pregnancy = child.is_pregnancy
+    if not was_pregnancy and child.birth_date and abs((child.birth_date - birth_date).days) > BIRTH_DATE_TOLERANCE_DAYS:
+        raise ValueError("Cette date de naissance ne correspond pas à ce profil. Vérifiez le numéro avec la famille.")
+    if other_babies and not was_pregnancy:
+        raise ValueError("La famille a déjà déclaré cette naissance : enregistrez chaque bébé avec son propre numéro de profil.")
     child.stage = Child.Stage.NE
     child.birth_date = birth_date
-    if first_name:
-        child.first_name = first_name
+    child.first_name = child.first_name or first_name
     child.save()
     S = JourneyStep.Status
     if was_pregnancy:
@@ -196,14 +293,13 @@ def record_birth(*, child: Child, birth_date, first_name: str, birth_place: str,
         child.steps.filter(category=Category.NAISSANCE).update(title="Naissance", status=S.DONE, date=birth_date,
                                                                 note="Naissance déclarée par le centre de santé",
                                                                 updated_at=now)
-        child.steps.filter(category=Category.PRENATAL, status__in=[S.TO_PLAN, S.UPCOMING, S.CONFIRMED]).update(
-            status=S.CANCELLED, note="Clôturé à la naissance", updated_at=now)
+        cancel_prenatal_steps(child)
         build_default_journey(child, created_by=user, after_birth=True)
     # Une seule étape « état civil » ouverte : celle que suit désormais le dossier transmis à la mairie
     child.steps.filter(category=Category.ETAT_CIVIL).exclude(status=S.DONE).delete()
-    record = BirthRecord.objects.create(
-        reference=BirthRecord.next_reference(), child=child, health_structure=user.structure, mairie=mairie,
-        birth_date=birth_date, birth_place=birth_place, parent_name=str(child.parent), created_by=user,
+    record = create_numbered(
+        BirthRecord, child=child, health_structure=user.structure, mairie=mairie,
+        birth_date=birth_date, birth_place=birth_place[:120], parent_name=str(child.parent)[:80], created_by=user,
         status=BirthRecord.Status.REGISTERED,
     )
     add_history(record, record.status, user, "Fiche créée par le centre de santé")
@@ -214,7 +310,18 @@ def record_birth(*, child: Child, birth_date, first_name: str, birth_place: str,
     if mairie:
         transmit_birth(record, user)
     log_access(user, "create", "birth", record.reference)
+    for name in other_babies:
+        record_birth(child=add_twin(child, name, user), birth_date=birth_date, first_name=name, birth_place=birth_place,
+                     user=user, mairie=mairie)
     return record
+
+
+def cancel_prenatal_steps(child: Child):
+    """Après la naissance, les rendez-vous de grossesse restants sont clôturés et leurs rappels arrêtés."""
+    S = JourneyStep.Status
+    steps = child.steps.filter(category=Category.PRENATAL, status__in=[S.TO_PLAN, S.UPCOMING, S.CONFIRMED])
+    close_reminders(Reminder.objects.filter(step__in=list(steps)))
+    steps.update(status=S.CANCELLED, note="Clôturé à la naissance", updated_at=timezone.now())
 
 
 def transmit_birth(record: BirthRecord, user, mairie=None):
@@ -255,7 +362,7 @@ def advance_birth(record: BirthRecord, action: str, user, note=""):
         if new == "CONFIRMED":
             step.status, step.date, step.note = JourneyStep.Status.DONE, date.today(), "Enregistrement confirmé par la mairie"
         elif new == "INCOMPLETE":
-            step.note = "Informations demandées par la mairie : " + record.missing_info
+            step.note = ("Informations demandées par la mairie : " + record.missing_info)[:200]
         step.save()
     if new in ("INCOMPLETE", "CONFIRMED"):
         remind(record.child, "Votre démarche d'enregistrement de naissance a avancé : consultez NUNYA KIDS.")
@@ -274,9 +381,9 @@ def parent_completed_birth(record: BirthRecord, user, note=""):
 # --------------------------------------------------------------------------- demandes des familles
 def create_request(*, parent, to_structure: Structure, kind, category, child=None, message="", contact="", step=None,
                    wants_new_appointment=False) -> ServiceRequest:
-    req = ServiceRequest.objects.create(
-        reference=ServiceRequest.next_reference(), kind=kind, parent=parent, child=child, to_structure=to_structure,
-        step=step, category=category, message=message, contact=contact, wants_new_appointment=wants_new_appointment,
+    req = create_numbered(
+        ServiceRequest, kind=kind, parent=parent, child=child, to_structure=to_structure,
+        step=step, category=category[:60], message=message, contact=contact, wants_new_appointment=wants_new_appointment,
     )
     add_history(req, req.status, parent, "Demande envoyée par la famille")
     req.save()
@@ -301,7 +408,7 @@ def advance_request(req: ServiceRequest, action: str, user, reply=""):
     add_history(req, new, user, reply)
     req.save()
     if req.child and new in ("IN_PROGRESS", "RESOLVED"):
-        remind(req.child, "Une de vos demandes a avancé : consultez NUNYA KIDS.")
+        remind(req.child, "Une de vos demandes a avancé : consultez NUNYA KIDS.", to=req.parent)
     log_access(user, action, "request", req.reference)
     return req
 
@@ -318,7 +425,8 @@ def regularize_step(step: JourneyStep, outcome: str, user, reason="", want_new=F
         step.note = "Réalisé (confirmé par la famille)"
     elif outcome in ("not_done", "reschedule"):
         step.status = S.NOT_DONE if outcome == "not_done" else S.POSTPONED
-        step.note = ("Non effectué" if outcome == "not_done" else "Nouveau rendez-vous demandé") + (f" — {reason}" if reason else "")
+        step.note = (("Non effectué" if outcome == "not_done" else "Nouveau rendez-vous demandé")
+                     + (f" — {reason}" if reason else ""))[:200]
         if step.structure and (want_new or outcome == "reschedule"):
             req = create_request(parent=user, to_structure=step.structure, kind=ServiceRequest.Kind.REGULARISATION,
                                  category=step.title, child=step.child, step=step, message=reason,
@@ -326,7 +434,7 @@ def regularize_step(step: JourneyStep, outcome: str, user, reason="", want_new=F
     else:
         raise ValueError("Choix inconnu.")
     step.save()
-    step.reminders.filter(is_read=False).update(is_read=True, updated_at=timezone.now())
+    close_reminders(step.reminders.all())
     return req
 
 
@@ -335,13 +443,15 @@ def propose_appointment(conv: Conversation, user, *, title, category, date_, tim
     """Le professionnel fixe un rendez-vous dans la conversation : il est ajouté à l'agenda de la famille."""
     if not conv.child:
         raise ValueError("Cette conversation n'est rattachée à aucun profil.")
+    if conv.child.closed_at:
+        raise ValueError("La famille a arrêté ce suivi : aucun rendez-vous ne peut être ajouté.")
     step = JourneyStep.objects.create(
         child=conv.child, title=title, category=category, status=JourneyStep.Status.UPCOMING, date=date_, time=time_,
         place=place or user.structure.name, note=f"Fixé par {user.structure.name} via la messagerie",
         confirmed_by_professional=True, created_by=user, structure=user.structure, priority=JourneyStep.Priority.HAUTE,
     )
     if date_ > date.today():
-        schedule_reminder(step, Reminder.Channel.SMS if conv.parent.sms_reminders else Reminder.Channel.APP)
+        schedule_reminder(step)
     when = date_.strftime("%d/%m/%Y") + (f" à {time_.strftime('%H:%M')}" if time_ else "")
     Message.objects.create(conversation=conv, sender=user, from_family=False, kind=Message.Kind.APPOINTMENT, step=step,
                            body=f"Rendez-vous ajouté à votre agenda : {title}, le {when}, lieu : {step.place}.")

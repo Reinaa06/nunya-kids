@@ -9,7 +9,7 @@
 import {
   AccessLog, ImpactStats, BirthRecord, BirthStatusCode, Category, Child, CommunityTask, Content, Conversation, HistoryEntry,
   JourneyPhase, Message, Referral, ReferralStatus, Reminder, RequestKind, RequestStatus, Role, ServiceRequest, Stage,
-  Step, StepStatus, Structure, User,
+  Step, StepStatus, Structure, User, Video, VoicePhrase,
 } from '../models';
 
 export class ApiError {
@@ -25,7 +25,7 @@ const LOGIN_LOCK_MS = 15 * 60 * 1000;
 const LOCKED_MESSAGE = 'Trop de tentatives de connexion pour cet identifiant. Par sécurité, réessayez dans 15 minutes.';
 
 interface DUser extends Omit<User, 'structure' | 'role_label'> { password: string; structure_id: number | null; }
-interface DChild { id: number; parent_id: number; code: string; stage: Stage; first_name: string; birth_date: string | null; expected_date: string | null; consent_sharing: boolean; consent_date: string | null; created_at: string; }
+interface DChild { id: number; parent_id: number; code: string; stage: Stage; first_name: string; birth_date: string | null; expected_date: string | null; consent_sharing: boolean; consent_date: string | null; created_at: string; closed_at?: string | null; closed_steps?: Record<number, [StepStatus, string]>; }
 interface DStep { id: number; child_id: number; title: string; category: Category; status: StepStatus; date: string | null; time?: string | null; priority?: 'NORMALE' | 'HAUTE'; structure_id?: number | null; place: string; note: string; confirmed_by_professional: boolean; created_by_id: number | null; referral_id: number | null; created_at: string; }
 interface DBirth { id: number; reference: string; child_id: number; health_id: number; mairie_id: number | null; birth_date: string; birth_place: string; parent_name: string; status: BirthStatusCode; missing_info: string; history: HistoryEntry[]; created_by_id: number; created_at: string; updated_at: string; }
 interface DRequest { id: number; reference: string; kind: RequestKind; parent_id: number; child_id: number | null; to_id: number; step_id: number | null; category: string; message: string; contact: string; wants_new_appointment: boolean; status: RequestStatus; reply: string; history: HistoryEntry[]; created_at: string; updated_at: string; }
@@ -46,6 +46,8 @@ interface State {
   steps: DStep[];
   reminders: DReminder[];
   contents: DContent[];
+  videos?: Video[];
+  voices?: (VoicePhrase & { language: string })[];
   referrals: DReferral[];
   tasks: DTask[];
   logs: DLog[];
@@ -131,7 +133,7 @@ const ACTION_LABEL: Record<string, string> = {
 const RESOURCE_LABEL: Record<string, string> = {
   session: 'session', account: 'compte', referral: 'orientation', birth: 'dossier de naissance', request: 'demande',
   conversation: 'conversation', appointment: 'rendez-vous', child: 'profil', content: 'contenu', user: 'utilisateur',
-  structure: 'structure', sync: 'actions hors connexion', ussd: 'service USSD',
+  structure: 'structure', sync: 'actions hors connexion', ussd: 'service USSD', voice: 'voix en langue locale',
 };
 const USSD_MENU = '[DÉMO] NUNYA KIDS\n1. Mon prochain rendez-vous\n2. Acte de naissance\n3. Être rappelé par un agent communautaire\n0. Quitter';
 
@@ -190,6 +192,19 @@ const normTime = (v: unknown): string | null => {
   const m = /^(\d{1,2}):(\d{2})(?::\d{2})?$/.exec(String(v ?? '').trim());
   return m ? `${m[1].padStart(2, '0')}:${m[2]}:00` : null;
 };
+/** Table de Damm (miroir de models.check_digit) : le dernier chiffre du numéro de profil détecte les erreurs de saisie. */
+const DAMM = ['0317598642', '7092154863', '4206871359', '1750983426', '6123045978', '3674209581', '5869720134', '8945362017', '9438617205', '2581436790'];
+const checkDigit = (digits: string) => [...digits].reduce((c, d) => DAMM[Number(c)][Number(d)], '0');
+const BIRTH_DATE_TOLERANCE_DAYS = 7;
+/** Miroir de AdminMetadataMixin : l'administration ne reçoit que des métadonnées, jamais les informations des familles. */
+const ADMIN_FIELDS = new Set(['id', 'reference', 'kind', 'kind_label', 'from_structure', 'to_structure', 'health_structure', 'mairie', 'status', 'status_label',
+  'consent_recorded', 'wants_new_appointment', 'history', 'created_at', 'updated_at', 'received_at', 'confirmed_at', 'closed_at']);
+const forViewer = <T extends object>(u: DUser, data: T): T => {
+  if (u.role !== 'ADMIN') return data;
+  return Object.fromEntries(Object.entries(data).map(([k, v]) => [k, !ADMIN_FIELDS.has(k) ? null
+    : k === 'history' ? (v as HistoryEntry[]).map((h) => ({ status: h.status, at: h.at })) : v])) as T;
+};
+const PRO_LOCKED = 'Ce rendez-vous a été fixé par un professionnel : contactez la structure pour le modifier.';
 /** Erreur métier (équivalent des ValueError Python) convertie en 400. */
 class Rule extends Error {}
 
@@ -455,6 +470,33 @@ export class DemoDb {
     });
   }
 
+  /** Le rendez-vous n'a plus lieu à cette date : un rappel pas encore parti est supprimé, un rappel parti est lu. */
+  private closeReminders(stepIds: number[]) {
+    const ids = new Set(stepIds);
+    const t = today();
+    this.s.reminders = this.s.reminders.filter((r) => !(r.step_id && ids.has(r.step_id) && r.remind_on > t));
+    this.s.reminders.filter((r) => r.step_id && ids.has(r.step_id)).forEach((r) => (r.is_read = true));
+  }
+
+  /** Aligne les rappels d'un rendez-vous sur sa date et son statut (miroir de services.sync_reminders). */
+  private syncReminders(x: DStep, create = true) {
+    if (!['UPCOMING', 'CONFIRMED'].includes(x.status) || !x.date || x.date <= today()) { this.closeReminders([x.id]); return; }
+    const on = addDays(x.date, -1);
+    const list = this.s.reminders.filter((r) => r.step_id === x.id);
+    list.filter((r) => r.remind_on !== on).forEach((r) => Object.assign(r, { remind_on: on, is_read: false }));
+    if (!list.length && create) {
+      const c = this.s.children.find((y) => y.id === x.child_id)!;
+      this.scheduleReminder(x, this.userById(c.parent_id)?.sms_reminders ? 'SMS' : 'APP');
+    }
+  }
+
+  /** Après la naissance, les rendez-vous de grossesse restants sont clôturés et leurs rappels arrêtés. */
+  private cancelPrenatalSteps(c: DChild) {
+    const list = this.stepsOf(c).filter((x) => x.category === 'PRENATAL' && ['TO_PLAN', 'UPCOMING', 'CONFIRMED'].includes(x.status));
+    this.closeReminders(list.map((x) => x.id));
+    list.forEach((x) => Object.assign(x, { status: 'CANCELLED', note: 'Clôturé à la naissance' }));
+  }
+
   /** Rappel ou notification discrète : jamais de donnée sensible dans le texte. */
   private remind(c: DChild, message: string, stepId: number | null = null) {
     const parent = this.s.users.find((p) => p.id === c.parent_id);
@@ -492,13 +534,17 @@ export class DemoDb {
   // ----- naissance et état civil
   /** Le centre de santé déclare la naissance : le profil de grossesse devient celui de l'enfant
    *  (même dossier, parcours continu) et une fiche est préparée pour la mairie. */
-  private recordBirth(c: DChild, birthDate: string, firstName: string, place: string, u: DUser, mairie: Structure | null): DBirth {
+  private recordBirth(c: DChild, birthDate: string, firstName: string, place: string, u: DUser, mairie: Structure | null, others: string[] = []): DBirth {
     const wasPregnancy = c.stage === 'GROSSESSE';
+    if (!wasPregnancy && c.birth_date && Math.abs(daysBetween(c.birth_date, birthDate)) > BIRTH_DATE_TOLERANCE_DAYS) {
+      throw new Rule('Cette date de naissance ne correspond pas à ce profil. Vérifiez le numéro avec la famille.');
+    }
+    if (others.length && !wasPregnancy) throw new Rule('La famille a déjà déclaré cette naissance : enregistrez chaque bébé avec son propre numéro de profil.');
     c.stage = 'NE'; c.birth_date = birthDate;
-    if (firstName) c.first_name = firstName;
+    c.first_name = c.first_name || firstName; // le prénom déjà choisi par la famille n'est jamais remplacé
     if (wasPregnancy) {
       this.stepsOf(c).filter((x) => x.category === 'NAISSANCE').forEach((x) => Object.assign(x, { title: 'Naissance', status: 'DONE', date: birthDate, note: 'Naissance déclarée par le centre de santé' }));
-      this.stepsOf(c).filter((x) => x.category === 'PRENATAL' && ['TO_PLAN', 'UPCOMING', 'CONFIRMED'].includes(x.status)).forEach((x) => Object.assign(x, { status: 'CANCELLED', note: 'Clôturé à la naissance' }));
+      this.cancelPrenatalSteps(c);
       this.buildDefaultJourney(c, u.id, true);
     }
     this.dropSteps((x) => x.child_id === c.id && x.category === 'ETAT_CIVIL' && x.status !== 'DONE');
@@ -509,7 +555,44 @@ export class DemoDb {
     this.newStep(c, { title: 'Enregistrement de la naissance à la mairie', category: 'ETAT_CIVIL', status: 'UPCOMING', note: 'Démarche préparée par le centre de santé', priority: 'HAUTE', confirmed_by_professional: true, created_by_id: u.id, structure_id: mairie?.id ?? null });
     if (mairie) this.transmitBirth(rec, u);
     this.log(u, 'create', 'birth', rec.reference);
+    others.forEach((name) => this.recordBirth(this.addTwin(c, name, u), birthDate, name, place, u, mairie));
     return rec;
+  }
+
+  private otherBabies(b: any): string[] {
+    return Array.isArray(b?.other_babies) ? b.other_babies.slice(0, 3).map((x: unknown) => String(x ?? '').trim().slice(0, 40)) : [];
+  }
+
+  /** Jumeaux, triplés : chaque bébé a son profil, son parcours et son dossier d'état civil (miroir de services.add_twin). */
+  private addTwin(c: DChild, name: string, u: DUser): DChild {
+    const twin: DChild = { ...c, id: this.id(), code: this.newChildCode(), first_name: name, created_at: nowIso() };
+    this.s.children.push(twin);
+    this.buildDefaultJourney(twin, u.id, true);
+    this.newStep(twin, { title: 'Enregistrement de la naissance à la mairie', category: 'ETAT_CIVIL', status: 'TO_PLAN', note: 'À préparer avec le centre de santé (fiche pour la mairie)', created_by_id: u.id });
+    return twin;
+  }
+
+  /** Arrêt d'un suivi : rendez-vous annulés, plus aucun rappel, aucune raison demandée (miroir de services.close_followup). */
+  private closeFollowup(c: DChild) {
+    const list = this.stepsOf(c).filter((x) => !x.referral_id && ['TO_PLAN', 'UPCOMING', 'CONFIRMED', 'LATER', 'POSTPONED'].includes(x.status));
+    c.closed_steps = Object.fromEntries(list.map((x) => [x.id, [x.status, x.note] as [StepStatus, string]]));
+    c.closed_at = nowIso();
+    list.forEach((x) => Object.assign(x, { status: 'CANCELLED', note: 'Suivi arrêté par la famille' }));
+    const t = today();
+    this.s.reminders = this.s.reminders.filter((r) => r.child_id !== c.id || r.remind_on <= t);
+    this.s.reminders.filter((r) => r.child_id === c.id).forEach((r) => (r.is_read = true));
+  }
+
+  private reopenFollowup(c: DChild) {
+    for (const x of this.stepsOf(c)) {
+      const before = c.closed_steps?.[x.id];
+      if (!before || x.status !== 'CANCELLED') continue;
+      [x.status, x.note] = before;
+      if (x.confirmed_by_professional && x.date) Object.assign(x, { status: 'TO_PLAN', date: null, time: null, note: 'À fixer de nouveau avec la structure' });
+      this.syncReminders(x);
+    }
+    c.closed_at = null;
+    c.closed_steps = {};
   }
 
   private transmitBirth(rec: DBirth, u: DUser, mairie: Structure | null = null) {
@@ -575,7 +658,7 @@ export class DemoDb {
         req = this.createRequest({ parent: u, to, kind: 'REGULARISATION', category: x.title, child: c, step: x, message: reason, wantsNew: true });
       }
     } else throw new Rule('Choix inconnu.');
-    this.s.reminders.filter((r) => r.step_id === x.id).forEach((r) => (r.is_read = true));
+    this.closeReminders([x.id]);
     return req;
   }
 
@@ -609,6 +692,7 @@ export class DemoDb {
       expected_date: c.expected_date, pregnancy_month: pregnancyMonth(c), age_label: ageLabel(c), age_months: ageMonths(c),
       public_label: publicLabel(c), consent_sharing: c.consent_sharing, consent_date: c.consent_date,
       birth_status: rec ? { reference: rec.reference, status: rec.status, status_label: BIRTH_STATUS[rec.status] } : null, created_at: c.created_at,
+      is_owner: true, closed: !!c.closed_at,
     } as Child;
   }
   private childMin(c: DChild) { return { code: c.code, label: publicLabel(c), age_label: ageLabel(c), stage: c.stage }; }
@@ -723,6 +807,7 @@ export class DemoDb {
       this.save();
       return ok({ token: tk, user: this.user(u!) });
     }
+    if (seg[0] === 'voices' && seg[1] === 'studio') return ok(this.voiceStudio(seg[2], method, body));
     if (route === 'auth/register' && method === 'POST') return ok(this.register(body), 201);
 
     // --- authentifié
@@ -842,7 +927,7 @@ export class DemoDb {
     if (!b?.display_name?.trim()) errors['display_name'] = ['Ce champ est obligatoire.'];
     if (!b?.username?.trim()) errors['username'] = ['Ce champ est obligatoire.'];
     else if (this.s.users.some((u) => u.username.toLowerCase() === b.username.trim().toLowerCase())) errors['username'] = ['Cet identifiant est déjà utilisé.'];
-    if (!b?.password || String(b.password).length < 6) errors['password'] = ['Le mot de passe doit contenir au moins 6 caractères.'];
+    if (!b?.password || String(b.password).length < 8 || /^\d+$/.test(b.password)) errors['password'] = ['Choisissez au moins 8 caractères, pas seulement des chiffres.'];
     if (!b?.consent_data) errors['consent_data'] = ['Le consentement du parent ou tuteur est nécessaire.'];
     const grossesse = b?.profile_type === 'GROSSESSE';
     const ci = this.childInput(grossesse
@@ -862,13 +947,20 @@ export class DemoDb {
     return { token: tk, user: this.user(u) };
   }
 
-  private nextChildCode() {
-    const max = this.s.children.reduce((m, c) => Math.max(m, Number(c.code)), 0);
-    return String(max + 1).padStart(3, '0');
+  /** Numéro tiré au hasard (7 chiffres + 1 chiffre de contrôle) : ni devinable, ni confondu avec un autre. */
+  private newChildCode(): string {
+    const base = String(1_000_000 + (crypto.getRandomValues(new Uint32Array(1))[0] % 9_000_000));
+    const code = base + checkDigit(base);
+    return this.s.children.some((c) => c.code === code) ? this.newChildCode() : code;
+  }
+  /** Profil correspondant au numéro saisi (« n° 014 », « 14 », « 4821 7364 »…). */
+  private findChild(raw: unknown): DChild | undefined {
+    const digits = String(raw ?? '').replace(/\D/g, '');
+    return digits ? this.s.children.find((c) => c.code === digits.padStart(3, '0') && !c.closed_at) : undefined;
   }
 
   private addChildFor(u: DUser, d: Partial<DChild>) {
-    const c: DChild = { id: this.id(), parent_id: u.id, code: this.nextChildCode(), stage: d.stage ?? 'NE', first_name: d.first_name ?? '', birth_date: d.birth_date ?? null, expected_date: d.expected_date ?? null, consent_sharing: !!d.consent_sharing, consent_date: d.consent_sharing ? nowIso() : null, created_at: nowIso() };
+    const c: DChild = { id: this.id(), parent_id: u.id, code: this.newChildCode(), stage: d.stage ?? 'NE', first_name: d.first_name ?? '', birth_date: d.birth_date ?? null, expected_date: d.expected_date ?? null, consent_sharing: !!d.consent_sharing, consent_date: d.consent_sharing ? nowIso() : null, created_at: nowIso() };
     this.s.children.push(c);
     this.buildDefaultJourney(c, u.id);
     return c;
@@ -879,7 +971,7 @@ export class DemoDb {
     const [a, b1, b2, b3] = seg;
     const id = b1 && /^\d+$/.test(b1) ? Number(b1) : null;
     const t = today();
-    const myChildren = () => this.s.children.filter((c) => c.parent_id === u.id);
+    const myChildren = (closed = false) => this.s.children.filter((c) => c.parent_id === u.id && !!c.closed_at === closed);
     const mine = (childId: number) => myChildren().some((c) => c.id === childId);
     const pro = PRO_ROLES.includes(u.role);
     const rule = <T>(fn: () => T): T => { try { return fn(); } catch (e) { if (e instanceof Rule) err(400, { detail: e.message }); throw e; } };
@@ -923,14 +1015,16 @@ export class DemoDb {
 
       case 'children': {
         need('PARENT');
-        if (method === 'GET' && !id) return ok(myChildren().map((c) => this.child(c)));
+        if (method === 'GET' && !id) return ok(myChildren(q.get('closed') === '1').map((c) => this.child(c)));
         if (method === 'POST' && !id) {
           const ci = this.childInput(b);
           if (Object.keys(ci.errors).length) err(400, ci.errors);
           return ok(this.child(this.addChildFor(u, ci.data)), 201);
         }
-        const c = myChildren().find((x) => x.id === id);
+        const c = [...myChildren(), ...myChildren(true)].find((x) => x.id === id);
         if (!c) err(404, 'Introuvable.');
+        if (b2 === 'stop' && method === 'POST') { if (!c!.closed_at) this.closeFollowup(c!); return ok(this.child(c!)); }
+        if (b2 === 'resume' && method === 'POST') { if (c!.closed_at) this.reopenFollowup(c!); return ok(this.child(c!)); }
         if (b2 === 'declare_birth' && method === 'POST') {
           // « Mon bébé est né » : le profil de grossesse devient celui de l'enfant (le parcours continue)
           if (c!.stage !== 'GROSSESSE') err(400, { detail: "Ce profil n'est pas un suivi de grossesse." });
@@ -939,10 +1033,11 @@ export class DemoDb {
           c!.stage = 'NE'; c!.birth_date = b.birth_date;
           if (String(b.first_name ?? '').trim()) c!.first_name = String(b.first_name).trim().slice(0, 40);
           this.stepsOf(c!).filter((x) => x.category === 'NAISSANCE').forEach((x) => Object.assign(x, { title: 'Naissance', status: 'DONE', date: c!.birth_date, note: 'Naissance indiquée par la famille' }));
-          this.stepsOf(c!).filter((x) => x.category === 'PRENATAL' && ['TO_PLAN', 'UPCOMING', 'CONFIRMED'].includes(x.status)).forEach((x) => Object.assign(x, { status: 'CANCELLED', note: 'Clôturé à la naissance' }));
+          this.cancelPrenatalSteps(c!);
           this.stepsOf(c!).filter((x) => x.category === 'ETAT_CIVIL').forEach((x) => Object.assign(x, { status: 'TO_PLAN', note: 'À préparer avec le centre de santé (fiche pour la mairie)' }));
           this.buildDefaultJourney(c!, u.id, true);
-          return ok(this.child(c!));
+          const twins = this.otherBabies(b).map((name) => this.addTwin(c!, name, u));
+          return ok({ ...this.child(c!), twins: twins.map((x) => this.child(x)) });
         }
         if (b2 === 'export' && method === 'GET') {
           this.log(u, 'export', 'child', c!.code);
@@ -961,6 +1056,13 @@ export class DemoDb {
           if ('consent_sharing' in b && b.consent_sharing !== c!.consent_sharing) { c!.consent_sharing = !!b.consent_sharing; c!.consent_date = b.consent_sharing ? nowIso() : null; }
           if (typeof b.first_name === 'string' && b.first_name.trim()) c!.first_name = b.first_name.trim().slice(0, 40);
           if (c!.stage === 'GROSSESSE' && b.expected_date) c!.expected_date = b.expected_date;
+          if (c!.stage === 'NE' && b.birth_date && b.birth_date !== c!.birth_date) {
+            if (this.s.births.some((r) => r.child_id === c!.id)) err(400, { birth_date: ['Un dossier de naissance existe : demandez la correction au centre de santé.'] });
+            const e = this.validateBirth(b.birth_date);
+            if (e) err(400, { birth_date: [e] });
+            this.stepsOf(c!).filter((x) => x.category === 'NAISSANCE' && x.date === c!.birth_date).forEach((x) => (x.date = b.birth_date));
+            c!.birth_date = b.birth_date;
+          }
           return ok(this.child(c!));
         }
         if (method === 'DELETE') {
@@ -971,7 +1073,10 @@ export class DemoDb {
           this.s.reminders = this.s.reminders.filter((x) => x.child_id !== c!.id);
           this.s.births = this.s.births.filter((x) => x.child_id !== c!.id);
           this.s.requests = this.s.requests.filter((x) => x.child_id !== c!.id);
-          this.s.convs.filter((x) => x.child_id === c!.id).forEach((x) => (x.child_id = null));
+          const convIds = this.s.convs.filter((x) => x.child_id === c!.id).map((x) => x.id);
+          this.s.messages = this.s.messages.filter((m) => !convIds.includes(m.conv_id));
+          this.s.convs = this.s.convs.filter((x) => !convIds.includes(x.id));
+          this.s.tasks = this.s.tasks.filter((x) => x.family_label !== `F-${c!.code}`);
           this.s.children = this.s.children.filter((x) => x.id !== c!.id);
           return ok(null, 204);
         }
@@ -1015,11 +1120,15 @@ export class DemoDb {
           return ok({ ...this.step(x!), request: req ? this.request(req, u) : null });
         }
         if (method === 'PATCH') {
-          if (x!.confirmed_by_professional && 'date' in b && b.date !== x!.date) err(400, { date: ['Ce rendez-vous a été fixé par un professionnel : contactez la structure pour le modifier.'] });
+          if (x!.confirmed_by_professional) {
+            for (const k of ['date', 'time', 'title', 'category', 'place', 'note', 'priority'] as const) {
+              if (k in b && (k === 'time' ? normTime(b.time) : b[k]) !== (x![k] ?? null)) err(400, { [k]: [PRO_LOCKED] });
+            }
+            if ('status' in b && b.status !== x!.status && b.status !== 'DONE') err(400, { status: ["Ce rendez-vous a été fixé par un professionnel : vous pouvez seulement indiquer qu'il est fait."] });
+          }
           for (const k of ['title', 'category', 'status', 'date', 'place', 'note', 'priority'] as const) if (k in b) (x as any)[k] = b[k] === '' && k === 'date' ? null : b[k];
           if ('time' in b) x!.time = normTime(b.time);
-          if (x!.status === 'DONE') this.s.reminders.filter((r) => r.step_id === x!.id).forEach((r) => (r.is_read = true));
-          else if (b.with_reminder !== false && x!.date && x!.date > t && !this.s.reminders.some((r) => r.step_id === x!.id)) this.scheduleReminder(x!, u.sms_reminders ? 'SMS' : 'APP');
+          this.syncReminders(x!, b.with_reminder !== false);
           return ok(this.step(x!));
         }
         if (method === 'DELETE') {
@@ -1076,6 +1185,25 @@ export class DemoDb {
         break;
       }
 
+      case 'voices':
+        return ok((this.s.voices ?? []).filter((v) => v.language === b1 && v.published).map(({ key, text, audio }) => ({ key, text, audio })));
+
+      case 'videos': {
+        const list = (this.s.videos ??= VIDEOS.map(([title, youtube_id, category, language], i) => ({ id: i + 1, title, youtube_id, category, language })));
+        if (method === 'GET') return ok(list);
+        need('ADMIN');
+        if (method === 'POST') {
+          const found = /^https?:\/\/(?:(?:www|m|music)\.)?(?:youtube(?:-nocookie)?\.com\/(?:watch\?(?:.*&)?v=|embed\/|shorts\/|live\/)|youtu\.be\/)([\w-]{11})(?![\w-])/.exec(b.youtube_id?.trim() ?? '');
+          if (!found) err(400, { youtube_id: ["Collez le lien d'une vidéo YouTube."] });
+          if (list.some((v) => v.youtube_id === found![1])) err(400, { youtube_id: ['Cette vidéo est déjà dans la liste.'] });
+          const v: Video = { id: this.id(), title: b.title.trim(), youtube_id: found![1], category: b.category, language: b.language };
+          list.push(v);
+          return ok(v, 201);
+        }
+        if (method === 'DELETE') { this.s.videos = list.filter((v) => v.id !== id); return ok(null, 204); }
+        break;
+      }
+
       case 'referrals': {
         need('PARENT', 'SANTE', 'AGENT', 'PRESCOLAIRE', 'SOCIAL', 'SAGE_FEMME', 'MAIRIE', 'ADMIN');
         let list = this.s.referrals.slice();
@@ -1087,12 +1215,11 @@ export class DemoDb {
         if (sq) list = list.filter((r) => sq.split(',').includes(r.status));
         if (method === 'GET' && !id) {
           if (pro) this.log(u, 'list', 'referral');
-          return ok(list.sort((x, y) => y.created_at.localeCompare(x.created_at)).map((r) => this.referral(r)));
+          return ok(list.sort((x, y) => y.created_at.localeCompare(x.created_at)).map((r) => forViewer(u, this.referral(r))));
         }
         if (method === 'POST' && !id) {
           if (!['SANTE', 'SOCIAL'].includes(u.role) || !u.structure_id) err(403, 'Seuls les centres de santé et services sociaux habilités créent des orientations.');
-          const code = String(b.child_code ?? '').trim().replace(/^[nN°o\s]+/, '').padStart(3, '0');
-          const child = this.s.children.find((c) => c.code === code);
+          const child = this.findChild(b.child_code);
           if (!b.reason || String(b.reason).trim().length < 5) err(400, { reason: ['Indiquez un motif court (sans donnée de diagnostic).'] });
           if (!child) err(400, { child_code: ['Aucun profil ne correspond à ce numéro.'] });
           if (!child!.consent_sharing) err(400, { child_code: ["Le parent n'a pas donné son consentement au partage : l'orientation ne peut pas être créée dans l'application."] });
@@ -1103,7 +1230,7 @@ export class DemoDb {
         }
         const r = list.find((x) => x.id === id);
         if (!r) err(404, 'Introuvable.');
-        if (method === 'GET') { if (pro) this.log(u, 'view', 'referral', r!.reference); return ok(this.referral(r!)); }
+        if (method === 'GET') { if (pro) this.log(u, 'view', 'referral', r!.reference); return ok(forViewer(u, this.referral(r!))); }
         if (method === 'POST' && b2 && ['receive', 'confirm', 'close'].includes(b2)) {
           if (u.structure_id !== r!.to_id) err(403, 'Seul le service destinataire peut mettre à jour cette orientation.');
           const tr: Record<string, [ReferralStatus, ReferralStatus, 'received_at' | 'confirmed_at' | 'closed_at']> = {
@@ -1132,8 +1259,7 @@ export class DemoDb {
           return ok(list.sort(stepOrder).map((x) => this.step(x, true)));
         }
         if (method === 'POST' && !aid) {
-          const code = String(b.child_code ?? '').trim().padStart(3, '0');
-          const child = this.s.children.find((c) => c.code === code);
+          const child = this.findChild(b.child_code);
           if (!child) err(400, { child_code: ['Aucun profil ne correspond à ce numéro.'] });
           if (!child!.consent_sharing) err(400, { child_code: ['Consentement du parent requis pour inscrire ce rendez-vous.'] });
           if (!b.date) err(400, { date: ['Indiquez la date du rendez-vous.'] });
@@ -1146,15 +1272,23 @@ export class DemoDb {
           let x = this.s.steps.find((y) => y.child_id === child!.id && y.category === b.category && y.status === 'TO_PLAN');
           if (x) Object.assign(x, { title: b.title || x.title, place: x.place || place, note: b.note ?? x.note, ...fields });
           else x = this.newStep(child!, { title: b.title, category: b.category, place, note: b.note ?? '', ...fields });
-          if (x.date! > t) { const parent = this.s.users.find((p) => p.id === child!.parent_id); this.scheduleReminder(x, parent?.sms_reminders ? 'SMS' : 'APP'); }
+          this.syncReminders(x);
           this.log(u, 'create', 'appointment', child!.code);
           return ok(this.step(x, true), 201);
         }
         const x = this.s.steps.find((y) => y.id === aid && isMine(y));
         if (!x) err(404, 'Introuvable.');
         if (method === 'PATCH') {
+          const old = { date: x!.date, time: x!.time ?? null, place: x!.place, status: x!.status };
           for (const k of ['status', 'date', 'note', 'place', 'priority'] as const) if (k in b) (x as any)[k] = b[k];
           if ('time' in b) x!.time = normTime(b.time);
+          const moved = x!.date !== old.date || (x!.time ?? null) !== old.time || x!.place !== old.place;
+          // La présence confirmée (ou le report demandé) valait pour l'ancien rendez-vous : la famille confirme le nouveau.
+          if (moved && !('status' in b) && (old.status === 'CONFIRMED' || old.status === 'POSTPONED')) x!.status = 'UPCOMING';
+          this.syncReminders(x!);
+          if (moved || (x!.status === 'CANCELLED' && old.status !== 'CANCELLED')) {
+            this.remind(this.s.children.find((c) => c.id === x!.child_id)!, 'Un de vos rendez-vous a changé : consultez NUNYA KIDS.');
+          }
           this.log(u, 'update', 'appointment', this.s.children.find((c) => c.id === x!.child_id)!.code);
           return ok(this.step(x!, true));
         }
@@ -1169,12 +1303,11 @@ export class DemoDb {
         else if (u.role === 'MAIRIE') list = list.filter((r) => r.mairie_id === u.structure_id && r.status !== 'REGISTERED');
         if (method === 'GET' && !id) {
           if (pro) this.log(u, 'list', 'birth');
-          return ok(list.sort((x, y) => y.updated_at.localeCompare(x.updated_at)).map((r) => this.birth(r)));
+          return ok(list.sort((x, y) => y.updated_at.localeCompare(x.updated_at)).map((r) => forViewer(u, this.birth(r))));
         }
         if (method === 'POST' && !id) {
           if (u.role !== 'SANTE' || !u.structure_id) err(403, 'Seul un centre de santé déclare une naissance.');
-          const code = String(b.child_code ?? '').trim().replace(/^[nN°o\s]+/, '').padStart(3, '0');
-          const child = this.s.children.find((c) => c.code === code);
+          const child = this.findChild(b.child_code);
           if (!child) err(400, { child_code: ['Aucun profil ne correspond à ce numéro.'] });
           if (!child!.consent_sharing) err(400, { child_code: ['Consentement de la famille requis pour préparer la fiche de naissance.'] });
           if (this.s.births.some((r) => r.child_id === child!.id)) err(400, { child_code: ['Une fiche de naissance existe déjà pour ce profil.'] });
@@ -1186,12 +1319,12 @@ export class DemoDb {
             if (!mairie) err(400, { mairie_id: ['Mairie introuvable.'] });
           }
           const place = String(b.birth_place ?? '').trim() || this.structure(u.structure_id)!.name;
-          const rec = rule(() => this.recordBirth(child!, b.birth_date, String(b.first_name ?? '').trim().slice(0, 40), place, u, mairie));
+          const rec = rule(() => this.recordBirth(child!, b.birth_date, String(b.first_name ?? '').trim().slice(0, 40), place, u, mairie, this.otherBabies(b)));
           return ok(this.birth(rec), 201);
         }
         const r = list.find((x) => x.id === id);
         if (!r) err(404, 'Introuvable.');
-        if (method === 'GET') return ok(this.birth(r!));
+        if (method === 'GET') return ok(forViewer(u, this.birth(r!)));
         if (b2 === 'transmit' && method === 'POST') {
           if (u.role !== 'SANTE' || r!.status !== 'REGISTERED') err(400, { detail: 'Transmission impossible.' });
           const mairie = this.s.structures.find((x) => x.id === Number(b.mairie_id) && x.kind === 'MAIRIE') ?? null;
@@ -1224,7 +1357,7 @@ export class DemoDb {
         const sq = q.get('status'); if (sq) list = list.filter((r) => sq.split(',').includes(r.status));
         if (method === 'GET' && !id) {
           if (pro) this.log(u, 'list', 'request');
-          return ok(list.sort((x, y) => y.created_at.localeCompare(x.created_at)).map((r) => this.request(r, u)));
+          return ok(list.sort((x, y) => y.created_at.localeCompare(x.created_at)).map((r) => forViewer(u, this.request(r, u))));
         }
         if (method === 'POST' && !id) {
           if (u.role !== 'PARENT') err(403, 'Les demandes sont envoyées par les familles.');
@@ -1248,7 +1381,7 @@ export class DemoDb {
         }
         const r = list.find((x) => x.id === id);
         if (!r) err(404, 'Introuvable.');
-        if (method === 'GET') return ok(this.request(r!, u));
+        if (method === 'GET') return ok(forViewer(u, this.request(r!, u)));
         if (b2 === 'advance' && method === 'POST') {
           if (u.role === 'PARENT' || r!.to_id !== u.structure_id) err(403, 'Seul le service destinataire traite cette demande.');
           if (!b3 || !REQUEST_TRANSITIONS[b3]) err(400, { detail: 'Action inconnue.' });
@@ -1342,6 +1475,20 @@ export class DemoDb {
             return ok(this.user(target!));
           }
         }
+        if (b1 === 'voices' && method === 'POST') {
+          const all = (this.s.voices ??= []);
+          if (b2 === 'link') return ok({ token: b.language });
+          if (b2 === 'publish') {
+            const ready = all.filter((v) => v.language === b.language && !v.published && b.versions[v.key] === v.version);
+            this.s.voices = all.filter((v) => !(v.published && ready.some((r) => r.key === v.key && r.language === v.language)));
+            for (const v of ready) v.published = true;
+            this.log(u, 'validate', 'voice', `${b.language} (${ready.length})`);
+            return ok({ published: ready.length });
+          }
+          this.s.voices = all.filter((v) => v.language !== b.language || v.key !== b.key);
+          this.log(u, 'delete', 'voice', `${b.language} ${b.key}`);
+          return ok(null, 204);
+        }
         if (b1 === 'impact' && method === 'GET') return ok(this.impact());
         if (b1 === 'access-logs' && method === 'GET') {
           return ok(this.s.logs.slice(0, 100).map((l): AccessLog => {
@@ -1353,6 +1500,28 @@ export class DemoDb {
       }
     }
     return err(404, 'Point d’accès inconnu dans la démo.');
+  }
+
+  /** Miroir de core/voices.py. Le lien contient seulement la langue : les enregistrements restent dans ce navigateur. */
+  private voiceStudio(language: string, method: string, b: any) {
+    const all = (this.s.voices ??= []);
+    if (method === 'GET') {
+      const rows = all.filter((v) => v.language === language).sort((x, y) => Number(y.published) - Number(x.published));
+      return { language, phrases: [...new Map(rows.map((v) => [v.key, v])).values()] };
+    }
+    if (b.audio && !b.audio.startsWith('data:audio/')) throw new ApiError(400, { audio: ["Ce son n'est pas accepté. Il doit être court (30 secondes au plus)."] });
+    const same = (v: VoicePhrase & { language: string }) => v.language === language && v.key === b.key;
+    let draft = all.find((v) => same(v) && !v.published);
+    if (!draft) {
+      draft = { text: '', audio: '', speaker: '', ...all.find(same), language, key: b.key, published: false, version: '' };
+      all.push(draft);
+    }
+    if (b.audio || !draft.speaker) draft.speaker = b.speaker;
+    if (b.audio) draft.audio = b.audio;
+    if (b.text !== undefined) draft.text = b.text.trim();
+    draft.version = String(Date.now());
+    this.save();
+    return draft;
   }
 
   /** Miroir de AdminUserViewSet.create + ProAccountCreateSerializer (Django). */
@@ -1428,7 +1597,7 @@ export class DemoDb {
       if (!m) throw new ApiError(400, { input: ['Code inconnu. Composez *123#.'] });
       choice = m[1];
     }
-    const kids = this.s.children.filter((c) => c.parent_id === u.id);
+    const kids = this.s.children.filter((c) => c.parent_id === u.id && !c.closed_at);
     const t = today();
     const fmt = (d: string | null) => (d ? `${d.slice(8, 10)}/${d.slice(5, 7)}` : 'date à fixer');
     const sms = () => {
@@ -1439,25 +1608,25 @@ export class DemoDb {
     if (choice === '0') return { text: '[DÉMO] Au revoir. NUNYA KIDS.', end: true };
     let text: string;
     if (choice === '1') {
-      const lines = kids.map((c) => {
-        const nxt = this.stepsOf(c).filter((x) => x.date && x.date >= t && (x.status === 'UPCOMING' || x.status === 'CONFIRMED')).sort(stepOrder)[0];
-        return nxt ? `${displayName(c)} : ${nxt.title.slice(0, 40)}, le ${fmt(nxt.date)}${nxt.time ? ' à ' + nxt.time.slice(0, 5) : ''}, ${nxt.place.slice(0, 40)}.`
-          : `${displayName(c)} : aucun rendez-vous fixé. Le centre de santé vous donnera la date.`;
-      });
-      text = '[DÉMO] ' + (lines.length ? lines.join(' ') : 'Aucun profil enregistré.');
+      // Réponses discrètes : ni prénom, ni motif, ni lieu d'un service social ou de protection (miroir de ussd.py)
+      const hidden = (x: DStep) => {
+        const r = this.s.referrals.find((y) => y.id === x.referral_id);
+        return x.category === 'SOCIAL' || [x.structure_id, r?.to_id, r?.from_id].some((s) => this.structure(s ?? null)?.kind === 'SOCIAL');
+      };
+      const lines = kids.flatMap((c) => this.stepsOf(c)).filter((x) => x.date && x.date >= t && (x.status === 'UPCOMING' || x.status === 'CONFIRMED')).sort(stepOrder).slice(0, 3)
+        .map((x) => `- le ${fmt(x.date)}${x.time ? ' à ' + x.time.slice(0, 5) : ''}${x.place && !hidden(x) ? ', ' + x.place.slice(0, 40) : ''}`);
+      text = '[DÉMO] ' + (lines.length ? 'Vos rendez-vous :\n' + lines.join('\n') : 'Aucun rendez-vous fixé. Le centre de santé vous donnera la date.');
     } else if (choice === '2') {
-      const lines = kids.flatMap((c) => {
-        const r = this.s.births.find((x) => x.child_id === c.id);
-        return r ? [`${displayName(c)} : ${BIRTH_STATUS[r.status]}.${r.status === 'INCOMPLETE' ? ' Demandé : ' + r.missing_info.slice(0, 80) : ''}`] : [];
-      });
-      text = '[DÉMO] ' + (lines.length ? lines.join(' ') : 'Aucun dossier de naissance en cours.') + " Ce suivi n'est pas un acte officiel.";
+      const lines = this.s.births.filter((r) => r.status !== 'CLOSED' && kids.some((c) => c.id === r.child_id)).slice(0, 3)
+        .map((r) => `${r.reference} : ${BIRTH_STATUS[r.status]}.${r.status === 'INCOMPLETE' ? ' Demandé : ' + r.missing_info.slice(0, 80) : ''}`);
+      text = '[DÉMO] ' + (lines.join('\n') || 'Aucun dossier de naissance en cours.') + "\nCe suivi n'est pas un acte officiel.";
     } else if (choice === '3') {
       const agent = this.s.users.filter((x) => x.role === 'AGENT' && x.is_active).sort((a, c) => a.id - c.id)[0];
       if (agent) {
         const label = `F-${kids[0]?.code ?? '000'}`;
         const task = 'Rappeler la famille (demande faite par USSD)';
         if (!this.s.tasks.some((x) => x.agent_id === agent.id && x.family_label === label && x.task === task && x.status === 'TODO')) {
-          this.s.tasks.push({ id: this.id(), agent_id: agent.id, family_label: label, task, place: 'Selon la famille (démo)', kind: 'RAPPEL', due_date: t, status: 'TODO' });
+          this.s.tasks.push({ id: this.id(), agent_id: agent.id, family_label: label, task, place: 'À convenir au téléphone', contact: u.phone, kind: 'RAPPEL', due_date: t, status: 'TODO' });
         }
       }
       text = '[DÉMO] Demande enregistrée : un agent communautaire vous rappellera. Merci.';
@@ -1474,7 +1643,7 @@ export class DemoDb {
         contents_available: this.s.contents.filter((c) => c.status === 'VALIDATED').length,
         unread_messages: this.s.messages.filter((m) => !m.from_family && !m.read_at && this.s.convs.some((c) => c.id === m.conv_id && c.parent_id === u.id)).length,
         open_requests: this.s.requests.filter((r) => r.parent_id === u.id && !['RESOLVED', 'CLOSED'].includes(r.status)).length,
-        children: this.s.children.filter((c) => c.parent_id === u.id).map((c) => {
+        children: this.s.children.filter((c) => c.parent_id === u.id && !c.closed_at).map((c) => {
           const steps = this.stepsOf(c);
           const relevant = steps.filter((x) => x.status !== 'CANCELLED');
           const next = steps.filter((x) => x.date && x.date >= t && (x.status === 'UPCOMING' || x.status === 'CONFIRMED'))
@@ -1579,6 +1748,25 @@ function stepOrder(a: DStep, b: DStep) {
 function taskOrder(t: DTask) {
   return { TODO: 0, PLANNED: 1, DONE: 2 }[t.status];
 }
+
+/** Même liste que backend/core/migrations/0008_videos.py. */
+const VIDEOS = [
+  ['Bingo', 'x5gan1pR_co', 'CHANSON', 'FR'],
+  ['La Rumba 1, 2, 3', '5cGpPs05W8A', 'CHIFFRES', 'FR'],
+  ['Mes 10 petits doigts', 'GNqPZJsdQ4w', 'CHIFFRES', 'FR'],
+  ["La chanson de l'alphabet", 'YkFXGlHCn_o', 'LETTRES', 'FR'],
+  ['La chanson des couleurs', 'BQXUWkcgbDk', 'COULEURS', 'FR'],
+  ['Tête, épaules, genoux et pieds', '4Hieb4Oti8k', 'CORPS', 'FR'],
+  ['Je me lave les mains', 'fQC_oU0NbFA', 'CORPS', 'FR'],
+  ['Les jours de la semaine', 'E38o7eQ4fOc', 'CHANSON', 'FR'],
+  ['Les enfants de Denouvimé', 'DKgKjgsOjY8', 'CHANSON', 'FR'],
+  ["Soukoulou, l'école", 'Q-Dy77rn9Jo', 'CHANSON', 'GEJ'],
+  ['Vivina', 'l2OEREjKXw0', 'CHANSON', 'GEJ'],
+  ['Ekpon le lion est malade', 'QVNPMg1GLpw', 'CHANSON', 'GEJ'],
+  ['Tutu Gbovi', 'Sxd2pA2lahc', 'CHANSON', 'EWE'],
+  ['Toboli', '_ysQF5B_7gI', 'CHANSON', 'EWE'],
+  ['Brille, petite étoile', 'UdiX2K5YxZ0', 'CHANSON', 'EWE'],
+];
 
 type SeedContent = Omit<DContent, 'id' | 'is_demo' | 'validated_by_id' | 'validated_at' | 'updated_at'>;
 const C = (title: string, summary: string, body: string, category: string, language: 'FR' | 'EWE' | 'KBP', min: number, max: number, validated: boolean, audio: boolean, audience: 'ENFANT' | 'GROSSESSE' = 'ENFANT'): SeedContent =>

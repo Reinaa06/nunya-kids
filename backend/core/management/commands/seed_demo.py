@@ -8,6 +8,7 @@ cohérente quel que soit le jour de la présentation.
 """
 from datetime import date, datetime, time, timedelta
 
+from django.conf import settings
 from django.core.management.base import BaseCommand
 from django.db import transaction
 from django.utils import timezone
@@ -171,7 +172,8 @@ class Command(BaseCommand):
             hours="7 h – 13 h", address_hint="Derrière l'école primaire publique (démo)")
 
         def mk(username, role, name, structure=None, **kw):
-            u = User(username=username, role=role, display_name=name, structure=structure, **kw)
+            u = User(username=username, role=role, display_name=name, structure=structure,
+                     terms_version=settings.PRIVACY_VERSION, terms_at=timezone.now(), **kw)
             u.set_password(PASSWORD)
             u.save()
             return u

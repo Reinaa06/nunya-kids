@@ -1,5 +1,7 @@
 Voix enregistrées de l'assistant NUNYA (éwé : dossier ee, kabyè : dossier kbp)
 
+Sur le site réel, passer par Administration > Voix éwé et kabyè. Ce dossier sert à la version de démonstration :
+
 1. Déposer un fichier MP3 par phrase, nommé avec sa clé : ex. ee/rdv_demain.mp3
    (liste des clés et des phrases françaises : docs/PHRASES_ASSISTANT.csv).
 2. Écrire les traductions dans textes.json du même dossier :

@@ -6,11 +6,15 @@ Principes appliqués (cf. dossier, §2.3 et §3.5) :
 - les professionnels ne voient l'enfant que par son code et son âge ;
 - toute consultation par un professionnel est journalisée (AccessLog).
 """
+import re
+import secrets
+import uuid
 from datetime import date
 
 from django.conf import settings
-from django.contrib.auth.models import AbstractUser
+from django.contrib.auth.models import AbstractUser, UserManager
 from django.db import models
+from django.db.models.functions import Length
 from django.utils import timezone
 
 
@@ -29,6 +33,26 @@ PRO_ROLES = {Role.SANTE, Role.AGENT, Role.PRESCOLAIRE, Role.SOCIAL, Role.SAGE_FE
 
 # Langues de l'application : le français, puis l'éwé et le kabyè (contenus et voix à valider par des locuteurs natifs).
 LANGUAGES = [("FR", "Français"), ("EWE", "Éwé"), ("KBP", "Kabyè")]
+
+
+# Table de Damm : le dernier chiffre d'un numéro de profil détecte toute erreur sur un chiffre et toute inversion
+# de deux chiffres voisins. Un numéro mal recopié ne désigne donc jamais un autre enfant.
+_DAMM = ("0317598642", "7092154863", "4206871359", "1750983426", "6123045978",
+         "3674209581", "5869720134", "8945362017", "9438617205", "2581436790")
+
+
+def check_digit(digits: str) -> str:
+    c = 0
+    for d in digits:
+        c = int(_DAMM[c][int(d)])
+    return str(c)
+
+
+def next_reference(model, prefix: str) -> str:
+    """Référence suivante. Le tri tient compte de la longueur : ORI-1000 vient bien après ORI-999."""
+    last = (model.objects.filter(reference__startswith=prefix + "-").order_by(Length("reference").desc(), "-reference")
+            .values_list("reference", flat=True).first())
+    return f"{prefix}-{(int(last.split('-')[1]) if last else 0) + 1:03d}"
 
 
 class Structure(models.Model):
@@ -61,7 +85,16 @@ class Structure(models.Model):
         return self.name
 
 
+class NunyaUserManager(UserManager):
+    def create_superuser(self, username, email=None, password=None, **extra):
+        # « manage.py createsuperuser » crée le premier compte d'administration du site.
+        extra.setdefault("role", Role.ADMIN)
+        return super().create_superuser(username, email, password, **extra)
+
+
 class User(AbstractUser):
+    objects = NunyaUserManager()
+
     role = models.CharField(max_length=20, choices=Role.choices, default=Role.PARENT)
     display_name = models.CharField(max_length=80, blank=True)
     phone = models.CharField(max_length=30, blank=True)
@@ -70,13 +103,79 @@ class User(AbstractUser):
     )
     preferred_language = models.CharField(max_length=3, choices=LANGUAGES, default="FR")
     sms_reminders = models.BooleanField(default=False)
+    # Accord pour envoyer les questions de l'assistant à un modèle de langage (assistant.py)
+    ai_answers = models.BooleanField(default=False)
+    # Le numéro n'est utilisé pour retrouver un compte ou confirmer une connexion qu'une fois vérifié par SMS.
+    phone_verified_at = models.DateTimeField(null=True, blank=True)
+    must_change_password = models.BooleanField("mot de passe provisoire à changer", default=False)
+    # Preuve de l'accord de la famille, ou de l'engagement de confidentialité du professionnel
+    terms_version = models.CharField(max_length=10, blank=True)
+    terms_at = models.DateTimeField(null=True, blank=True)
+    # Durée de conservation (privacy.py)
+    last_seen_at = models.DateTimeField("dernière utilisation", null=True, blank=True)
+    deletion_notice_at = models.DateTimeField("prévenue de l'effacement du compte", null=True, blank=True)
 
     @property
     def is_pro(self):
         return self.role in PRO_ROLES
 
+    @property
+    def needs_two_factor(self):
+        return settings.TWO_FACTOR and self.role != Role.PARENT
+
+    @property
+    def setup_required(self):
+        """Ce que la personne doit terminer avant d'accéder aux données."""
+        steps = []
+        if self.must_change_password:
+            steps.append("password")
+        if self.needs_two_factor and not self.phone_verified_at:
+            steps.append("phone")
+        if self.terms_version != settings.PRIVACY_VERSION:
+            steps.append("terms")
+        return steps
+
+    def save(self, *args, **kwargs):
+        # Nouveau mot de passe, quel que soit le chemin (page du compte, administration, ligne de commande) :
+        # tous les appareils sont déconnectés et les codes en cours ne valent plus rien.
+        password_changed = self.pk is not None and self._password is not None
+        super().save(*args, **kwargs)
+        if password_changed:
+            self.device_sessions.all().delete()
+            self.one_time_codes.filter(expires_at__gt=timezone.now()).update(expires_at=timezone.now())
+
     def __str__(self):
         return self.display_name or self.username
+
+
+class DeviceSession(models.Model):
+    """Appareil connecté. La clé n'est jamais enregistrée en clair : une copie de la base ne permet pas d'entrer."""
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="device_sessions")
+    key_hash = models.CharField(max_length=64, unique=True)
+    device = models.CharField(max_length=60, blank=True)
+    created_at = models.DateTimeField(default=timezone.now)
+    last_used_at = models.DateTimeField(default=timezone.now)
+    expires_at = models.DateTimeField()
+
+    class Meta:
+        ordering = ["-last_used_at"]
+
+
+class OneTimeCode(models.Model):
+    """Code à usage unique envoyé par SMS (seule son empreinte est enregistrée)."""
+    class Purpose(models.TextChoices):
+        PHONE = "PHONE", "Vérification du téléphone"
+        RESET = "RESET", "Mot de passe oublié"
+        LOGIN = "LOGIN", "Confirmation de connexion"
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="one_time_codes")
+    purpose = models.CharField(max_length=5, choices=Purpose.choices)
+    phone = models.CharField(max_length=30)
+    code_hash = models.CharField(max_length=64)
+    attempts = models.PositiveSmallIntegerField(default=0)
+    created_at = models.DateTimeField(default=timezone.now, db_index=True)
+    expires_at = models.DateTimeField()
 
 
 class Child(models.Model):
@@ -85,7 +184,7 @@ class Child(models.Model):
         NE = "NE", "Enfant né"
 
     parent = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="children")
-    code = models.CharField("numéro de profil", max_length=6, unique=True)
+    code = models.CharField("numéro de profil", max_length=10, unique=True)
     # Un même profil commence à la grossesse et continue après la naissance : le parcours ne se rompt pas.
     stage = models.CharField(max_length=10, choices=Stage.choices, default=Stage.NE)
     first_name = models.CharField(max_length=40, blank=True)
@@ -95,6 +194,15 @@ class Child(models.Model):
         "consentement au partage avec les services autorisés", default=False
     )
     consent_date = models.DateTimeField(null=True, blank=True)
+    # Deuxième parent, invité par la personne qui a créé le profil (règles de partage : family.py)
+    second_parent = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL,
+                                      related_name="shared_children")
+    invite_hash = models.CharField(max_length=64, blank=True)
+    invite_expires_at = models.DateTimeField(null=True, blank=True)
+    # Suivi arrêté par la famille (grossesse interrompue, décès…) : plus aucun rappel, aucune raison demandée.
+    closed_at = models.DateTimeField(null=True, blank=True)
+    closed_steps = models.JSONField("étapes annulées à l'arrêt, pour pouvoir reprendre", default=dict, blank=True)
+    deletion_notice_at = models.DateTimeField("famille prévenue de l'effacement", null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
@@ -152,9 +260,19 @@ class Child(models.Model):
         return f"{years} an" if years == 1 else f"{years} ans"
 
     @staticmethod
-    def next_code():
-        last = Child.objects.order_by("-code").values_list("code", flat=True).first()
-        return f"{(int(last) + 1) if last else 1:03d}"
+    def new_code():
+        """Numéro tiré au hasard (7 chiffres + 1 chiffre de contrôle) : ni devinable, ni confondu avec un autre."""
+        while True:
+            base = str(1_000_000 + secrets.randbelow(9_000_000))
+            code = base + check_digit(base)
+            if not Child.objects.filter(code=code).exists():
+                return code
+
+    @staticmethod
+    def find_by_code(raw):
+        """Profil correspondant au numéro saisi (« n° 014 », « 14 », « 4821 7364 »…), ou None."""
+        digits = re.sub(r"\D", "", str(raw or ""))
+        return Child.objects.filter(code=digits.zfill(3), closed_at__isnull=True).first() if digits else None
 
 
 class Category(models.TextChoices):
@@ -225,6 +343,8 @@ class Reminder(models.Model):
 
     child = models.ForeignKey(Child, on_delete=models.CASCADE, related_name="reminders")
     step = models.ForeignKey(JourneyStep, null=True, blank=True, on_delete=models.CASCADE, related_name="reminders")
+    # Vide : toute la famille du profil. Sinon, une seule personne (réponse à son message, à sa demande).
+    recipient = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.CASCADE, related_name="+")
     remind_on = models.DateField()
     channel = models.CharField(max_length=3, choices=Channel.choices, default=Channel.APP)
     # Message volontairement discret : jamais de donnée sensible (cf. §2.2-3)
@@ -235,6 +355,25 @@ class Reminder(models.Model):
 
     class Meta:
         ordering = ["remind_on"]
+
+
+class SmsDelivery(models.Model):
+    """Envoi d'un rappel par SMS à une personne : un rappel ne part jamais deux fois."""
+    class Status(models.TextChoices):
+        PENDING = "PENDING", "À envoyer"
+        SENDING = "SENDING", "Envoi en cours"
+        SENT = "SENT", "Envoyé"
+        GROUPED = "GROUPED", "Regroupé avec un message identique"
+        FAILED = "FAILED", "Échec"
+
+    reminder = models.ForeignKey(Reminder, on_delete=models.CASCADE, related_name="deliveries")
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="+")
+    status = models.CharField(max_length=8, choices=Status.choices, default=Status.PENDING)
+    attempts = models.PositiveSmallIntegerField(default=0)
+    updated_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["reminder", "user"], name="un_sms_par_rappel_et_personne")]
 
 
 class Content(models.Model):
@@ -272,6 +411,34 @@ class Content(models.Model):
         ordering = ["title"]
 
 
+class Video(models.Model):
+    """Vidéo éducative pour les enfants, lue par YouTube."""
+    title = models.CharField(max_length=80)
+    youtube_id = models.CharField(max_length=11, unique=True)
+    category = models.CharField(max_length=10, default="CHANSON", choices=[
+        ("CHANSON", "Chansons"), ("CHIFFRES", "Chiffres"), ("LETTRES", "Lettres"),
+        ("COULEURS", "Couleurs"), ("CORPS", "Corps et hygiène")])
+    language = models.CharField(max_length=3, choices=[*LANGUAGES, ("GEJ", "Mina")], default="FR")
+
+    class Meta:
+        ordering = ["id"]
+
+
+class Voice(models.Model):
+    """Phrase de l'assistant dans une langue locale : au plus un essai à vérifier et une version publiée (core/voices.py)."""
+    language = models.CharField(max_length=3, choices=LANGUAGES)
+    key = models.CharField(max_length=40)
+    published = models.BooleanField(default=False)
+    text = models.CharField(max_length=400, blank=True)
+    audio = models.BinaryField(default=bytes)
+    mime = models.CharField(max_length=20, blank=True)
+    speaker = models.CharField(max_length=80, blank=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["language", "key", "published"], name="une_voix_par_phrase")]
+
+
 class Referral(models.Model):
     class Status(models.TextChoices):
         CREATED = "CREATED", "Créée"
@@ -299,9 +466,7 @@ class Referral(models.Model):
 
     @staticmethod
     def next_reference():
-        last = Referral.objects.order_by("-reference").values_list("reference", flat=True).first()
-        n = int(last.split("-")[1]) + 1 if last else 1
-        return f"ORI-{n:03d}"
+        return next_reference(Referral, "ORI")
 
 
 class CommunityTask(models.Model):
@@ -317,6 +482,8 @@ class CommunityTask(models.Model):
     kind = models.CharField(
         max_length=10, choices=[("RAPPEL", "Rappel à relayer"), ("VISITE", "Visite"), ("AUDIO", "Conseil audio"), ("AIDE", "Aide")]
     )
+    # Rempli seulement quand la famille demande elle-même à être rappelée.
+    contact = models.CharField("numéro à rappeler", max_length=30, blank=True)
     due_date = models.DateField(default=date.today)
     status = models.CharField(max_length=10, choices=Status.choices, default=Status.TODO)
 
@@ -332,12 +499,16 @@ ACCESS_ACTION_LABELS = {
     "close": "Clôture", "request_info": "Demande de complément", "process": "Mise en traitement",
     "progress": "Prise en charge", "resolve": "Demande traitée", "toggle_active": "Activation / désactivation",
     "export": "Export des données", "sync": "Synchronisation hors connexion", "ussd": "Simulation USSD",
+    "password": "Changement de mot de passe", "password_reset": "Mot de passe oublié", "phone": "Téléphone vérifié",
+    "reset_access": "Mot de passe provisoire", "invite": "Invitation d'un deuxième parent",
+    "join": "Deuxième parent ajouté", "unshare": "Deuxième parent retiré", "stop": "Suivi arrêté", "resume": "Suivi repris",
+    "terms": "Accord sur les données personnelles",
 }
 ACCESS_RESOURCE_LABELS = {
     "session": "session", "account": "compte", "referral": "orientation", "birth": "dossier de naissance",
     "request": "demande", "conversation": "conversation", "appointment": "rendez-vous", "child": "profil",
     "content": "contenu", "user": "utilisateur", "structure": "structure", "sync": "actions hors connexion",
-    "ussd": "service USSD",
+    "ussd": "service USSD", "task": "tâches", "voice": "voix en langue locale",
 }
 
 
@@ -412,9 +583,7 @@ class BirthRecord(models.Model):
 
     @staticmethod
     def next_reference():
-        last = BirthRecord.objects.order_by("-reference").values_list("reference", flat=True).first()
-        n = int(last.split("-")[1]) + 1 if last else 1
-        return f"NAI-{n:03d}"
+        return next_reference(BirthRecord, "NAI")
 
 
 class ServiceRequest(models.Model):
@@ -454,9 +623,7 @@ class ServiceRequest(models.Model):
 
     @staticmethod
     def next_reference():
-        last = ServiceRequest.objects.order_by("-reference").values_list("reference", flat=True).first()
-        n = int(last.split("-")[1]) + 1 if last else 1
-        return f"DEM-{n:03d}"
+        return next_reference(ServiceRequest, "DEM")
 
 
 class Conversation(models.Model):

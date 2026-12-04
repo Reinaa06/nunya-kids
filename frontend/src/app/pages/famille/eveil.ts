@@ -1,8 +1,10 @@
 import { ChangeDetectionStrategy, Component, OnDestroy, computed, effect, inject, signal } from '@angular/core';
 import { DomSanitizer, SafeHtml } from '@angular/platform-browser';
+import { environment } from '../../../environments/environment';
 import { SpeechService } from '../../core/assistant/speech.service';
 import { Icon } from '../../shared/icon';
 import { Empty, PageHeader } from '../../shared/ui';
+import { Videos } from '../../shared/videos';
 
 type Scene = 'baobab' | 'rain' | 'big-tree' | 'market' | 'fruits' | 'fabric' | 'chicks' | 'hen' | 'night';
 interface Story {
@@ -46,13 +48,21 @@ const STORIES: Story[] = [
 
 @Component({
   selector: 'nk-eveil',
-  imports: [Icon, Empty, PageHeader],
+  imports: [Icon, Empty, PageHeader, Videos],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-  <nk-page-header title="Mon univers d'éveil" subtitle="De petites histoires à lire ou à écouter ensemble, sans publicité ni vidéo" />
+  <nk-page-header title="Mon univers d'éveil" subtitle="Des chansons à regarder et des histoires à écouter ensemble" />
   <div class="alert alert-info"><nk-icon name="sun" [size]="18" />
     <span>L'écran ne remplace pas les échanges : lisez avec l'enfant, montrez les images, posez des questions. Quelques minutes
-      suffisent, puis on éteint et on joue ensemble.</span></div>
+      suffisent, puis on éteint et on joue ensemble. Avant 2 ans, l'Organisation mondiale de la santé déconseille les écrans : chantez sans la vidéo.</span></div>
+  <div class="seg" role="tablist" aria-label="Type d'activité">
+    <button role="tab" [attr.aria-selected]="tab() === 'videos'" [class.sel]="tab() === 'videos'" (click)="close(); tab.set('videos')"><nk-icon name="play" [size]="16" /> Chansons et vidéos</button>
+    <button role="tab" [attr.aria-selected]="tab() === 'stories'" [class.sel]="tab() === 'stories'" (click)="tab.set('stories')"><nk-icon name="book" [size]="16" /> Histoires</button>
+  </div>
+  @if (tab() === 'videos') {
+    <nk-videos />
+    <p class="small muted">Vidéos lues par YouTube : elles utilisent internet et peuvent contenir de la publicité. Restez près de l'enfant.</p>
+  } @else {
   <div class="filters" role="group" aria-label="Filtrer les histoires">
     @for (a of ages; track a.v) { <button class="chip" [class.sel]="age() === a.v" [attr.aria-pressed]="age() === a.v" (click)="age.set(a.v)">{{ a.l }}</button> }
     <span class="spacer"></span>
@@ -93,16 +103,19 @@ const STORIES: Story[] = [
         </button>
       } @empty { <div class="card" style="grid-column:1/-1"><nk-empty text="Aucune histoire pour ce filtre." icon="sun" /></div> }
     </div>
-    <p class="small muted">Histoires originales écrites pour le prototype · contenus de démonstration à faire valider. D'autres histoires,
-      en français et en langues nationales, pourront être ajoutées avec des partenaires.</p>
+    @if (demo) { <p class="small muted">Histoires originales écrites pour le prototype · contenus de démonstration à faire valider. D'autres histoires,
+      en français et en langues nationales, pourront être ajoutées avec des partenaires.</p> }
+  }
   }`,
 })
 export class EveilPage implements OnDestroy {
+  protected readonly demo = environment.demo;
   protected readonly speech = inject(SpeechService);
   private readonly sanitizer = inject(DomSanitizer);
   private readonly artCache = new Map<Scene, SafeHtml>();
   protected readonly ages = [{ v: 0, l: 'Tous les âges' }, { v: 18, l: '1 – 2 ans' }, { v: 30, l: '2 – 3 ans' }, { v: 48, l: '3 – 6 ans' }];
   protected readonly cats = ['', 'Histoire', 'Couleurs', 'Compter'];
+  protected readonly tab = signal<'videos' | 'stories'>('videos');
   protected readonly age = signal(0);
   protected readonly cat = signal('');
   protected readonly story = signal<Story | null>(null);

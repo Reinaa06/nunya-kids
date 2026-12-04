@@ -9,4 +9,4 @@ RUN useradd --create-home nunya && chown -R nunya /app
 USER nunya
 EXPOSE 8000
 # Les migrations sont appliquées au démarrage ; aucune donnée fictive n'est chargée en production.
-CMD ["sh", "-c", "python manage.py migrate --noinput && python manage.py collectstatic --noinput && gunicorn config.wsgi:application --bind 0.0.0.0:8000 --workers 3"]
+CMD ["sh", "-c", "python manage.py migrate --noinput && python manage.py createcachetable && python manage.py collectstatic --noinput && gunicorn config.wsgi:application --bind 0.0.0.0:8000 --workers 3 --threads 8"]

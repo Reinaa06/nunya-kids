@@ -1,5 +1,6 @@
 import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, Injectable, computed, input, output, signal } from '@angular/core';
+import { environment } from '../../environments/environment';
 import { Icon } from './icon';
 
 // ------------------------------------------------------------------ notifications
@@ -140,10 +141,11 @@ export class Stat {
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `<div class="page-header">
     <div><div class="page-title">{{ title() }}</div><div class="page-subtitle">{{ subtitle() }}</div></div>
-    <div class="row"><ng-content /><span class="demo-chip">Données fictives</span></div>
+    <div class="row"><ng-content />@if (demo) { <span class="demo-chip">Données fictives</span> }</div>
   </div>`,
 })
 export class PageHeader {
+  protected readonly demo = environment.demo;
   readonly title = input('');
   readonly subtitle = input('');
 }

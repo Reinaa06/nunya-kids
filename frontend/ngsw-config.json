@@ -37,8 +37,13 @@
   ],
   "dataGroups": [
     {
+      "name": "voix-langues-locales",
+      "urls": ["/api/voices/audio/**"],
+      "cacheConfig": { "strategy": "performance", "maxSize": 100, "maxAge": "365d" }
+    },
+    {
       "name": "contenus-hors-connexion",
-      "urls": ["/api/contents/**", "/api/journey-template/**"],
+      "urls": ["/api/contents/**", "/api/videos/**", "/api/voices/EWE/", "/api/voices/KBP/", "/api/journey-template/**"],
       "cacheConfig": { "strategy": "freshness", "maxSize": 50, "maxAge": "30d", "timeout": "4s" }
     },
     {

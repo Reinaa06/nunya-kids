@@ -1,6 +1,7 @@
 import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { environment } from '../../../environments/environment';
 import { ApiService, errorMessage } from '../../core/api.service';
 import { AuthService } from '../../core/auth.service';
 import { Category, ProDashboard, Referral, Step, Structure } from '../../core/models';
@@ -64,7 +65,7 @@ import { CATEGORY_OPTIONS } from '../famille/journey';
         <div class="check-item"><span class="chk ok"><nk-icon name="check" [size]="13" /></span>Aucun diagnostic partagé</div>
         <div class="check-item"><span class="chk pending"><nk-icon name="clock" [size]="13" /></span>La famille est prévenue et voit où se rendre</div>
       </div>
-      <div class="card-pad small muted">Essayez le numéro <span class="mono">014</span> (Ama, consentement accordé).</div>
+      @if (demo) { <div class="card-pad small muted">Essayez le numéro <span class="mono">014</span> (Ama, consentement accordé).</div> }
     </div>
   </div>
   @if (detail(); as r) {
@@ -83,6 +84,7 @@ import { CATEGORY_OPTIONS } from '../famille/journey';
   }`,
 })
 export class SanteReferralsPage {
+  protected readonly demo = environment.demo;
   protected readonly auth = inject(AuthService);
   private readonly api = inject(ApiService);
   private readonly toast = inject(ToastService);

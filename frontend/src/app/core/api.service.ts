@@ -2,8 +2,9 @@ import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { environment } from '../../environments/environment';
 import {
+  AiReply,
   AccessLog, BirthRecord, ImpactStats, UssdReply, Child, CommunityTask, Content, Conversation, JourneyPhase, Message, ParentDashboard, ProDashboard,
-  Referral, Reminder, RequestKind, ServiceRequest, Step, Structure, User,
+  Referral, Reminder, RequestKind, ServiceRequest, Step, Structure, User, PrivacyInfo, Video, VoicePhrase,
 } from './models';
 
 type Params = Record<string, string | number | boolean | undefined | null>;
@@ -35,9 +36,19 @@ export class ApiService {
   updateChild(id: number, body: Partial<Child>) { return this.http.patch<Child>(`${this.base}/children/${id}/`, body); }
   deleteChild(id: number) { return this.http.delete<void>(`${this.base}/children/${id}/`); }
   /** « Mon bébé est né » : le suivi de grossesse devient le profil de l'enfant. */
-  declareBirth(id: number, body: { birth_date: string; first_name?: string }) {
-    return this.http.post<Child>(`${this.base}/children/${id}/declare_birth/`, body);
+  declareBirth(id: number, body: { birth_date: string; first_name?: string; other_babies?: string[] }) {
+    return this.http.post<Child & { twins?: Child[] }>(`${this.base}/children/${id}/declare_birth/`, body);
   }
+
+  privacyInfo() { return this.http.get<PrivacyInfo>(`${this.base}/privacy/`); }
+  /** Suivis arrêtés par la famille (ils n'apparaissent plus ailleurs). */
+  closedChildren() { return this.get<Child[]>('children/', { closed: 1 }); }
+  stopChild(id: number) { return this.http.post<Child>(`${this.base}/children/${id}/stop/`, {}); }
+  resumeChild(id: number) { return this.http.post<Child>(`${this.base}/children/${id}/resume/`, {}); }
+  // deuxième parent
+  inviteParent(id: number) { return this.http.post<{ code: string; expires_at: string }>(`${this.base}/children/${id}/invite/`, {}); }
+  joinChild(code: string) { return this.http.post<Child>(`${this.base}/children/join/`, { code }); }
+  unshareChild(id: number) { return this.http.post<void>(`${this.base}/children/${id}/unshare/`, {}); }
 
   steps(child?: number) { return this.get<Step[]>('steps/', { child }); }
   addStep(body: Record<string, unknown>) { return this.http.post<Step>(`${this.base}/steps/`, body); }
@@ -60,6 +71,24 @@ export class ApiService {
   // contenus
   contents(p: Params = {}) { return this.get<Content[]>('contents/', p); }
   createContent(body: Partial<Content>) { return this.http.post<Content>(`${this.base}/contents/`, body); }
+  askAi(question: string, child: number | undefined, history: { question: string; answer: string }[]) {
+    return this.http.post<AiReply>(`${this.base}/assistant/`, { question, child, history });
+  }
+  videos() { return this.get<Video[]>('videos/'); }
+  addVideo(body: Partial<Video>) { return this.http.post<Video>(`${this.base}/videos/`, body); }
+  deleteVideo(id: number) { return this.http.delete<void>(`${this.base}/videos/${id}/`); }
+  // voix en éwé et en kabyè
+  voices(language: string) { return this.get<Pick<VoicePhrase, 'key' | 'text' | 'audio'>[]>(`voices/${language}/`); }
+  voiceUrl(audio: string) { return audio.startsWith('data:') ? audio : `${this.base}/${audio}`; }
+  voiceStudio(token: string) { return this.get<{ language: string; phrases: VoicePhrase[] }>(`voices/studio/${token}/`); }
+  saveVoice(token: string, body: { key: string; speaker: string; consent: boolean; text?: string; audio?: string }) {
+    return this.http.post<VoicePhrase>(`${this.base}/voices/studio/${token}/`, body);
+  }
+  voiceLink(language: string) { return this.http.post<{ token: string }>(`${this.base}/admin/voices/link/`, { language }); }
+  publishVoices(language: string, versions: Record<string, string>) {
+    return this.http.post<{ published: number }>(`${this.base}/admin/voices/publish/`, { language, versions });
+  }
+  deleteVoice(language: string, key: string) { return this.http.post<void>(`${this.base}/admin/voices/delete/`, { language, key }); }
   validateContent(id: number) { return this.http.post<Content>(`${this.base}/contents/${id}/validate/`, {}); }
 
   // orientations
@@ -80,7 +109,7 @@ export class ApiService {
 
   // naissances et état civil (démonstration : pas un acte officiel)
   births() { return this.get<BirthRecord[]>('births/'); }
-  declareBirthRecord(body: { child_code: string; birth_date: string; first_name?: string; birth_place?: string; mairie_id?: number | null }) {
+  declareBirthRecord(body: { child_code: string; birth_date: string; first_name?: string; birth_place?: string; mairie_id?: number | null; other_babies?: string[] }) {
     return this.http.post<BirthRecord>(`${this.base}/births/`, body);
   }
   transmitBirth(id: number, mairie_id: number) { return this.http.post<BirthRecord>(`${this.base}/births/${id}/transmit/`, { mairie_id }); }
@@ -122,6 +151,7 @@ export class ApiService {
   }
   createStructure(body: Partial<Structure>) { return this.http.post<Structure>(`${this.base}/structures/`, body); }
   toggleUser(id: number) { return this.http.post<User>(`${this.base}/admin/users/${id}/toggle_active/`, {}); }
+  resetUserPassword(id: number) { return this.http.post<User & { temporary_password: string }>(`${this.base}/admin/users/${id}/reset_password/`, {}); }
   accessLogs() { return this.get<AccessLog[]>('admin/access-logs/'); }
   impact() { return this.get<ImpactStats>('admin/impact/'); }
 
@@ -139,6 +169,8 @@ export function errorMessage(err: unknown): string {
   const body = e?.error;
   if (typeof body === 'string') return body;
   if (body && typeof body === 'object') {
+    const detail = (body as { detail?: unknown }).detail;
+    if (typeof detail === 'string') return detail;
     const parts: string[] = [];
     for (const v of Object.values(body as Record<string, unknown>)) {
       if (Array.isArray(v)) parts.push(...v.map(String));

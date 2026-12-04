@@ -1,12 +1,14 @@
+import hashlib
+import secrets
 from datetime import date, timedelta
 
 from django.conf import settings
 from django.contrib.auth import authenticate, get_user_model
 from django.core.cache import cache
+from django.db import transaction
 from django.db.models import Q
 from django.utils import timezone
 from rest_framework import mixins, permissions, status, viewsets
-from rest_framework.authtoken.models import Token
 from rest_framework.decorators import action
 from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.response import Response
@@ -14,19 +16,37 @@ from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 
 from .models import (AccessLog, BirthRecord, Category, Child, CommunityTask, Content, Conversation, JourneyStep,
-                     Message, Referral, Reminder, Role, ServiceRequest, Structure)
-from .serializers import (AccessLogSerializer, BirthRecordSerializer, ChildSerializer, ContentSerializer,
+                     Message, Referral, Reminder, Role, ServiceRequest, Structure, Video)
+from .serializers import (AccessLogSerializer, AdminUserSerializer, BirthRecordSerializer, ChildSerializer, ContentSerializer,
                           ConversationSerializer, MessageSerializer, ProAccountCreateSerializer, ProStepSerializer,
                           ServiceRequestSerializer,
-                          ReferralSerializer, RegisterSerializer, ReminderSerializer, StepSerializer,
-                          StructureSerializer, TaskSerializer, UserSerializer)
+                          ReferralSerializer, ReminderSerializer, StepSerializer,
+                          StructureSerializer, TaskSerializer, VideoSerializer)
+from . import sms
+from .family import births_of, children_of, referrals_of, reminders_of, steps_of
+from .privacy import erase_child, export_child
 from .sync import Conflict
-from .services import (BIRTH_TRANSITIONS, JOURNEY_TEMPLATE, REQUEST_TRANSITIONS, advance_birth, advance_referral,
-                       advance_request, build_default_journey, create_referral, create_request, log_access,
-                       parent_completed_birth, propose_appointment, record_birth, regularize_step, remind,
-                       schedule_reminder, transmit_birth)
+from .services import (BIRTH_TRANSITIONS, JOURNEY_TEMPLATE, REQUEST_TRANSITIONS, add_twin, advance_birth, advance_referral,
+                       advance_request, build_default_journey, cancel_prenatal_steps, close_followup, create_referral,
+                       create_request, log_access, parent_completed_birth, propose_appointment, record_birth,
+                       regularize_step, remind, reopen_followup, schedule_reminder, sync_channels, sync_reminders,
+                       transmit_birth)
 
 User = get_user_model()
+
+
+def as_id(value) -> int | None:
+    text = str(value)
+    return int(text) if text.isascii() and text.isdigit() and len(text) < 19 else None
+
+
+def pick(queryset, pk):
+    """Objet désigné par un identifiant reçu, ou None s'il est absent ou mal formé."""
+    return queryset.filter(pk=as_id(pk)).first()
+
+
+def _invite_hash(code: str) -> str:
+    return hashlib.sha256(code.encode()).hexdigest()
 
 
 # --------------------------------------------------------------------------- permissions
@@ -45,95 +65,29 @@ IsAdminRole = has_role(Role.ADMIN)
 IsReferralActor = has_role(Role.PARENT, Role.SANTE, Role.AGENT, Role.PRESCOLAIRE, Role.SOCIAL, Role.SAGE_FEMME,
                            Role.MAIRIE, Role.ADMIN)
 IsPro = has_role(Role.SANTE, Role.AGENT, Role.PRESCOLAIRE, Role.SOCIAL, Role.SAGE_FEMME, Role.MAIRIE)
+
+
+class LoggedListMixin(mixins.ListModelMixin):
+    """Toute liste consultée par un professionnel est journalisée (loi n° 2019-014, article 52)."""
+    log_resource = ""
+
+    def list(self, request, *args, **kwargs):
+        if request.user.is_pro:
+            log_access(request.user, "list", self.log_resource)
+        return super().list(request, *args, **kwargs)
+
+
 # Structures auxquelles une famille peut écrire
 MESSAGING_KINDS = {"MATERNITE", "SANTE", "SOCIAL", "MAIRIE", "PRESCOLAIRE", "CRECHE", "NUTRITION", "EVEIL"}
 CAN_CREATE_REFERRAL = {Role.SANTE, Role.SOCIAL}
 
 
-def auth_payload(user):
-    token, _ = Token.objects.get_or_create(user=user)
-    return {"token": token.key, "user": UserSerializer(user).data}
-
-
-# --------------------------------------------------------------------------- auth
+# --------------------------------------------------------------------------- état du service
 class HealthView(APIView):
     permission_classes = [permissions.AllowAny]
 
     def get(self, request):
         return Response({"status": "ok", "app": "NUNYA KIDS", "backend": "django"})
-
-
-LOCKED_MESSAGE = ("Trop de tentatives de connexion pour cet identifiant. "
-                  "Par sécurité, réessayez dans 15 minutes.")
-
-
-def _failure_key(username: str) -> str:
-    # Clé neutre : on ne stocke pas l'identifiant en clair dans le cache.
-    import hashlib
-    return "login-fail:" + hashlib.sha256(username.strip().lower().encode()).hexdigest()
-
-
-class LoginView(APIView):
-    """Connexion par identifiant et mot de passe.
-
-    Après LOGIN_MAX_FAILURES échecs pour un même identifiant, celui-ci est bloqué
-    LOGIN_LOCK_SECONDS secondes (réponse 429), qu'il existe ou non : la réponse ne
-    révèle pas si le compte existe. Un throttle par IP complète ce mécanisme.
-    """
-    permission_classes = [permissions.AllowAny]
-    throttle_classes = [ScopedRateThrottle]
-    throttle_scope = "auth"
-
-    def post(self, request):
-        username = str(request.data.get("username", ""))
-        key = _failure_key(username)
-        if cache.get(key, 0) >= settings.LOGIN_MAX_FAILURES:
-            return Response({"detail": LOCKED_MESSAGE}, status=429)
-        user = authenticate(username=username, password=request.data.get("password", ""))
-        if not user:
-            failures = cache.get(key, 0) + 1
-            cache.set(key, failures, settings.LOGIN_LOCK_SECONDS)
-            if failures >= settings.LOGIN_MAX_FAILURES:
-                return Response({"detail": LOCKED_MESSAGE}, status=429)
-            return Response({"detail": "Identifiant ou mot de passe incorrect."}, status=400)
-        cache.delete(key)
-        expected_role = request.data.get("role")
-        if expected_role and expected_role != user.role:
-            return Response({"detail": f"Ce compte correspond au rôle « {user.get_role_display()} »."}, status=400)
-        user.last_login = timezone.now()
-        user.save(update_fields=["last_login"])
-        log_access(user, "login", "session")
-        return Response(auth_payload(user))
-
-
-class LogoutView(APIView):
-    def post(self, request):
-        Token.objects.filter(user=request.user).delete()
-        return Response(status=204)
-
-
-class RegisterView(APIView):
-    permission_classes = [permissions.AllowAny]
-    throttle_classes = [ScopedRateThrottle]
-    throttle_scope = "auth"
-
-    def post(self, request):
-        ser = RegisterSerializer(data=request.data)
-        ser.is_valid(raise_exception=True)
-        user = ser.save()
-        log_access(user, "register", "account")
-        return Response(auth_payload(user), status=201)
-
-
-class MeView(APIView):
-    def get(self, request):
-        return Response(UserSerializer(request.user).data)
-
-    def patch(self, request):
-        ser = UserSerializer(request.user, data=request.data, partial=True)
-        ser.is_valid(raise_exception=True)
-        ser.save()
-        return Response(ser.data)
 
 
 # --------------------------------------------------------------------------- famille
@@ -142,45 +96,104 @@ class ChildViewSet(viewsets.ModelViewSet):
     serializer_class = ChildSerializer
     permission_classes = [IsParent]
 
+    # Le deuxième parent suit le parcours ; le profil, les accords et les données restent gérés par son créateur.
+    SHARED_ACTIONS = ("list", "retrieve", "create", "join", "unshare")
+
     def get_queryset(self):
-        return Child.objects.filter(parent=self.request.user)
+        u = self.request.user
+        if self.action == "list":
+            return children_of(u, closed=self.request.query_params.get("closed") == "1")
+        return children_of(u) | children_of(u, closed=True)
+
+    def get_object(self):
+        child = super().get_object()
+        if self.action not in self.SHARED_ACTIONS and child.parent_id != self.request.user.id:
+            raise PermissionDenied("Seule la personne qui a créé ce profil peut faire cette action.")
+        return child
+
+    def get_throttles(self):
+        self.throttle_scope = "auth" if self.action == "join" else None
+        return [ScopedRateThrottle()] if self.throttle_scope else super().get_throttles()
 
     def perform_create(self, serializer):
         serializer.save(parent=self.request.user)
 
+    @action(detail=True, methods=["post"])
+    def invite(self, request, pk=None):
+        """Code à donner au deuxième parent : valable 7 jours, une seule fois."""
+        child = self.get_object()
+        if child.second_parent_id:
+            raise ValidationError({"detail": "Un deuxième parent suit déjà ce profil."})
+        code = "".join(secrets.choice("ABCDEFGHJKMNPQRSTUVWXYZ23456789") for _ in range(8))
+        child.invite_hash, child.invite_expires_at = _invite_hash(code), timezone.now() + timedelta(days=7)
+        child.save(update_fields=["invite_hash", "invite_expires_at"])
+        log_access(request.user, "invite", "child", child.code)
+        return Response({"code": f"{code[:4]}-{code[4:]}", "expires_at": child.invite_expires_at})
+
+    @action(detail=False, methods=["post"])
+    def join(self, request):
+        code = "".join(c for c in str(request.data.get("code") or "").upper() if c.isalnum())
+        pending = Child.objects.filter(invite_hash=_invite_hash(code), invite_expires_at__gt=timezone.now(),
+                                       second_parent__isnull=True, closed_at__isnull=True)
+        child = pending.first() if code else None
+        if not child:
+            raise ValidationError({"code": "Code incorrect ou expiré."})
+        if child.parent_id == request.user.id:
+            raise ValidationError({"code": "Vous suivez déjà ce profil : donnez ce code à l'autre parent."})
+        if not pending.filter(pk=child.pk).update(second_parent=request.user, invite_hash="", invite_expires_at=None):
+            raise ValidationError({"code": "Code incorrect ou expiré."})  # utilisé au même instant
+        child.refresh_from_db()
+        remind(child, "Une personne suit maintenant un de vos profils : consultez NUNYA KIDS.", to=child.parent)
+        sync_channels(request.user)
+        log_access(request.user, "join", "child", child.code)
+        return Response(self.get_serializer(child).data)
+
+    @action(detail=True, methods=["post"])
+    def unshare(self, request, pk=None):
+        """Retirer le deuxième parent (par le créateur du profil) ou quitter le suivi (par le deuxième parent)."""
+        child = self.get_object()
+        child.second_parent, child.invite_hash, child.invite_expires_at = None, "", None
+        child.save(update_fields=["second_parent", "invite_hash", "invite_expires_at"])
+        sync_channels(child.parent)
+        log_access(request.user, "unshare", "child", child.code)
+        return Response(status=204)
+
+    @action(detail=True, methods=["post"])
+    def stop(self, request, pk=None):
+        child = self.get_object()
+        if not child.closed_at:
+            close_followup(child)
+            log_access(request.user, "stop", "child", child.code)
+        return Response(self.get_serializer(child).data)
+
+    @action(detail=True, methods=["post"])
+    def resume(self, request, pk=None):
+        child = self.get_object()
+        if child.closed_at:
+            reopen_followup(child)
+            log_access(request.user, "resume", "child", child.code)
+        return Response(self.get_serializer(child).data)
+
     def perform_destroy(self, instance):
         log_access(self.request.user, "delete", "child", instance.code)
-        instance.delete()
+        erase_child(instance)
 
     @action(detail=True, methods=["get"])
     def export(self, request, pk=None):
         """Droit d'accès : toutes les données enregistrées pour ce profil, au format JSON."""
         child = self.get_object()
-        rec = getattr(child, "birth_record", None)
-        convs = child.conversations.filter(parent=request.user)
-        data = {
-            "export_date": timezone.now().isoformat(),
-            "note": "Données fictives de démonstration. Export prévu pour le droit d'accès du parent ou tuteur.",
-            "profil": ChildSerializer(child).data,
-            "parcours": StepSerializer(child.steps.all(), many=True).data,
-            "rappels": ReminderSerializer(child.reminders.all(), many=True).data,
-            "orientations": ReferralSerializer(child.referrals.all(), many=True).data,
-            "dossier_naissance": BirthRecordSerializer(rec).data if rec else None,
-            "demandes": ServiceRequestSerializer(child.service_requests.filter(parent=request.user), many=True,
-                                                 context={"request": request}).data,
-            "conversations": [{**ConversationSerializer(c, context={"request": request}).data,
-                               "messages": MessageSerializer(c.messages.all(), many=True).data} for c in convs],
-        }
+        data = export_child(child, request)
         log_access(request.user, "export", "child", child.code)
         return Response(data)
 
     @action(detail=True, methods=["post"])
+    @transaction.atomic
     def declare_birth(self, request, pk=None):
         """« Mon bébé est né » : le profil de grossesse devient celui de l'enfant (le parcours continue).
         La fiche pour la mairie reste préparée par le centre de santé."""
         child = self.get_object()
-        if not child.is_pregnancy:
-            raise ValidationError({"detail": "Ce profil n'est pas un suivi de grossesse."})
+        if not child.is_pregnancy or child.closed_at:
+            raise ValidationError({"detail": "Ce profil n'est pas un suivi de grossesse en cours."})
         d = _birth_input(request.data)
         child.stage, child.birth_date = Child.Stage.NE, d["birth_date"]
         child.first_name = d.get("first_name") or child.first_name
@@ -188,10 +201,18 @@ class ChildViewSet(viewsets.ModelViewSet):
         S = JourneyStep.Status
         now = timezone.now()
         child.steps.filter(category=Category.NAISSANCE).update(title="Naissance", status=S.DONE, date=child.birth_date, note="Naissance indiquée par la famille", updated_at=now)
-        child.steps.filter(category=Category.PRENATAL, status__in=[S.TO_PLAN, S.UPCOMING, S.CONFIRMED]).update(status=S.CANCELLED, note="Clôturé à la naissance", updated_at=now)
+        cancel_prenatal_steps(child)
         child.steps.filter(category=Category.ETAT_CIVIL).update(status=S.TO_PLAN, note="À préparer avec le centre de santé (fiche pour la mairie)", updated_at=now)
         build_default_journey(child, created_by=request.user, after_birth=True)
-        return Response(ChildSerializer(child).data)
+        twins = [add_twin(child, name, request.user) for name in d["other_babies"]]
+        return Response({**self.get_serializer(child).data, "twins": self.get_serializer(twins, many=True).data})
+
+
+def _for_child(qs, request):
+    child = request.query_params.get("child")
+    if not child:
+        return qs
+    return qs.filter(child_id=as_id(child))
 
 
 class StepViewSet(viewsets.ModelViewSet):
@@ -200,13 +221,12 @@ class StepViewSet(viewsets.ModelViewSet):
     permission_classes = [IsParent]
 
     def get_queryset(self):
-        qs = JourneyStep.objects.filter(child__parent=self.request.user).select_related(
+        qs = steps_of(self.request.user).select_related(
             "referral__to_structure", "referral__from_structure", "referral__child")
-        child = self.request.query_params.get("child")
-        return qs.filter(child_id=child) if child else qs
+        return _for_child(qs, self.request)
 
     def _check_child(self, child):
-        if not child or child.parent_id != self.request.user.id:
+        if not child or not children_of(self.request.user).filter(pk=child.pk).exists():
             raise ValidationError({"child": "Enfant introuvable."})
 
     def perform_create(self, serializer):
@@ -215,21 +235,32 @@ class StepViewSet(viewsets.ModelViewSet):
         serializer.validated_data.pop("child_code", None)
         step = serializer.save(created_by=self.request.user)
         if with_reminder and step.date and step.date > date.today():
-            schedule_reminder(step, Reminder.Channel.SMS if self.request.user.sms_reminders else Reminder.Channel.APP)
+            schedule_reminder(step)
+
+    # Champs d'un rendez-vous fixé par un professionnel que la famille ne peut pas changer
+    PRO_FIELDS = ("date", "time", "title", "category", "place", "note", "priority")
+
+    def _check_professional_step(self, step, data):
+        """La famille indique seulement qu'un rendez-vous fixé par un professionnel a été réalisé."""
+        for field in self.PRO_FIELDS:
+            if field in data and data[field] != getattr(step, field):
+                raise ValidationError({field: "Ce rendez-vous a été fixé par un professionnel : contactez la structure pour le modifier."})
+        if data.get("status", step.status) not in (step.status, JourneyStep.Status.DONE):
+            raise ValidationError({"status": "Ce rendez-vous a été fixé par un professionnel : vous pouvez seulement indiquer qu'il est fait."})
+
+    def perform_destroy(self, instance):
+        if instance.confirmed_by_professional:
+            raise ValidationError({"detail": "Une étape confirmée par un professionnel ne peut pas être supprimée."})
+        instance.delete()
 
     def perform_update(self, serializer):
-        if serializer.instance.confirmed_by_professional and "date" in serializer.validated_data \
-                and serializer.validated_data["date"] != serializer.instance.date:
-            raise ValidationError({"date": "Ce rendez-vous a été fixé par un professionnel : contactez la structure pour le modifier."})
+        if serializer.instance.confirmed_by_professional:
+            self._check_professional_step(serializer.instance, serializer.validated_data)
         with_reminder = serializer.validated_data.pop("with_reminder", True)
         serializer.validated_data.pop("child_code", None)
         serializer.validated_data.pop("child", None)
         step = serializer.save()
-        if step.status == JourneyStep.Status.DONE:
-            step.reminders.filter(is_read=False).update(is_read=True, updated_at=timezone.now())
-        elif with_reminder and step.date and step.date > date.today() and not step.reminders.exists():
-            schedule_reminder(step, Reminder.Channel.SMS if self.request.user.sms_reminders else Reminder.Channel.APP)
-
+        sync_reminders(step, create=with_reminder)
 
     def _check_unchanged(self, step, request):
         """Action préparée hors connexion : si le professionnel a déplacé ou annulé le rendez-vous entre-temps,
@@ -277,9 +308,7 @@ class ReminderViewSet(mixins.ListModelMixin, mixins.UpdateModelMixin, mixins.Des
     permission_classes = [IsParent]
 
     def get_queryset(self):
-        qs = Reminder.objects.filter(child__parent=self.request.user).select_related("step")
-        child = self.request.query_params.get("child")
-        return qs.filter(child_id=child) if child else qs
+        return _for_child(reminders_of(self.request.user).select_related("step"), self.request)
 
     @action(detail=False, methods=["post"])
     def read_all(self, request):
@@ -315,6 +344,9 @@ class ContentViewSet(viewsets.ModelViewSet):
             qs = qs.filter(audience=p["audience"])
         return qs
 
+    def perform_create(self, serializer):
+        serializer.save(is_demo=settings.DEMO_DATA)
+
     @action(detail=True, methods=["post"])
     def validate(self, request, pk=None):
         content = self.get_object()
@@ -326,9 +358,18 @@ class ContentViewSet(viewsets.ModelViewSet):
         return Response(ContentSerializer(content).data)
 
 
+class VideoViewSet(mixins.ListModelMixin, mixins.CreateModelMixin, mixins.DestroyModelMixin, viewsets.GenericViewSet):
+    queryset = Video.objects.all()
+    serializer_class = VideoSerializer
+
+    def get_permissions(self):
+        return [permissions.IsAuthenticated() if self.action == "list" else IsAdminRole()]
+
+
 # --------------------------------------------------------------------------- orientations
-class ReferralViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, mixins.CreateModelMixin,
+class ReferralViewSet(LoggedListMixin, mixins.RetrieveModelMixin, mixins.CreateModelMixin,
                       viewsets.GenericViewSet):
+    log_resource = "referral"
     serializer_class = ReferralSerializer
     permission_classes = [IsReferralActor]
 
@@ -336,7 +377,7 @@ class ReferralViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, mixins.C
         u = self.request.user
         qs = Referral.objects.select_related("child", "from_structure", "to_structure", "created_by")
         if u.role == Role.PARENT:
-            qs = qs.filter(child__parent=u)
+            qs = qs.filter(pk__in=referrals_of(u))
         elif u.role == Role.ADMIN:
             pass
         elif u.structure_id:
@@ -352,11 +393,6 @@ class ReferralViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, mixins.C
             qs = qs.filter(status__in=p["status"].split(","))
         return qs
 
-    def list(self, request, *args, **kwargs):
-        if request.user.is_pro:
-            log_access(request.user, "list", "referral")
-        return super().list(request, *args, **kwargs)
-
     def retrieve(self, request, *args, **kwargs):
         obj = self.get_object()
         if request.user.is_pro:
@@ -369,8 +405,7 @@ class ReferralViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, mixins.C
             raise PermissionDenied("Seuls les centres de santé et services sociaux habilités créent des orientations.")
         ser = self.get_serializer(data=request.data)
         ser.is_valid(raise_exception=True)
-        code = ser.validated_data["child_code"].strip().lstrip("nN°o ").zfill(3)
-        child = Child.objects.filter(code=code).first()
+        child = Child.find_by_code(ser.validated_data["child_code"])
         if not child:
             raise ValidationError({"child_code": "Aucun profil ne correspond à ce numéro."})
         if not child.consent_sharing:
@@ -406,9 +441,10 @@ class ReferralViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, mixins.C
         return self._advance(request, "close")
 
 
-class ProAppointmentViewSet(mixins.ListModelMixin, mixins.CreateModelMixin, mixins.UpdateModelMixin,
+class ProAppointmentViewSet(LoggedListMixin, mixins.CreateModelMixin, mixins.UpdateModelMixin,
                             viewsets.GenericViewSet):
     """Rendez-vous saisis ou confirmés par un centre de santé ou une sage-femme (via le numéro de profil)."""
+    log_resource = "appointment"
     serializer_class = ProStepSerializer
     permission_classes = [has_role(Role.SANTE, Role.SAGE_FEMME)]
 
@@ -422,10 +458,10 @@ class ProAppointmentViewSet(mixins.ListModelMixin, mixins.CreateModelMixin, mixi
         return qs
 
     def perform_create(self, serializer):
-        code = (serializer.validated_data.pop("child_code", "") or "").strip().zfill(3)
+        code = serializer.validated_data.pop("child_code", "")
         serializer.validated_data.pop("child", None)
         serializer.validated_data.pop("with_reminder", None)
-        child = Child.objects.filter(code=code).first()
+        child = Child.find_by_code(code)
         if not child:
             raise ValidationError({"child_code": "Aucun profil ne correspond à ce numéro."})
         if not child.consent_sharing:
@@ -456,18 +492,30 @@ class ProAppointmentViewSet(mixins.ListModelMixin, mixins.CreateModelMixin, mixi
             step = serializer.save(child=child, created_by=u, confirmed_by_professional=True, structure=u.structure,
                                    status=JourneyStep.Status.UPCOMING,
                                    place=serializer.validated_data.get("place") or u.structure.name)
-        if step.date > date.today():
-            schedule_reminder(step, Reminder.Channel.SMS if child.parent.sms_reminders else Reminder.Channel.APP)
+        sync_reminders(step)
         log_access(u, "create", "appointment", child.code)
 
     def perform_update(self, serializer):
         serializer.validated_data.pop("child_code", None)
         serializer.validated_data.pop("with_reminder", None)
+        S = JourneyStep.Status
+        before, data = serializer.instance, serializer.validated_data
+        if before.child.closed_at:
+            raise ValidationError({"detail": "La famille a arrêté ce suivi : ce rendez-vous ne peut plus être modifié."})
+        old_status = before.status
+        moved = any(f in data and data[f] != getattr(before, f) for f in ("date", "time", "place"))
+        # La présence confirmée (ou le report demandé) valait pour l'ancien rendez-vous : la famille confirme le nouveau.
+        if moved and "status" not in data and old_status in (S.CONFIRMED, S.POSTPONED):
+            data["status"] = S.UPCOMING
         step = serializer.save()
+        sync_reminders(step)
+        if moved or (step.status == S.CANCELLED and old_status != S.CANCELLED):
+            remind(step.child, "Un de vos rendez-vous a changé : consultez NUNYA KIDS.")
         log_access(self.request.user, "update", "appointment", step.child.code)
 
 
-class TaskViewSet(mixins.ListModelMixin, mixins.UpdateModelMixin, viewsets.GenericViewSet):
+class TaskViewSet(LoggedListMixin, mixins.UpdateModelMixin, viewsets.GenericViewSet):
+    log_resource = "task"
     serializer_class = TaskSerializer
     permission_classes = [has_role(Role.AGENT)]
 
@@ -516,6 +564,8 @@ def _birth_input(data):
         birth_date = s.DateField(error_messages={"required": "Indiquez la date de naissance.", "invalid": "Date invalide.",
                                                  "null": "Indiquez la date de naissance."})
         first_name = s.CharField(max_length=40, required=False, allow_blank=True)
+        # Jumeaux, triplés… : un prénom (ou un texte vide) par bébé supplémentaire
+        other_babies = s.ListField(child=s.CharField(max_length=40, allow_blank=True), max_length=3, default=list)
 
         def validate_birth_date(self, v):
             if v > date.today():
@@ -523,14 +573,16 @@ def _birth_input(data):
             if (date.today() - v).days > 6 * 366:
                 raise s.ValidationError("NUNYA KIDS concerne les enfants de 0 à 6 ans.")
             return v
-    ser = B(data={"birth_date": data.get("birth_date"), "first_name": data.get("first_name", "") or ""})
+    ser = B(data={"birth_date": data.get("birth_date"), "first_name": data.get("first_name", "") or "",
+                  "other_babies": data.get("other_babies") or []})
     ser.is_valid(raise_exception=True)
     return ser.validated_data
 
-class BirthRecordViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, mixins.CreateModelMixin,
+class BirthRecordViewSet(LoggedListMixin, mixins.RetrieveModelMixin, mixins.CreateModelMixin,
                          viewsets.GenericViewSet):
     """Fiches de naissance : déclarées par le centre de santé, traitées par la mairie, suivies par la famille.
     Démonstration : ce n'est pas un acte officiel d'état civil."""
+    log_resource = "birth"
     serializer_class = BirthRecordSerializer
     permission_classes = [has_role(Role.PARENT, Role.SANTE, Role.MAIRIE, Role.ADMIN)]
 
@@ -538,24 +590,18 @@ class BirthRecordViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, mixin
         u = self.request.user
         qs = BirthRecord.objects.select_related("child", "health_structure", "mairie")
         if u.role == Role.PARENT:
-            return qs.filter(child__parent=u)
+            return qs.filter(pk__in=births_of(u))
         if u.role == Role.SANTE:
             return qs.filter(health_structure_id=u.structure_id)
         if u.role == Role.MAIRIE:
             return qs.filter(mairie_id=u.structure_id).exclude(status=BirthRecord.Status.REGISTERED)
         return qs
 
-    def list(self, request, *args, **kwargs):
-        if request.user.is_pro:
-            log_access(request.user, "list", "birth")
-        return super().list(request, *args, **kwargs)
-
     def create(self, request, *args, **kwargs):
         u = request.user
         if u.role != Role.SANTE or not u.structure_id:
             raise PermissionDenied("Seul un centre de santé déclare une naissance.")
-        code = str(request.data.get("child_code", "")).strip().lstrip("nN°o ").zfill(3)
-        child = Child.objects.filter(code=code).first()
+        child = Child.find_by_code(request.data.get("child_code"))
         if not child:
             raise ValidationError({"child_code": "Aucun profil ne correspond à ce numéro."})
         if not child.consent_sharing:
@@ -566,11 +612,14 @@ class BirthRecordViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, mixin
         place = str(request.data.get("birth_place", "")).strip() or u.structure.name
         mairie = None
         if request.data.get("mairie_id"):
-            mairie = Structure.objects.filter(pk=request.data["mairie_id"], kind=Structure.Kind.MAIRIE).first()
+            mairie = pick(Structure.objects.filter(kind=Structure.Kind.MAIRIE), request.data["mairie_id"])
             if not mairie:
                 raise ValidationError({"mairie_id": "Mairie introuvable."})
-        rec = record_birth(child=child, birth_date=d["birth_date"], first_name=d.get("first_name", ""),
-                           birth_place=place, user=u, mairie=mairie)
+        try:
+            rec = record_birth(child=child, birth_date=d["birth_date"], first_name=d.get("first_name", ""),
+                               birth_place=place, user=u, mairie=mairie, other_babies=d["other_babies"])
+        except ValueError as e:
+            raise ValidationError({"birth_date": str(e)})
         return Response(BirthRecordSerializer(rec).data, status=201)
 
     @action(detail=True, methods=["post"])
@@ -578,7 +627,7 @@ class BirthRecordViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, mixin
         rec = self.get_object()
         if request.user.role != Role.SANTE or rec.status != BirthRecord.Status.REGISTERED:
             raise ValidationError({"detail": "Transmission impossible."})
-        mairie = Structure.objects.filter(pk=request.data.get("mairie_id"), kind=Structure.Kind.MAIRIE).first()
+        mairie = pick(Structure.objects.filter(kind=Structure.Kind.MAIRIE), request.data.get("mairie_id"))
         try:
             transmit_birth(rec, request.user, mairie)
         except ValueError as e:
@@ -619,8 +668,9 @@ REQUEST_TARGETS = {
 }
 
 
-class ServiceRequestViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, mixins.CreateModelMixin,
+class ServiceRequestViewSet(LoggedListMixin, mixins.RetrieveModelMixin, mixins.CreateModelMixin,
                             viewsets.GenericViewSet):
+    log_resource = "request"
     serializer_class = ServiceRequestSerializer
     permission_classes = [has_role(Role.PARENT, Role.SANTE, Role.PRESCOLAIRE, Role.SOCIAL, Role.SAGE_FEMME, Role.MAIRIE, Role.ADMIN)]
 
@@ -638,24 +688,19 @@ class ServiceRequestViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, mi
             qs = qs.filter(status__in=p["status"].split(","))
         return qs
 
-    def list(self, request, *args, **kwargs):
-        if request.user.is_pro:
-            log_access(request.user, "list", "request")
-        return super().list(request, *args, **kwargs)
-
     def create(self, request, *args, **kwargs):
         u = request.user
         if u.role != Role.PARENT:
             raise PermissionDenied("Les demandes sont envoyées par les familles.")
-        kind = request.data.get("kind")
+        kind = str(request.data.get("kind", ""))
         if kind not in REQUEST_TARGETS:
             raise ValidationError({"kind": "Type de demande invalide."})
-        st = Structure.objects.filter(pk=request.data.get("to_structure_id")).first()
+        st = pick(Structure.objects, request.data.get("to_structure_id"))
         if not st or st.kind not in REQUEST_TARGETS[kind]:
             raise ValidationError({"to_structure_id": "Choisissez un service adapté à cette demande."})
         child = None
         if request.data.get("child"):
-            child = Child.objects.filter(pk=request.data["child"], parent=u).first()
+            child = pick(children_of(u), request.data["child"])
             if not child:
                 raise ValidationError({"child": "Profil introuvable."})
         if kind == ServiceRequest.Kind.INSCRIPTION:
@@ -686,9 +731,10 @@ class ServiceRequestViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, mi
 
 
 # --------------------------------------------------------------------------- messagerie
-class ConversationViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, mixins.CreateModelMixin,
+class ConversationViewSet(LoggedListMixin, mixins.RetrieveModelMixin, mixins.CreateModelMixin,
                           viewsets.GenericViewSet):
     """Échanges privés famille ↔ structure. Chaque professionnel ne voit que ceux de sa structure."""
+    log_resource = "conversation"
     serializer_class = ConversationSerializer
     permission_classes = [has_role(Role.PARENT, Role.SANTE, Role.PRESCOLAIRE, Role.SOCIAL, Role.SAGE_FEMME, Role.MAIRIE)]
 
@@ -704,7 +750,7 @@ class ConversationViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, mixi
         u = request.user
         if u.role != Role.PARENT:
             raise PermissionDenied("Une conversation est ouverte par la famille.")
-        st = Structure.objects.filter(pk=request.data.get("structure_id"), kind__in=MESSAGING_KINDS).first()
+        st = pick(Structure.objects.filter(kind__in=MESSAGING_KINDS), request.data.get("structure_id"))
         if not st:
             raise ValidationError({"structure_id": "Choisissez un service."})
         body = str(request.data.get("body", "")).strip()
@@ -713,7 +759,7 @@ class ConversationViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, mixi
             raise ValidationError({"body": "Indiquez un sujet et votre message."})
         child = None
         if request.data.get("child"):
-            child = Child.objects.filter(pk=request.data["child"], parent=u).first()
+            child = pick(children_of(u), request.data["child"])
         conv = Conversation.objects.create(parent=u, structure=st, child=child, subject=subject)
         Message.objects.create(conversation=conv, sender=u, from_family=True, body=body[:1000])
         return Response(ConversationSerializer(conv, context={"request": request}).data, status=201)
@@ -737,7 +783,7 @@ class ConversationViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, mixi
         conv.updated_at = timezone.now()
         conv.save(update_fields=["updated_at"])
         if not self._family() and conv.child:
-            remind(conv.child, "Vous avez reçu un nouveau message dans NUNYA KIDS.")
+            remind(conv.child, "Vous avez reçu un nouveau message dans NUNYA KIDS.", to=conv.parent)
         return Response(MessageSerializer(m).data, status=201)
 
     @action(detail=True, methods=["post"])
@@ -780,8 +826,8 @@ class DashboardView(APIView):
         R = Referral.Status
         if u.role == Role.PARENT:
             children = []
-            for c in u.children.all():
-                steps = c.steps.all()
+            for c in children_of(u):
+                steps = steps_of(u).filter(child=c)
                 S = JourneyStep.Status
                 nxt = steps.filter(date__gte=today, status__in=[S.UPCOMING, S.CONFIRMED]).order_by("date", "time").first()
                 relevant = steps.exclude(status__in=[S.CANCELLED])
@@ -791,8 +837,8 @@ class DashboardView(APIView):
                     "stage": c.stage,
                     "steps_done": relevant.filter(status=S.DONE).count(),
                     "steps_total": relevant.count(),
-                    "active_reminders": c.reminders.filter(is_read=False).count(),
-                    "open_referrals": c.referrals.exclude(status__in=[R.CONFIRMED, R.CLOSED]).count(),
+                    "active_reminders": reminders_of(u).filter(child=c, is_read=False).count(),
+                    "open_referrals": referrals_of(u).filter(child=c).exclude(status__in=[R.CONFIRMED, R.CLOSED]).count(),
                     "to_regularize": sum(1 for x in steps if x.needs_regularization),
                     "next_step": StepSerializer(nxt).data if nxt else None,
                     "days_to_next": (nxt.date - today).days if nxt else None,
@@ -873,7 +919,6 @@ class DashboardView(APIView):
 # --------------------------------------------------------------------------- administration
 def temporary_password(length: int = 10) -> str:
     """Mot de passe provisoire lisible (sans caractères ambigus), avec au moins un chiffre."""
-    import secrets
     alphabet = "abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789"
     while True:
         pwd = "".join(secrets.choice(alphabet) for _ in range(length))
@@ -883,7 +928,7 @@ def temporary_password(length: int = 10) -> str:
 
 class AdminUserViewSet(mixins.ListModelMixin, mixins.UpdateModelMixin, mixins.CreateModelMixin,
                        viewsets.GenericViewSet):
-    serializer_class = UserSerializer
+    serializer_class = AdminUserSerializer
     permission_classes = [IsAdminRole]
     queryset = User.objects.select_related("structure").order_by("role", "username")
 
@@ -894,11 +939,11 @@ class AdminUserViewSet(mixins.ListModelMixin, mixins.UpdateModelMixin, mixins.Cr
         password = temporary_password()
         user = User.objects.create_user(
             username=d["username"], password=password, role=d["role"], display_name=d["display_name"],
-            structure=d.get("structure_id"),
+            structure=d.get("structure_id"), must_change_password=True,
         )
         log_access(request.user, "create", "user", user.username)
         # Le mot de passe provisoire n'est renvoyé qu'une fois et n'est jamais journalisé.
-        return Response({**UserSerializer(user).data, "temporary_password": password}, status=201)
+        return Response({**AdminUserSerializer(user).data, "temporary_password": password}, status=201)
 
     @action(detail=True, methods=["post"])
     def toggle_active(self, request, pk=None):
@@ -907,8 +952,28 @@ class AdminUserViewSet(mixins.ListModelMixin, mixins.UpdateModelMixin, mixins.Cr
             raise ValidationError({"detail": "Vous ne pouvez pas désactiver votre propre compte."})
         user.is_active = not user.is_active
         user.save(update_fields=["is_active"])
+        if not user.is_active:
+            user.device_sessions.all().delete()
         log_access(request.user, "toggle_active", "user", user.username)
-        return Response(UserSerializer(user).data)
+        return Response(AdminUserSerializer(user).data)
+
+    @action(detail=True, methods=["post"])
+    def reset_password(self, request, pk=None):
+        """Mot de passe provisoire pour une personne qui n'arrive plus à se connecter."""
+        user = self.get_object()
+        if user.role == Role.ADMIN:
+            raise ValidationError({"detail": "Le mot de passe d'un compte d'administration se change sur le serveur "
+                                             "(manage.py changepassword)."})
+        if user.role == Role.PARENT and user.phone_verified_at and sms.available():
+            raise ValidationError({"detail": "Cette famille a un téléphone vérifié : elle peut choisir elle-même un nouveau "
+                                             "mot de passe avec « Mot de passe oublié »."})
+        password = temporary_password()
+        user.set_password(password)
+        user.must_change_password = True
+        user.phone_verified_at = None  # téléphone perdu ou changé : il sera vérifié de nouveau
+        user.save()
+        log_access(request.user, "reset_access", "user", user.username)
+        return Response({**AdminUserSerializer(user).data, "temporary_password": password})
 
 
 class AccessLogViewSet(mixins.ListModelMixin, viewsets.GenericViewSet):

@@ -10,8 +10,8 @@ export interface AssistantLanguage {
 
 export const ASSISTANT_LANGUAGES: AssistantLanguage[] = [
   { code: 'fr-FR', label: 'Français', available: true },
-  { code: 'ee', label: 'Éwé', available: true, note: 'Voix enregistrées · traduction de démonstration, à valider' },
-  { code: 'kbp', label: 'Kabyè', available: true, note: 'Voix enregistrées · traduction de démonstration, à valider' },
+  { code: 'ee', label: 'Éwé', available: true, note: 'Voix enregistrées · traduction à valider' },
+  { code: 'kbp', label: 'Kabyè', available: true, note: 'Voix enregistrées · traduction à valider' },
   { code: 'gej', label: 'Mina', available: false, note: 'En préparation' },
   { code: 'kdh', label: 'Tem', available: false, note: 'En préparation' },
 ];

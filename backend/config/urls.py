@@ -1,14 +1,16 @@
+from django.conf import settings
 from django.contrib import admin
 from django.urls import include, path
 from rest_framework.routers import DefaultRouter
 
-from core import impact, sync, views
+from core import accounts, assistant, impact, privacy, sync, ussd, views, voices
 
 router = DefaultRouter()
 router.register("children", views.ChildViewSet, basename="child")
 router.register("steps", views.StepViewSet, basename="step")
 router.register("reminders", views.ReminderViewSet, basename="reminder")
 router.register("contents", views.ContentViewSet, basename="content")
+router.register("videos", views.VideoViewSet, basename="video")
 router.register("referrals", views.ReferralViewSet, basename="referral")
 router.register("pro/appointments", views.ProAppointmentViewSet, basename="pro-appointment")
 router.register("tasks", views.TaskViewSet, basename="task")
@@ -20,18 +22,37 @@ router.register("admin/users", views.AdminUserViewSet, basename="admin-user")
 router.register("admin/access-logs", views.AccessLogViewSet, basename="access-log")
 
 urlpatterns = [
-    path("django-admin/", admin.site.urls),
     path("api/health/", views.HealthView.as_view()),
-    path("api/auth/login/", views.LoginView.as_view()),
-    path("api/auth/logout/", views.LogoutView.as_view()),
-    path("api/auth/register/", views.RegisterView.as_view()),
-    path("api/auth/me/", views.MeView.as_view()),
+    path("api/auth/login/", accounts.LoginView.as_view()),
+    path("api/auth/login/code/", accounts.LoginCodeView.as_view()),
+    path("api/auth/logout/", accounts.LogoutView.as_view()),
+    path("api/auth/register/", accounts.RegisterView.as_view()),
+    path("api/auth/me/", accounts.MeView.as_view()),
+    path("api/auth/password/", accounts.PasswordView.as_view()),
+    path("api/auth/password/forgot/", accounts.ForgotPasswordView.as_view()),
+    path("api/auth/password/reset/", accounts.ResetPasswordView.as_view()),
+    path("api/auth/phone/", accounts.PhoneView.as_view()),
+    path("api/auth/phone/confirm/", accounts.PhoneConfirmView.as_view()),
+    path("api/auth/sessions/", accounts.SessionsView.as_view()),
+    path("api/auth/sessions/<int:pk>/", accounts.SessionsView.as_view()),
+    path("api/auth/terms/", privacy.TermsView.as_view()),
+    path("api/auth/export/", privacy.ExportAccountView.as_view()),
+    path("api/auth/delete/", privacy.DeleteAccountView.as_view()),
+    path("api/privacy/", privacy.PrivacyInfoView.as_view()),
     path("api/dashboard/", views.DashboardView.as_view()),
     path("api/journey-template/", views.JourneyTemplateView.as_view()),
     path("api/sync/batch/", sync.SyncBatchView.as_view()),
     path("api/sync/changes/", sync.SyncChangesView.as_view()),
     path("api/sync/ping/", sync.SyncPingView.as_view()),
+    path("api/assistant/", assistant.AssistantView.as_view()),
+    path("api/voices/audio/<str:signed>/", voices.VoiceAudioView.as_view()),
+    path("api/voices/studio/<str:token>/", voices.VoiceStudioView.as_view()),
+    path("api/voices/<str:language>/", voices.VoicesView.as_view()),
+    path("api/admin/voices/<str:action>/", voices.AdminVoicesView.as_view()),
     path("api/admin/impact/", impact.ImpactView.as_view()),
     path("api/ussd/simulate/", impact.UssdSimulateView.as_view()),
+    path("api/ussd/<str:secret>/", ussd.gateway),
     path("api/", include(router.urls)),
 ]
+if settings.DJANGO_ADMIN_SITE:
+    urlpatterns.append(path("django-admin/", admin.site.urls))

@@ -37,7 +37,8 @@ export const NAV: Record<Role, { subtitle: string; sections: NavSection[] }> = {
         { label: "Univers d'éveil", icon: 'sun', link: '/famille/eveil' },
         { label: 'Conseils', icon: 'book', link: '/famille/conseils' },
         { label: 'Orientations', icon: 'send', link: '/famille/orientations' },
-        { label: 'Téléphone simple (*123#)', icon: 'keypad', link: '/famille/telephone' },
+        // Simulation : le vrai service USSD se compose sur le téléphone, il n'a pas de page.
+        ...(environment.demo ? [{ label: 'Téléphone simple (*123#)', icon: 'keypad', link: '/famille/telephone' } as const] : []),
       ] },
       { title: 'Compte', items: [{ label: 'Confidentialité et langue', icon: 'lock', link: '/famille/confidentialite' }] },
     ],
@@ -122,6 +123,8 @@ export const NAV: Record<Role, { subtitle: string; sections: NavSection[] }> = {
       ] },
       { title: 'Contenus', items: [
         { label: 'Contenus à valider', icon: 'book', link: '/admin/contenus' },
+        { label: 'Vidéos pour les enfants', icon: 'play', link: '/admin/videos' },
+        { label: 'Voix éwé et kabyè', icon: 'mic', link: '/admin/voix' },
         { label: 'Parcours type', icon: 'journey', link: '/admin/parcours-type' },
       ] },
     ],
@@ -156,7 +159,8 @@ export const NAV: Record<Role, { subtitle: string; sections: NavSection[] }> = {
           </a>
         }
         <nk-display-settings />
-        <div class="avatar-circle" aria-hidden="true">{{ initials() }}</div>
+        @if (demo) { <div class="avatar-circle" aria-hidden="true">{{ initials() }}</div> }
+        @else { <a class="avatar-circle" [routerLink]="auth.accountLink()" title="Mon compte" aria-label="Mon compte">{{ initials() }}</a> }
         <span class="who">{{ auth.user()?.display_name }}</span>
         <button (click)="logout()" title="Se déconnecter" aria-label="Se déconnecter"><nk-icon name="logout" [size]="14" /><span class="hide-sm">Déconnexion</span></button>
       </div>
@@ -171,6 +175,9 @@ export const NAV: Record<Role, { subtitle: string; sections: NavSection[] }> = {
             <a class="nav-item" [routerLink]="it.link" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: !!it.exact }">
               <nk-icon [name]="it.icon" [size]="17" /> {{ it.label }}</a>
           }
+        }
+        @if (!demo) {
+          <a class="nav-item" [routerLink]="auth.accountLink()" routerLinkActive="active"><nk-icon name="key" [size]="17" /> Mon compte</a>
         }
         <div class="sidebar-foot">Chaque acteur ne voit que les informations nécessaires à sa mission. Accès journalisés.</div>
       </aside>

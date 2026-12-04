@@ -7,16 +7,16 @@ import { PageHeader } from '../../shared/ui';
 
 interface Tile { k: string; v: string; s: string; pct?: number | null; }
 
-/** Indicateurs d'impact : calculés par l'application, données de démonstration (jamais nominatives). */
+/** Indicateurs d'impact : calculés par l'application, jamais nominatifs. */
 @Component({
   selector: 'nk-impact',
   imports: [PageHeader, Icon, DatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
   <nk-page-header title="Indicateurs d'impact" subtitle="Ce que NUNYA KIDS permet de suivre, de la grossesse à l'entrée au primaire" />
-  <div class="alert alert-warn" role="note"><nk-icon name="info" [size]="18" />
+  @if (data()?.donnees_fictives) { <div class="alert alert-warn" role="note"><nk-icon name="info" [size]="18" />
     <span><strong>Données de démonstration, pas des résultats réels.</strong> Les chiffres ci-dessous sont calculés à partir du jeu de données fictif.
-      Dans le pilote, les mêmes indicateurs seraient suivis par district, sans aucune donnée nominative.</span></div>
+      Dans le pilote, les mêmes indicateurs seraient suivis par district, sans aucune donnée nominative.</span></div> }
   @if (error()) { <div class="form-error">{{ error() }}</div> }
   @for (g of groups(); track g.title) {
     <h2 class="section-title" style="margin:18px 0 10px;font-size:15px">{{ g.title }}</h2>

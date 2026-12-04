@@ -69,7 +69,7 @@ import { PageHeader } from './ui';
     </div>
   }
 
-  <p class="small muted">Données fictives. La file d'attente ne contient aucune donnée médicale et elle est effacée à la déconnexion. Une action renvoyée deux fois n'est appliquée qu'une seule fois par le serveur.</p>
+  <p class="small muted">@if (off.demo) { Données fictives. } La file d'attente ne contient aucune donnée médicale et elle est effacée à la déconnexion. Une action renvoyée deux fois n'est appliquée qu'une seule fois par le serveur.</p>
   `,
 })
 export class SyncPage {

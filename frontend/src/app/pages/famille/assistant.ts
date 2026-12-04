@@ -3,18 +3,20 @@ import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { forkJoin } from 'rxjs';
 import { ApiService } from '../../core/api.service';
-import { AssistantAction, AssistantAnswer, DISCLAIMER, answer } from '../../core/assistant/assistant-engine';
+import { AuthService } from '../../core/auth.service';
+import { AI_KINDS, AssistantAction, AssistantAnswer, AssistantContext, DISCLAIMER, aiAnswer, answer } from '../../core/assistant/assistant-engine';
 import { ASSISTANT_LANGUAGES, LISTEN_ERROR_TEXT, ListenError, SpeechService } from '../../core/assistant/speech.service';
 import { ASK_CARDS, AskCard, LOCAL_LANGS, LocalLang, LocalReply, localReply } from '../../core/assistant/local-voice';
 import { LocalVoiceService } from '../../core/assistant/local-voice.service';
 import { DatePipe } from '@angular/common';
+import { OfflineService } from '../../core/offline/offline.service';
 import { BirthRecord, Content, Conversation, Referral, Reminder, Step } from '../../core/models';
 import { Icon } from '../../shared/icon';
 import { PageHeader, ToastService, todayIso } from '../../shared/ui';
 import { FamilyStore } from './family.store';
 import { de } from '../../shared/text';
 
-interface Turn { id: number; question: string; answer: AssistantAnswer; viaVoice: boolean; local?: LocalReply & { lang: LocalLang; card: string | null }; }
+interface Turn { id: number; question: string; answer: AssistantAnswer; viaVoice: boolean; thinking?: boolean; local?: LocalReply & { lang: LocalLang; card: string | null }; }
 
 const CACHE_KEY = 'nunya.contents.cache';
 const SUGGESTIONS = [
@@ -40,7 +42,8 @@ const SUGGESTIONS_GROSSESSE = [
 
 /**
  * Assistant vocal des familles. Il répond uniquement à partir des informations de
- * l'application (parcours, rappels, orientations, contenus validés), sans modèle de langage.
+ * l'application (parcours, rappels, orientations, contenus validés). Si la famille l'accepte, un modèle de langage
+ * complète les réponses qui ne concernent pas son dossier.
  */
 @Component({
   selector: 'nk-assistant',
@@ -120,7 +123,7 @@ const SUGGESTIONS_GROSSESSE = [
           </div>
         } @else {
           <p class="card-pad small muted" style="border-top:1px solid var(--border);margin:0">
-            En {{ localLabel() }}, NUNYA répond avec des phrases enregistrées par des locuteurs natifs (traduction de démonstration, à valider).
+            En {{ localLabel() }}, NUNYA répond avec des phrases enregistrées par des locuteurs natifs (traduction à valider).
             Les dates et les lieux restent écrits en grand. Pour écrire ou parler, choisissez le français.</p>
         }
       </div>
@@ -135,6 +138,7 @@ const SUGGESTIONS_GROSSESSE = [
         <div class="turns" aria-live="polite">
           @for (t of turns(); track t.id) {
             <div class="q">{{ t.question }}</div>
+            @if (t.thinking) { <div class="a muted">NUNYA réfléchit…</div> } @else {
             <div class="a" [class.urgent]="t.answer.urgent">
               @if (t.answer.urgent) { <div class="urgent-title"><nk-icon name="alert" [size]="18" /> Attention</div> }
               @if (t.local; as l) {
@@ -147,6 +151,7 @@ const SUGGESTIONS_GROSSESSE = [
               } @else {
                 {{ t.answer.text }}
               }
+              @if (t.answer.kind === 'ai') { <span class="disc">@if (t.answer.source) { D'après la fiche « {{ t.answer.source }} ». } Réponse écrite par une intelligence artificielle : elle peut se tromper. Pour la santé, demandez au centre de santé.</span> }
               @if (showDisclaimer(t.answer)) { <span class="disc">{{ disclaimer }}</span> }
               <div class="tools">
                 @if (t.local) {
@@ -172,6 +177,7 @@ const SUGGESTIONS_GROSSESSE = [
                 </div>
               }
             </div>
+            }
           } @empty {
             <p class="muted" style="font-size:13.5px;line-height:1.6">Posez une question sur le parcours {{ de(child()?.display_name) }},
               ses rendez-vous, ses rappels, une orientation, ou demandez un conseil de la bibliothèque (éveil, nutrition, hygiène, sécurité).</p>
@@ -194,10 +200,19 @@ const SUGGESTIONS_GROSSESSE = [
         </div>
       </div>
 
+      @if (auth.user()?.ai_available && !local()) {
+        <div class="card">
+          <div class="setting"><div class="grow"><div class="list-title">Réponses par intelligence artificielle</div>
+            <div class="list-sub">Vos questions écrites ou dictées et l'âge de l'enfant sont envoyés à Groq, aux États-Unis. Les prénoms connus et les numéros de téléphone sont retirés.
+              N'écrivez pas d'information que vous voulez garder secrète.</div></div>
+            <label class="switch"><input type="checkbox" [checked]="!!auth.user()?.ai_answers" (change)="setAi($any($event.target).checked)" aria-label="Réponses par intelligence artificielle"><span></span></label></div>
+        </div>
+      }
+
       <div class="card">
         <div class="card-header"><span class="card-title">Comment ça marche ?</span></div>
         <div class="checklist">
-          <div class="check-item"><span class="chk ok"><nk-icon name="check" [size]="13" /></span>Réponses tirées du parcours de l'enfant et de la bibliothèque de conseils (démonstration)</div>
+          <div class="check-item"><span class="chk ok"><nk-icon name="check" [size]="13" /></span>Réponses tirées du parcours de l'enfant et de la bibliothèque de conseils{{ auth.user()?.ai_answers ? ', complétées par une intelligence artificielle' : '' }}</div>
           <div class="check-item"><span class="chk ok"><nk-icon name="check" [size]="13" /></span>Aucun diagnostic, aucun médicament</div>
           <div class="check-item"><span class="chk ok"><nk-icon name="check" [size]="13" /></span>Signe d'alerte : renvoi immédiat vers le centre de santé</div>
           <div class="check-item"><span class="chk ok"><nk-icon name="check" [size]="13" /></span>Fonctionne hors connexion et dans tous les navigateurs (cartes questions) ; la dictée vocale dépend du navigateur</div>
@@ -207,8 +222,7 @@ const SUGGESTIONS_GROSSESSE = [
 
       <div class="alert alert-info"><nk-icon name="lock" [size]="18" />
         <span><b>Votre voix :</b> pour transformer la parole en texte, votre navigateur peut envoyer l'enregistrement
-          au service de son fournisseur (par exemple Google pour Chrome). Les réponses sont calculées sur votre téléphone ;
-          aucune autre information n'est envoyée. Vous pouvez toujours écrire votre question.</span></div>
+          au service de son fournisseur (par exemple Google pour Chrome). {{ auth.user()?.ai_answers ? '' : 'Les réponses sont calculées sur votre téléphone : aucune autre information n’est envoyée.' }} Vous pouvez toujours écrire votre question.</span></div>
       @if (speech.canSpeak && !speech.frenchVoice()) {
         <div class="alert alert-warn"><nk-icon name="info" [size]="18" /><span>Aucune voix française n'est installée sur cet appareil : les réponses restent affichées à l'écran.</span></div>
       }
@@ -220,6 +234,8 @@ export class AssistantPage implements OnDestroy {
   protected readonly speech = inject(SpeechService);
   private readonly api = inject(ApiService);
   private readonly store = inject(FamilyStore);
+  protected readonly auth = inject(AuthService);
+  private readonly off = inject(OfflineService);
   protected readonly languages = ASSISTANT_LANGUAGES;
   protected readonly voice = inject(LocalVoiceService);
   protected readonly cards = ASK_CARDS;
@@ -294,11 +310,12 @@ export class AssistantPage implements OnDestroy {
 
   protected ask(question: string, viaVoice: boolean, card?: AskCard) {
     this.listenError.set('');
-    const a = answer(question, {
+    const ctx: AssistantContext = {
       child: this.child(), steps: this.steps(), reminders: this.reminders(), referrals: this.referrals(),
       contents: this.contents(), today: todayIso(), births: this.births(), conversations: this.conversations(),
       pending: this.pending(),
-    });
+    };
+    const a = answer(question, ctx);
     this.pending.set(a.offer ?? null);
     if (a.execute?.type === 'confirm-presence') {
       const id = a.execute.stepId;
@@ -310,13 +327,31 @@ export class AssistantPage implements OnDestroy {
     const l = this.local();
     const turn: Turn = { id: ++this.n, question, answer: a, viaVoice };
     if (l) {
-      const ctx = { child: this.child(), steps: this.steps(), reminders: this.reminders(), referrals: this.referrals(), contents: this.contents(),
-        today: todayIso(), births: this.births(), conversations: this.conversations() };
       turn.local = { ...localReply(a, ctx), lang: l, card: card?.key ?? null };
+    }
+    if (!l && !card && AI_KINDS.includes(a.kind) && this.auth.user()?.ai_available && this.auth.user()?.ai_answers && !this.off.offline()) {
+      const history = this.turns().filter((t) => t.answer.kind === 'ai').slice(-3).map((t) => ({ question: t.question, answer: t.answer.text }));
+      this.turns.update((list) => [...list, { ...turn, thinking: true }]);
+      const show = (better: AssistantAnswer) => {
+        const done = { ...turn, answer: better };
+        this.turns.update((list) => list.map((t) => (t.id === done.id ? done : t)));
+        this.pending.set(better.offer ?? null);
+        if (this.speech.canSpeak && (viaVoice || better.urgent)) this.play(done);
+      };
+      // En cas de panne ou de limite atteinte, la réponse habituelle s'affiche.
+      this.api.askAi(question, this.child()?.id, history).subscribe({ next: (r) => show(aiAnswer(r, a, ctx)), error: () => show(a) });
+      return;
     }
     this.turns.update((list) => [...list, turn]);
     // Lecture automatique : question à voix haute, carte touchée, ou alerte.
     if (turn.local || (this.speech.canSpeak && (viaVoice || a.urgent || !!card))) this.play(turn, !!card);
+  }
+
+  protected setAi(on: boolean) {
+    this.auth.updateMe({ ai_answers: on }).subscribe({
+      next: () => this.toast.ok(on ? 'Réponses par intelligence artificielle activées.' : 'Réponses par intelligence artificielle désactivées.'),
+      error: () => this.toast.error("Le choix n'a pas pu être enregistré."),
+    });
   }
 
   protected askCard(c: AskCard) {

@@ -11,7 +11,8 @@ import { SyncResult } from '../models';
  *   puis renvoyée au retour du réseau via POST /api/sync/batch/ : le serveur ne l'applique qu'une fois.
  * - En démonstration, l'action est aussi appliquée tout de suite dans la base locale du navigateur :
  *   la file montre au jury ce qui partirait vers le serveur.
- * La file ne contient aucune donnée médicale (les formulaires n'en acceptent pas) et elle est vidée à la déconnexion.
+ * La file ne contient aucune donnée médicale (les formulaires n'en acceptent pas). Elle est vidée à la déconnexion ;
+ * si la connexion expire d'elle-même, elle attend que la même personne revienne et disparaît si une autre se connecte.
  */
 export interface PendingAction {
   client_id: string;
@@ -94,6 +95,8 @@ export class OfflineService {
   readonly pending = computed(() => this.queue().filter((a) => a.status === 'pending'));
   readonly rejected = computed(() => this.queue().filter((a) => a.status === 'rejected'));
   readonly syncing = signal(false);
+  /** Personne connectée : seules ses actions sont envoyées. */
+  readonly owner = signal<number | null>(null);
   readonly lastSync = signal<string | null>(read<string | null>(LAST_SYNC_KEY, null));
   /** Dernier résultat lisible d'une synchronisation (affiché dans un message). */
   readonly lastReport = signal<string | null>(null);
@@ -115,6 +118,13 @@ export class OfflineService {
     this.queuedTick.update((n) => n + 1);
   }
 
+  setOwner(userId: number) {
+    this.owner.set(userId);
+    const mine = this.queue().filter((a) => a.user_id === userId);
+    if (mine.length !== this.queue().length) this.save(mine);
+    void this.flush();
+  }
+
   remove(clientId: string) {
     this.save(this.queue().filter((a) => a.client_id !== clientId));
   }
@@ -134,7 +144,7 @@ export class OfflineService {
   /** Envoie les actions en attente, dans l'ordre où elles ont été faites. */
   flush(): Promise<void> {
     const todo = this.pending();
-    if (this.offline() || this.syncing() || !todo.length) return Promise.resolve();
+    if (this.owner() === null || this.offline() || this.syncing() || !todo.length) return Promise.resolve();
     this.syncing.set(true);
     const actions = todo.map(({ client_id, created_at, method, path, body }) => ({ client_id, created_at, method, path, body }));
     return new Promise((resolve) => {

@@ -16,14 +16,40 @@ services:
     profiles: ["pilote"]
     build: ./backend
     depends_on: [db]
-    environment:
+    environment: &api-env
       DATABASE_URL: postgres://nunya:nunya@db:5432/nunya
       DJANGO_SECRET_KEY: a-remplacer-par-une-cle-longue-et-aleatoire
       DJANGO_DEBUG: "0"
       DJANGO_SSL_REDIRECT: "0"
+      DJANGO_NUM_PROXIES: "0"  # l'API est exposée directement, sans proxy
       DJANGO_ALLOWED_HOSTS: localhost,127.0.0.1
       CORS_ALLOWED_ORIGINS: http://localhost:4200
+      # Fournisseur de SMS et USSD : valeurs lues dans un fichier .env placé à côté de celui-ci (vide = indisponible)
+      SMS_BACKEND: ${SMS_BACKEND:-}
+      SMS_API_KEY: ${SMS_API_KEY:-}
+      SMS_API_SECRET: ${SMS_API_SECRET:-}
+      USSD_SECRET: ${USSD_SECRET:-}
+      LLM_API_KEY: ${LLM_API_KEY:-}
+      PRIVACY_CONTROLLER: ${PRIVACY_CONTROLLER:-}
+      PRIVACY_CONTACT: ${PRIVACY_CONTACT:-}
+      PRIVACY_HOSTING: ${PRIVACY_HOSTING:-}
     ports:
       - "8000:8000"
+  # Envoi automatique des rappels par SMS (vérifie toutes les 10 minutes, n'envoie rien sans fournisseur)
+  rappels:
+    profiles: ["pilote"]
+    build: ./backend
+    depends_on: [api]
+    restart: unless-stopped
+    environment: *api-env
+    command: python manage.py send_reminders --loop
+  # Effacement des données arrivées au terme de leur durée de conservation (une fois par jour)
+  conservation:
+    profiles: ["pilote"]
+    build: ./backend
+    depends_on: [api]
+    restart: unless-stopped
+    environment: *api-env
+    command: python manage.py purge_data --loop
 volumes:
   nunya-pg:

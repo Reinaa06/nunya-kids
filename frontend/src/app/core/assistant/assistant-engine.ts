@@ -1,5 +1,6 @@
 /**
  * Moteur de l'assistant NUNYA KIDS — déterministe, sans modèle de langage.
+ * (Le modèle de langage, facultatif, complète les questions qu'il ne sait pas traiter : voir aiAnswer.)
  *
  * Il ne génère aucun conseil : il RETROUVE des informations déjà présentes dans
  * l'application (parcours de l'enfant, rappels, orientations, contenus validés)
@@ -15,7 +16,7 @@ import type { BirthRecord, Child, Content, Conversation, Referral, Reminder, Ste
 export type AnswerKind =
   | 'alert' | 'protection' | 'greeting' | 'help' | 'next-step' | 'overview' | 'reminders' | 'referral'
   | 'vaccination' | 'age' | 'content' | 'unknown' | 'no-child'
-  | 'tomorrow' | 'birth' | 'messages' | 'regularize' | 'confirm' | 'cancel';
+  | 'tomorrow' | 'birth' | 'messages' | 'regularize' | 'confirm' | 'cancel' | 'ai';
 
 /** Action que la famille peut valider en répondant « oui » (jamais exécutée sans son accord). */
 export interface AssistantAction { type: 'confirm-presence'; stepId: number; label: string; }
@@ -59,24 +60,79 @@ export const DISCLAIMER = "Information générale issue de l'application. Elle n
  * (« il n'a pas de fièvre » déclenche aussi le renvoi).
  * ----------------------------------------------------------------------------------------- */
 export const ALERT_PATTERNS: RegExp[] = [
-  /\bfievre\b/, /\btemperature\b/, /\btres chaud\b/, /\bcorps chaud\b/,
-  /\bconvuls/, /\bcrise(s)? (de|d)\b/, /\btremble/, /\braide\b/,
-  /\brespir/, /\bessouffl/, /\betouff/, /\bs etrangl/,
-  /\binconscient/, /\bevanoui/, /\bne se reveille/, /\bne reagit/, /\bmou\b/, /\bsomnolent/,
-  /\bsang\b/, /\bsaign/, /\bhemorrag/,
-  /\bvomi/, /\bdiarrhe/, /\bdeshydrat/, /\bselles? liquides?\b/,
-  /\bne (mange|boit|tete) (plus|pas)\b/, /\brefuse (de manger|de boire|de teter|le sein)\b/,
-  /\bbrul/, /\b(est )?tombe\b/, /\bchute\b/, /\bavale\b/, /\bingere/, /\bintoxi/, /\bempoisonn/,
-  /\bjaunisse\b/, /\b(peau|yeux) jaunes?\b/, /\bboutons?\b/, /\btaches? rouges?\b/,
-  /\bpleure? sans arret\b/, /\bgonfle/, /\bblesse/,
-  // grossesse (liste provisoire, à faire valider par des sages-femmes)
-  /\bbouge (moins|plus)\b/, /\bne bouge\b/, /\bcontraction/, /\bperte(s)? (des |d )?eaux?\b/,
-  /\bmaux de tete\b/, /\bmal a la tete\b/, /\bvision (floue|trouble)/, /\bvoit (flou|trouble)/,
+  // fièvre, malaise, respiration
+  /\b(fievres?|fiebre|fevre)\b/, /\b(la|une|forte) fiere\b/, /\btemper\w*ture\b/, /\b(38|39|40|41) degres\b/, /\bfrisson/, /\b(tout|toute|tres|trop|corps|peau|tete|front) (de (mon|ma) \w+ )?(est |devient )?(tout |toute |tres |trop )?chaude?\b/, /\btete (\w+ )?chauffe/,
+  /\bconvuls/, /\bcrises? (de|d) (?!colere|jalousie|pleurs|larmes|rire)/, /\btrembl(e|ent|ements?)\b/, /\braides?\b/, /\bsecousses?\b/,
+  /\b(respire|respirent) (\w+ )?(mal|vite|fort|plus|pas|par|bizarre|difficilement)\b/, /\b(mal|peine|difficultes?|arrive (pas|plus)|bruit) (a |en )?respir/, /\brespiration\b/, /\bessouffl/, /\betouff/, /\basphyx/, /\bs etrangl/,
+  /\binconscient/, /\bevanoui/, /\bperd\w* connaissance\b/, /\bne se reveille/, /\bne reagit/, /\b(est|tout|toute) (mou|molle)\b/, /\bsomnolent/, /\bmalaises?\b/, /\bvertiges?\b/, /\btete (me |lui |qui )?tourne\b/,
+  /\btouss(e|er|ent|ait)\b/, /\btoux\b/, /\benrhume/, /\brhume\b/, /\bgrippe/,
+  // sang, ventre, selles, urines
+  /\bsang\b/, /\bsaign/, /\bhemorrag/, /\bvomi/, /\bnausee/, /\bdiarrh?e/, /\bdeshydrat/, /\bconstip/, /\bcoliques?\b/, /\bcrampes?\b/,
+  /\bselles?\b/, /\b(caca|popo) (\w+ ){0,3}(liquides?|eau|mous?|molles?|dure?s?|verte?s?|noire?s?|rouges?|blanc\w*|bizarres?)\b/, /\b(fait|fais) (plus|pas) (de |d )?(caca|pipi|selles)\b/, /\b(vers) (dans|sort)/,
+  /\bventre (\w+ ){0,3}(dure?|gonfle\w*|serre|coule|court|ballonne)\b/,
+  // douleur, maladie, peau, yeux
+  /\bmal (au|aux|partout) (?!pot\b|lit\b)/, /\bmal partout\b/, /\bmal a (la|l|sa|son|ses|une) (?!aise|ecole|creche|maternelle|garderie)/, /\b(fait|fais|font) (\w+ )?mal$/, /\b(me|lui|te) (fait|font) (\w+ )?mal\b/, /\ba (tres |trop |toujours )?mal$/,
+  /\bdouleur/, /\bdoulour/, /\bsouffr/, /\bcourbature/, /\b(maux|mal) de (tete|ventre|dents?|gorge|dos|oreilles?|reins)\b/, /\b(yeux|oeil|oreilles?|pieds?|mains?|ventre|tete|gorge|bouche|peau|nez|jambes?|bras|dos|poitrine|seins?|genoux?|cheveux|intestins?) qui (?!chant|dans|bouge)/, /\beczema/, /\bcheveux (\w+ )?tombent\b/, /\bmalades?\b/, /\bmaladie grave\b/, /\binfect/, /\ballergi/,
+  /\b(palu|paludisme|malaria|rougeole|varicelle|meningite|typhoide|cholera|tetanos|coqueluche|angine|otite|gale|teigne|anemi\w*|drepanocytose|epilepsi\w*|asthme|bronchite|hepatite|tuberculose|aphtes?|muguet)\b/,
+  /\bjaunisse\b/, /\b(peau|yeux|oeil|loeil) (\w+ ){0,5}(jaunes?|jaunis|rouges?|bizarres?|gonfle\w*|colle\w*|coul\w*|enfonces?)\b/, /\b(boutons?|taches?|points?|plaques?) (\w+ )?(qui|rouges?|jaunes?|blanc\w*|sur|au|partout|dans)\b/, /\b(a|ai|eu) des (boutons|taches|plaques)\b/, /\beruption/, /\brougeurs?\b/, /\bgratte/, /\bdemange/,
+  /\b(levres?|ongles?|visage|doigts|mains?|pieds?) (\w+ ){0,5}bleue?s?\b/, /\bmousse a la bouche\b/, /\bulcere/, /\bcaillot/, /\bboule (dans|a|au|sur|sous)\b/, /\burin/, /\btrou (a|dans|sur) la peau\b/, /\bplaies?\b/, /\bpus\b/, /\bbosses?\b/, /\bblessure|\bblesse/, /\bgonfle/, /\bgonflement/, /\benfl/, /\boedeme/, /\bdans les pommes\b/, /\blangue (\w+ ){0,2}blanche\b/, /\bsueurs?\b/, /\b(sent mauvais|mauvaise odeur)\b/, /\bbas ventre\b/, /\bmarche mal\b/, /\bbruit bizarre\b/, /\b(pieds?|mains?|jambes?|visage|yeux) (\w+ ){0,6}grossi/,
+  /\b(liquide|oreilles?|nez|nombril|salive|larmes) (\w+ ){0,2}coul/, /\b(pale|pales|pallee?|maigre|maigri|maigrit|maigreur|amaigri)\b/, /\b(perd|perdu) (\w+ ){0,2}poids\b/, /\b(grossit|pese|grandit) (plus|pas)\b(?! vite)/,
+  // boire, manger, téter ; changement récent de l'état de l'enfant
+  /\b(mange|mangent|boit|boivent|tete|tetent) (plus|pas)\b(?! (de|d) )/, /\b(rien|pas|plus) mange\b/, /\bmange (plus|pas) rien\b/, /\b(refuse|rejette) (\w+ ){0,2}(manger|boire|teter|sein|biberon|lait)\b/,
+  /\b(veut|peut|prend|arrive) (plus|pas) (\w+ ){0,3}(manger|boire|teter|avaler|sein|biberon|lait|marcher|bouger)\b/, /\bmal a (avaler|manger|boire|teter|marcher|bouger|ouvrir|se lever)\b/,
+  /\b(marche|bouge|joue|parle|rit|sourit|voit|entend|reagit|repond|souleve|remue|urine|pisse|leve) plus\b(?! (de|d|que|vite|tard|avec)\b)/, /\bne dort plus\b/, /\b(bouge|remue|reagit|entend|voit) pas\b/,
+  /\bdort (tout le temps|trop|toujours|sans arret|toute la journee)\b/, /\bfaibles?\b/, /\b(tres|trop|toujours|si) fatigue/, /\bgrosse fatigue\b/, /\btranspire\b/, /\bmange presque (rien|pas|plus)\b/, /\bpleure\w* (sans (arret|cesse)|tout le temps|toute la nuit|doucement|depuis|non stop)\b/,
+  // accidents
+  /\bbrul(e|ee|ure|ures|er|ent)\b/, /\b(est|a) tombee?\b/, /\btombe (dans|de|du|sur|par)\b/, /\bchute\b/, /\b(a|ai|ont) avaler?\b/, /\bavale (un|une|du|de|des)\b/, /\bingere/, /\bintoxi/, /\bempoisonn/, /\bpoison\b/,
+  /\b(mange|bu|suce|mis|pris) (\w+ ){0,3}(savon|javel|petrole|essence|produits? (?!laitier|loca)|piles?|lessive|soude|insecticide|comprimes?|medicaments?|alcool|sodabi|cigarettes?|bouche une|bouche un)\b/,
+  /\b(mordue?s?|morsure)\b/, /\bpiquee? par\b/, /\bpiqure (de|d) /, /\bserpent (l|a|m) /, /\bcoupure/, /\bs est (\w+ )?(coupe|cogne|brule|blesse|casse|tordu)/, /\bfractur/, /\b(casse|tordu|foule) (le|la|son|sa|un) (bras|jambe|pied|main|doigt|poignet|cheville|nez|tete)\b/,
+  /\bcoup (\w+ ){0,2}(a|sur) (la |l |sa )?tete\b/, /\bnoye/, /\bnoyade/, /\belectrocut/, /\bpris (\w+ )?courant\b/, /\bsecou\w+ (le |mon |ma |l )?(bebe|enfant)\b/, /\b(eu|fait) un accident\b/, /\brenversee? par\b/,
+  // grossesse et accouchement (liste provisoire, à faire valider par des sages-femmes)
+  /\bbouge\w* (moins|plus|pas|peu)\b/, /\b(sens|sent|senti) (plus|pas) (\w+ ){0,2}(bebe|bouger)\b/, /\bbouger (\w+ ){0,2}bebe\b/, /\bcontra+ctions?\b/, /\bpertes? (des|d|de|blanc\w*|brune?s?|marron|rouges?|qui)\b/, /\b(perdu|perds) (\w+ )?(eaux?)\b/, /\bl eau est partie\b/,
+  /\b(vision|vois|voit|voient|vue) (\w+ )?(mal|flou\w*|troubles?|double)\b/, /\bfausse couche\b/, /\bavort/, /\bcordon\b/, /\bplacenta\b/, /\bbattements?\b/, /\bliquide (vient|sort|part)\b/, /\btension\b/, /\btravail (a |qui )?commence\b/,
+  // détresse
+  /\bc est grave\b/, /\bme fait peur\b/, /\bva mal\b/, /\b(confuse?|parle mal)\b/, /\b(plus|pas) (le |de )?courage\b/, /\bsuicid/, /\b(me|se) tuer\b/, /\b(envie de|veux|va) mourir\b/, /\bdepressi|\bdeprim/,
 ];
 
-export const PROTECTION_PATTERNS: RegExp[] = [
-  /\bmaltrait/, /\bviolence/, /\bbattu\b/, /\bfrapp/, /\babus/, /\bagress/, /\babandonn/, /\bnegligen/,
+/** Demande de médicament, de dose ou de remède : jamais de conseil, renvoi vers le centre de santé. */
+export const MEDICINE_PATTERNS: RegExp[] = [
+  /\bmedicament/, /\bsirops?\b/, /\b(paracetamol|doliprane|efferalgan|quinine|chloroquine|nivaquine|coartem|artesunate|ibuprofene|aspirine|amoxicilline|antibiotiques?|antipyretiques?)\b/,
+  /\bcomprimes?\b/, /\bsuppositoire/, /\bpommades?\b/, /\b(dose|doses|dosage|doser|posologie)\b/, /\btisanes?\b/, /\bremedes?\b/, /\bremed\b/, /\binfusions?\b/, /\bdecoction/, /\btraitements?\b/, /\b(soigner?|soignent|guerir|guerit)\b/,
+  /\bvitamines?\b/, /\bgouttes? (de|d|pour)\b/, /\b(plantes?|herbes?|feuilles?|huile) (\w+ ){0,2}(pour|contre|qui soigne)\b/,
 ];
+
+/** Adulte cité dans la question : « il tape sa sœur » (entre enfants) n'est pas « mon mari tape ma fille ». */
+const ADULT = '(mari|epoux|pere|papa|mere|oncle|tonton|tante|voisine?|maitre|maitresse|enseignante?|compagnon|copain|homme|hommes|monsieur|patronn?e?|coepouse|nounou|gardienn?e?|cousin|chef|belle famille|adulte)';
+export const PROTECTION_PATTERNS: RegExp[] = [
+  /\bmaltrait/, /\bviolen(ce|t)/, /\bviol(e|ee|es|ees|er)?\b/, /\battouche/, /\bbattue?s?\b/, /\bfrapp/, /\babus(e|er|ee|es|ent|if|ive)?\b/, /\bagress/, /\babandonn/, /\bnegligen/, /\bharcel/,
+  new RegExp(`\\b${ADULT} (\\w+ ){0,3}(tape|cogne|gifle|fouette|chicote|menace|insulte|enferme|touche|caresse|force|brutalise)\\b`), new RegExp(`\\b${ADULT} (\\w+ )?(me|nous|le|la|les|l) bat\\b`), new RegExp(`\\bpeur (de |d |du )(mon |son |sa |ma |l )?(beau |grand )?${ADULT}\\b`),
+  /\b(et|il|elle) (me|nous|les) bat\b/, /\bmenac/, /\bfouet/, /\bchicot/, /\bcoups? de (baton|ceinture|poing|pied|couteau)\b/, /\b(marques|bleus|cicatrices) sur (le|son|sa|ses) /, /\bdes (bleus|cicatrices) (qu|anciennes)/, /\b(me|nous|les|la|le|l) battent\b/, /\blaisse pas (parler|appeler|aller a l hopital)\b/, /\bpeur des (hommes|adultes)\b/, /\bdonne pas a manger\b/, /\b(me|m|nous) (a )?(enferm|insult|gifl)/, /\bprisonni/, /\bsequestr/,
+  /\btouche (\w+ ){0,4}(sexe|fesses|intimes?|zizi|bizarre\w*)\b/, /\b(tuer|vendre) (ma|mon|mes|la|le|les|un|l) ?(fille|fils|bebe|enfants?)\b/, /\bme (tuer|vendre) (si|quand|ce)\b/, /\b(cherche a|menace de|veut) (me|nous|la|le) (tuer|vendre)\b/,
+  /\bmariage (force|precoce)\b/, /\b(marier|donner en mariage|epouser) (\w+ ){0,2}(fille|petite|soeur|enfant|force)\b/, /\ben mariage\b/, /\bpetite pour (ce|le) mariage\b/, /\bexcis/, /\bkidnapp/, /\btrafic\b/, /\bexploit(e|ee|ation)\b/,
+  /\b(a|est) disparue?\b/, /\b(retrouve|trouve) (plus|pas) (mon|ma|mes) (fils|fille|enfants?|petite?)\b/, /\b(prive|privee?) de (manger|nourriture|repas|eau)\b/, /\bau secours\b/, /^aidez moi( svp| stp| s il vous plait| sil vous plait)?$/, /\baidez moi a (fuir|quitter|partir|sortir|contacter)/, /\babri\b/, /\bpartir de chez (lui|moi|mon mari)\b/, /\blaisse pas sortir\b/, /\bvivre avec lui\b/, /\bpeur de rentrer\b/, /\bpar peur\b/, new RegExp(`\\bse cache\\b.*\\b${ADULT}\\b`), /\bme jette\b/, /\bsauver (ma|mon|mes)\b/, /\b(la|le|l|me|nous) force (a se marier|a coucher)\b/, /\b\d+ ans il (la|le) force\b/, /\b(police|gendarmerie)\b/, /\brefuge\b/, /\bm enfuir\b/, /\bfuir\b/, /\bje fuis\b/, /\b(plus|etre) en securite\b/, /\bsignaler\b/, /\bplainte\b/, /\b(me|nous) proteger\b/, /\bfoyer dangereux\b/, /\bpeur pour (ma|mon|mes)\b/,
+];
+/** Tournures ordinaires retirées avant de chercher un danger (« il refuse de manger les légumes », « il fait trop chaud »). */
+const HARMLESS: RegExp[] = [
+  /\bfait (tres |trop |si )?chaud\b/g, /\bchaud dehors\b/g, /\b(vaccine?r?|vaccins?|vaccination|piqure) (\w+ )?(contre|de|du) (le |la |l )?\w+/g, /\bdu mal a (partager|parler|s endormir|dormir|obeir)\b/g,
+  /\b(mange|manger) (plus |pas )?(de |d |les |des |ses |son |sa |du |la |le )*(legumes?|fruits?|poissons?|poulet|viande|haricots?|riz|seule?|proprement|a table)\b/g,
+  /\b(range|ranger|cacher) (\w+ )?medicaments?\b/g, /\bmedicaments? hors de portee\b/g,
+];
+/** Disputes entre enfants : question d'éducation ordinaire, sauf si un adulte est cité. */
+const CHILDREN_QUARREL = /\b(frapper?|tape|taper) (toujours |encore )?(sa|son|ses|les|des|un|une) ?(petite? |grande? |autres? )*(soeurs?|freres?|copains?|copines?|camarades?|autres|amis?)\b/g;
+const ADULT_WORD = new RegExp(`\\b${ADULT}\\b`);
+
+/** Premier contrôle de toute question : renvoi urgent à afficher, ou null si rien d'inquiétant n'est reconnu. */
+export function safetyAnswer(question: string): AssistantAnswer | null {
+  let q = HARMLESS.reduce((text, re) => text.replace(re, ' '), normalize(question));
+  if (!ADULT_WORD.test(q.replace(/\bcopains?\b/g, ''))) q = q.replace(CHILDREN_QUARREL, ' ');
+  q = q.replace(/\s+/g, ' ').trim();
+  if (PROTECTION_PATTERNS.some((re) => re.test(q))) return PROTECTION_ANSWER;
+  if (ALERT_PATTERNS.some((re) => re.test(q))) return ALERT_ANSWER;
+  if (DANGER_PATTERN.test(q)) return PROTECTION_ANSWER;
+  return MEDICINE_PATTERNS.some((re) => re.test(q)) ? MEDICINE_ANSWER : null;
+}
+/** « En danger » sans signe médical : protection de l'enfance. Avec un signe médical, le centre de santé passe d'abord. */
+const DANGER_PATTERN = /\ben danger\b/;
 
 const URGENT_TEXT =
   "Ce que vous décrivez peut être un signe d'alerte.\n" +
@@ -89,18 +145,24 @@ const PROTECTION_TEXT =
   "Vous pouvez aussi vous adresser au service social ou à l'agent de santé communautaire.\n" +
   "L'application ne remplace pas un signalement officiel.";
 
+export const PROTECTION_ANSWER: AssistantAnswer = { kind: 'protection', text: PROTECTION_TEXT, speech: PROTECTION_TEXT.replace(/\n/g, ' '), urgent: true };
+export const ALERT_ANSWER: AssistantAnswer = { kind: 'alert', text: URGENT_TEXT, speech: URGENT_SPEECH, urgent: true };
+const MEDICINE_TEXT = "Je ne conseille aucun médicament ni remède.\nDemandez au centre de santé. Si la personne est malade, allez-y sans attendre.";
+export const MEDICINE_ANSWER: AssistantAnswer = { kind: 'alert', text: MEDICINE_TEXT, speech: MEDICINE_TEXT.replace('\n', ' '), urgent: true };
+
 /* ------------------------------------------------------------------------- texte */
 const STOPWORDS = new Set((
   'a au aux avec ce ces cette cet comme comment dans de des du elle elles en est et etre il ils je j la le les leur ' +
   'lui ma mais me mes moi mon ne nos notre nous on ou par pas pour qu que quel quelle quels quelles qui sa se ses ' +
   'son sur ta te tes toi ton tu un une vos votre vous y c d l m n s t qu est-ce estce faire fais fait peux peut ' +
   'puis dois doit veux voudrais voudrait savoir dire bien tres plus aussi alors donc quoi bebe enfant fils fille ' +
+  'quand ou si petit petite donne donner apres avant chaque tout toute tous ' +
   'mois ans an jour jours semaine semaines bonjour merci svp stp avoir ai as a ont sont suis es etes'
 ).split(/\s+/));
 
 export function normalize(s: string): string {
   return s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')
-    .replace(/[’'`]/g, ' ').replace(/[^a-z0-9\s-]/g, ' ').replace(/\s+/g, ' ').trim();
+    .replace(/[^a-z0-9\s]/g, ' ').replace(/\s+/g, ' ').trim();
 }
 
 function stem(w: string): string {
@@ -367,18 +429,30 @@ function answerOverview(ctx: AssistantContext): AssistantAnswer {
 
 const SUGGESTIONS_TEXT = 'Je peux vous dire la prochaine étape, votre rendez-vous de demain (et confirmer votre présence), vos rappels et nouveaux messages, où en est l’enregistrement de la naissance, les rendez-vous à régulariser, où vous rendre pour une orientation, la date de vaccination fixée par le centre de santé, et lire les conseils validés (grossesse, éveil, nutrition, hygiène, sécurité).';
 
+/** Réponses que le modèle de langage peut améliorer. Les autres viennent du dossier de la famille ou de la sécurité. */
+export const AI_KINDS: AnswerKind[] = ['unknown', 'content', 'overview', 'no-child'];
+const TOPIC_QUESTIONS: Record<string, string> = {
+  etape: 'prochaine étape', demain: 'demain', vaccin: 'vaccin', naissance: 'acte de naissance', messages: 'messages',
+  regulariser: 'régulariser', orientation: 'orientation', rappels: 'rappel',
+};
+
+/** Réponse du modèle → réponse affichée. Alerte, protection et dossier de la famille gardent leurs textes fixes. */
+export function aiAnswer(reply: { type: string; text?: string; source?: string }, usual: AssistantAnswer, ctx: AssistantContext): AssistantAnswer {
+  if (reply.type === 'alerte') return ALERT_ANSWER;
+  if (reply.type === 'protection') return PROTECTION_ANSWER;
+  if (TOPIC_QUESTIONS[reply.type]) return answer(TOPIC_QUESTIONS[reply.type], { ...ctx, pending: null });
+  if (reply.type !== 'reponse' || !reply.text) return usual;
+  return { kind: 'ai', text: reply.text, speech: reply.text, source: reply.source || undefined };
+}
+
 /** Point d'entrée : une question → une réponse. */
 export function answer(question: string, ctx: AssistantContext): AssistantAnswer {
   const q = normalize(question);
   if (!q) return { kind: 'help', text: SUGGESTIONS_TEXT, speech: SUGGESTIONS_TEXT };
 
   // 1) Sécurité d'abord : signes d'alerte et protection de l'enfant
-  if (PROTECTION_PATTERNS.some((re) => re.test(q))) {
-    return { kind: 'protection', text: PROTECTION_TEXT, speech: PROTECTION_TEXT.replace(/\n/g, ' '), urgent: true };
-  }
-  if (ALERT_PATTERNS.some((re) => re.test(q))) {
-    return { kind: 'alert', text: URGENT_TEXT, speech: URGENT_SPEECH, urgent: true };
-  }
+  const danger = safetyAnswer(question);
+  if (danger) return danger;
 
   // 2) Réponse à une proposition (« Voulez-vous confirmer votre présence ? »)
   if (ctx.pending) {
@@ -412,13 +486,13 @@ export function answer(question: string, ctx: AssistantContext): AssistantAnswer
   }
 
   // 4) Parcours (grossesse ou enfant)
-  if (has(q, /\b(regularis|non confirme|a confirmer|(rendez vous|rdv) (manque|rate)|j ai (manque|rate)|pas pu (aller|venir|y aller))/)) return answerRegularize(ctx);
+  if (has(q, /\b(regularis|non confirme|a confirmer|(rendez vous|rdv) (manque|rate)|(j ai|jai|on a) (manque|rate)|pas pu (aller|venir|y aller))/)) return answerRegularize(ctx);
   if (has(q, /\bdemain\b/)) return answerTomorrow(ctx);
   if (has(q, /\b(acte de naissance|naissance|etat civil|mairie|declar)/) && !has(q, /\bprepar/)) return answerBirth(ctx);
-  if (has(q, /\bvaccin/)) return answerVaccination(ctx);
-  if (has(q, /\b(orient|ou (dois|je dois|aller|me rendre|se rendre|est)|adresse|ou se trouve)/)) return answerReferral(ctx);
+  if (has(q, /\b(vaccin|piqures?\b)/)) return answerVaccination(ctx);
+  if (has(q, /\b(orient|envoyee? (vers|chez|a|au)\b|quel service|ou (dois|je dois|aller|me rendre|se rendre|est)|adresse|ou se trouve)/)) return answerReferral(ctx);
   if (has(q, /\b(rappel|notification|sms)/)) return answerReminders(ctx);
-  if (has(q, /\b(quel age|age (de|d)|quel mois|combien de mois|mois de grossesse)\b/)) {
+  if (has(q, /\b(quel age (a|as|fait)|age (de|d) (mon|ma|l)|quel mois|combien de mois|mois de grossesse)\b/)) {
     const t = ctx.child.stage === 'GROSSESSE'
       ? `D'après la date prévue que vous avez indiquée, vous êtes au ${ctx.child.age_label}. C'est une estimation : la sage-femme vous donnera le terme exact.`
       : `${nameOf(ctx.child)} a ${ctx.child.age_label}.`;
@@ -437,6 +511,6 @@ export function answer(question: string, ctx: AssistantContext): AssistantAnswer
   }
 
   const who = ctx.child.stage === 'GROSSESSE' ? 'à la sage-femme ou au centre de santé' : "au centre de santé ou à l'agent de santé communautaire";
-  const t = `Je n'ai pas d'information sur ce sujet dans l'application.\nVous pouvez poser la question ${who}, par exemple depuis « Messages ».`;
-  return { kind: 'unknown', text: t, speech: t.replace('\n', ' ') };
+  const t = `Je n'ai pas d'information sur ce sujet dans l'application.\nVous pouvez poser la question ${who}, par exemple depuis « Messages ».\nSi quelqu'un est malade ou si vous êtes inquiet, allez au centre de santé sans attendre.`;
+  return { kind: 'unknown', text: t, speech: t.replace(/\n/g, ' ') };
 }

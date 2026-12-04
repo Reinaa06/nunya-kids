@@ -2,6 +2,7 @@ import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, effect, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
+import { environment } from '../../../environments/environment';
 import { ApiService, errorMessage } from '../../core/api.service';
 import { AuthService } from '../../core/auth.service';
 import { Child, Content, ParentDashboard, Referral, Step } from '../../core/models';
@@ -42,6 +43,13 @@ export const SERVICES = [
     <button class="btn btn-primary btn-sm" (click)="openAdd()"><nk-icon name="plus" [size]="14" /> Ajouter un profil</button>
   </nk-page-header>
 
+  @if (auth.user(); as u) {
+    @if (u.sms_available && u.phone_verified === false) {
+      <div class="alert alert-info"><nk-icon name="phone" [size]="18" />
+        <span>Vérifiez votre numéro de téléphone pour retrouver votre compte si vous oubliez votre mot de passe.
+          <a [routerLink]="auth.accountLink()">Vérifier mon numéro</a></span></div>
+    }
+  }
   @if (store.children().length > 1) {
     <div class="child-switch" role="group" aria-label="Choisir le profil suivi">
       @for (c of store.children(); track c.id) {
@@ -79,13 +87,18 @@ export const SERVICES = [
         }
         <span class="row" style="gap:8px">
           @if (c.stage === 'GROSSESSE') {
-            <button class="btn btn-accent btn-sm" (click)="openBirth()"><nk-icon name="baby" [size]="14" /> Mon bébé est né</button>
+            @if (c.is_owner !== false) {
+              <button class="btn btn-accent btn-sm" (click)="openBirth()"><nk-icon name="baby" [size]="14" /> Mon bébé est né</button>
+            }
           }
           <a class="btn btn-white btn-sm" routerLink="/famille/parcours">Voir le parcours</a>
         </span>
       </div>
-      @if (c.stage === 'GROSSESSE' && c.expected_date) {
-        <p class="jc-note">Naissance prévue vers le {{ c.expected_date | date: 'd MMMM y' }} (date déclarée, indicative).</p>
+      @if (c.stage === 'GROSSESSE') {
+        <p class="jc-note">
+          @if (c.expected_date) { Naissance prévue vers le {{ c.expected_date | date: 'd MMMM y' }} (date déclarée, indicative). }
+          @if (c.is_owner !== false) { <a routerLink="/famille/confidentialite" style="color:inherit;text-decoration:underline">Arrêter ce suivi</a> }
+        </p>
       }
     </div>
 
@@ -138,7 +151,7 @@ export const SERVICES = [
         <a class="card assistant-cta" routerLink="/famille/eveil">
           <span class="tile" style="margin:0;width:44px;height:44px"><nk-icon name="sun" [size]="22" /></span>
           <span class="grow"><b>Mon univers d'éveil</b>
-            <span class="list-sub">Petites histoires illustrées lues à voix haute, à partager avec l'enfant</span></span>
+            <span class="list-sub">Chansons en vidéo et petites histoires, à partager avec l'enfant</span></span>
         </a>
     </div>
 
@@ -150,14 +163,14 @@ export const SERVICES = [
           <div class="tip-card card" style="box-shadow:none">
             <div class="tile" style="width:40px;height:40px;margin:0"><nk-icon [name]="catIcon(t.category)" [size]="20" /></div>
             <h4>{{ t.title }}</h4><p>{{ t.summary }}</p>
-            <div class="tip-meta"><span class="badge badge-info">Contenu de démonstration</span></div>
+            @if (t.is_demo) { <div class="tip-meta"><span class="badge badge-info">Contenu de démonstration</span></div> }
           </div>
         } @empty { <nk-empty text="Les conseils apparaîtront ici." icon="book" /> }
       </div>
     </div>
 
     <div class="alert alert-info"><nk-icon name="info" [size]="18" />
-      <span>Contenus de démonstration. Dans le pilote, chaque contenu sera validé et daté par un professionnel de santé désigné avant d'être visible. Les dates de vaccination et de consultation sont fixées uniquement par le centre de santé.
+      <span>@if (demo) { Contenus de démonstration. Dans le pilote, chaque contenu sera validé et daté par un professionnel de santé désigné avant d'être visible. } Les dates de vaccination et de consultation sont fixées uniquement par le centre de santé.
         L’application ne formule aucun diagnostic et ne recommande aucun traitement.</span></div>
   } @else if (store.loaded()) {
     <nk-empty text="Aucun profil enregistré. Ajoutez un enfant ou un suivi de grossesse pour voir les premières étapes." icon="baby" />
@@ -202,6 +215,13 @@ export const SERVICES = [
         le parcours continue, avec les premières étapes après la naissance.</p>
       <div class="form-group"><label for="b1">Date de naissance</label><input id="b1" type="date" [max]="today" [(ngModel)]="birth.birth_date"></div>
       <div class="form-group"><label for="b2">Prénom (facultatif)</label><input id="b2" [(ngModel)]="birth.first_name"></div>
+      <div class="form-group"><label for="b3">Nombre de bébés</label>
+        <select id="b3" name="babies" [ngModel]="birth.other_babies.length + 1" (ngModelChange)="setBabies(+$event)">
+          <option [ngValue]="1">Un bébé</option><option [ngValue]="2">Des jumeaux</option><option [ngValue]="3">Des triplés</option><option [ngValue]="4">Quatre bébés</option></select></div>
+      @for (b of birth.other_babies; track $index) {
+        <div class="form-group"><label [for]="'b3n' + $index">Prénom du bébé n° {{ $index + 2 }} (facultatif)</label>
+          <input [id]="'b3n' + $index" [name]="'baby' + $index" [(ngModel)]="birth.other_babies[$index]"></div>
+      }
       <div class="alert alert-info"><nk-icon name="clipboard" [size]="16" />
         <span>L'enregistrement de la naissance à la mairie est préparé par le centre de santé : vous suivrez son avancement dans « Santé ».</span></div>
       @if (error()) { <div class="form-error" role="alert">{{ error() }}</div> }
@@ -213,6 +233,7 @@ export const SERVICES = [
   }`,
 })
 export class FamilyDashboard {
+  protected readonly demo = environment.demo;
   protected readonly auth = inject(AuthService);
   protected readonly store = inject(FamilyStore);
   private readonly api = inject(ApiService);
@@ -230,7 +251,7 @@ export class FamilyDashboard {
   protected readonly busy = signal(false);
   protected readonly error = signal('');
   protected form = this.emptyForm();
-  protected birth = { birth_date: '', first_name: '' };
+  protected birth = { birth_date: '', first_name: '', other_babies: [] as string[] };
 
   protected readonly child = this.store.selected;
   protected readonly stats = computed(() => this.dash()?.children.find((c) => c.id === this.child()?.id) ?? null);
@@ -292,7 +313,7 @@ export class FamilyDashboard {
   }
 
   private emptyForm() {
-    return { stage: 'NE' as 'NE' | 'GROSSESSE', first_name: '', birth_date: '', expected_date: '', pregnancy_month_input: null as number | null, consent_sharing: true };
+    return { stage: 'NE' as 'NE' | 'GROSSESSE', first_name: '', birth_date: '', expected_date: '', pregnancy_month_input: null as number | null, consent_sharing: false };
   }
   private refreshDash() { this.api.parentDashboard().subscribe((d) => this.dash.set(d)); }
 
@@ -323,7 +344,7 @@ export class FamilyDashboard {
   }
 
   protected openAdd() { this.form = this.emptyForm(); this.error.set(''); this.adding.set(true); }
-  protected openBirth() { this.birth = { birth_date: this.today, first_name: this.child()?.first_name ?? '' }; this.error.set(''); this.birthOpen.set(true); }
+  protected openBirth() { this.birth = { birth_date: this.today, first_name: this.child()?.first_name ?? '', other_babies: [] }; this.error.set(''); this.birthOpen.set(true); }
 
   protected addChild() {
     this.error.set('');
@@ -345,14 +366,20 @@ export class FamilyDashboard {
     });
   }
 
+  protected setBabies(n: number) {
+    const names = this.birth.other_babies;
+    this.birth.other_babies = Array.from({ length: n - 1 }, (_, i) => names[i] ?? '');
+  }
+
   protected declareBirth(c: Child) {
     this.error.set('');
     this.busy.set(true);
-    this.api.declareBirth(c.id, { birth_date: this.birth.birth_date, first_name: this.birth.first_name.trim() }).subscribe({
+    this.api.declareBirth(c.id, { birth_date: this.birth.birth_date, first_name: this.birth.first_name.trim(),
+      other_babies: this.birth.other_babies.map((b) => b.trim()) }).subscribe({
       next: (n) => {
         this.busy.set(false);
         this.birthOpen.set(false);
-        this.toast.ok(`Bienvenue ${n.display_name} ! Le parcours continue avec les premières étapes.`);
+        this.toast.ok(`Bienvenue ${[n, ...(n.twins ?? [])].map((b) => b.display_name).join(' et ')} ! Le parcours continue avec les premières étapes.`);
         this.store.load();
         this.refresh();
       },

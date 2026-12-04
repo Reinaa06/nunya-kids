@@ -33,7 +33,7 @@ class NunyaApiTests(APITestCase):
 
     def test_register_creates_child_and_journey(self):
         r = self.client.post("/api/auth/register/", {
-            "display_name": "Essi", "username": "essi", "password": "secret12",
+            "display_name": "Essi", "username": "essi", "password": "Baobab-2026",
             "child_first_name": "Kossi", "child_birth_date": str(date.today() - timedelta(days=200)),
             "consent_data": True, "consent_sharing": True,
         }, format="json")
@@ -44,7 +44,7 @@ class NunyaApiTests(APITestCase):
 
     def test_register_requires_consent(self):
         r = self.client.post("/api/auth/register/", {
-            "display_name": "X", "username": "x1", "password": "secret12", "child_first_name": "Y",
+            "display_name": "X", "username": "x1", "password": "Baobab-2026", "child_first_name": "Y",
             "child_birth_date": "2025-01-01", "consent_data": False}, format="json")
         self.assertEqual(r.status_code, 400)
 
@@ -263,7 +263,7 @@ class ParcoursCompletTests(APITestCase):
     # ------------------------------------------------------------------ grossesse
     def test_register_pregnancy_creates_prenatal_journey(self):
         r = self.client.post("/api/auth/register/", {
-            "display_name": "Abla", "username": "abla", "password": "secret12", "profile_type": "GROSSESSE",
+            "display_name": "Abla", "username": "abla", "password": "Baobab-2026", "profile_type": "GROSSESSE",
             "pregnancy_month": 5, "consent_data": True, "consent_sharing": True}, format="json")
         self.assertEqual(r.status_code, 201, r.data)
         g = Child.objects.get(parent__username="abla")
@@ -276,7 +276,7 @@ class ParcoursCompletTests(APITestCase):
 
     def test_pregnancy_requires_expected_date_or_month(self):
         r = self.client.post("/api/auth/register/", {
-            "display_name": "X", "username": "xg", "password": "secret12", "profile_type": "GROSSESSE",
+            "display_name": "X", "username": "xg", "password": "Baobab-2026", "profile_type": "GROSSESSE",
             "consent_data": True}, format="json")
         self.assertEqual(r.status_code, 400)
 

@@ -1,17 +1,44 @@
-from datetime import date
+import re
+from datetime import date, timedelta
 
+from django.conf import settings
 from django.contrib.auth import get_user_model
+from django.contrib.auth.password_validation import validate_password
+from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import transaction
 from django.utils import timezone
 from rest_framework import serializers
 
-from datetime import timedelta
-
-from .models import (PRO_ROLES, AccessLog, BirthRecord, Child, CommunityTask, Content, Conversation, JourneyStep,
-                     Message, Referral, Reminder, Role, ServiceRequest, Structure)
+from .models import (PRO_ROLES, AccessLog, BirthRecord, Category, Child, CommunityTask, Content, Conversation, JourneyStep,
+                     Message, Referral, Reminder, Role, ServiceRequest, Structure, Video)
 from .services import build_default_journey
+from .sms import available as sms_available, normalize_phone
 
 User = get_user_model()
+
+
+def check_new_password(password, user, field="password"):
+    """Règles de settings.AUTH_PASSWORD_VALIDATORS : longueur, mots de passe courants, ressemblance avec le compte."""
+    try:
+        validate_password(password, user)
+    except DjangoValidationError as exc:
+        raise serializers.ValidationError({field: exc.messages})
+
+
+class AdminMetadataMixin:
+    """L'administration suit l'activité, pas les familles : elle ne reçoit que les champs de `admin_fields`
+    (références, structures, statuts, dates). Tout le reste est masqué, y compris un champ ajouté plus tard."""
+    admin_fields = frozenset()
+
+    def to_representation(self, obj):
+        data = super().to_representation(obj)
+        request = self.context.get("request")
+        if getattr(getattr(request, "user", None), "role", None) != Role.ADMIN:
+            return data
+        data = {k: (v if k in self.admin_fields else None) for k, v in data.items()}
+        if data.get("history"):
+            data["history"] = [{"status": h["status"], "at": h["at"]} for h in data["history"]]
+        return data
 
 
 class StructureSerializer(serializers.ModelSerializer):
@@ -26,12 +53,37 @@ class StructureSerializer(serializers.ModelSerializer):
 class UserSerializer(serializers.ModelSerializer):
     role_label = serializers.CharField(source="get_role_display", read_only=True)
     structure = StructureSerializer(read_only=True)
+    phone_verified = serializers.SerializerMethodField()
+    setup_required = serializers.ListField(read_only=True)
+    sms_available = serializers.SerializerMethodField()
+    ai_available = serializers.SerializerMethodField()
+
+    def get_phone_verified(self, obj) -> bool:
+        return obj.phone_verified_at is not None
+
+    def get_sms_available(self, obj) -> bool:
+        return sms_available()
+
+    def get_ai_available(self, obj) -> bool:
+        return bool(settings.LLM_API_KEY)
 
     class Meta:
         model = User
         fields = ["id", "username", "display_name", "role", "role_label", "structure", "phone",
-                  "preferred_language", "sms_reminders", "last_login", "is_active"]
-        read_only_fields = ["id", "username", "role", "role_label", "structure", "last_login", "is_active"]
+                  "preferred_language", "sms_reminders", "last_login", "is_active", "phone_verified", "setup_required",
+                  "sms_available", "ai_answers", "ai_available"]
+        # Le numéro ne change que par un code SMS (voir accounts.PhoneView).
+        read_only_fields = ["id", "username", "role", "role_label", "structure", "phone", "last_login", "is_active"]
+
+
+class AdminUserSerializer(UserSerializer):
+    """L'administration gère les comptes : elle n'a pas besoin du numéro de téléphone des familles."""
+
+    def to_representation(self, obj):
+        data = super().to_representation(obj)
+        if obj.role == Role.PARENT:
+            data["phone"] = ""
+        return data
 
 
 # Types de structure autorisés pour chaque rôle professionnel
@@ -86,13 +138,32 @@ class ChildSerializer(serializers.ModelSerializer):
     display_name = serializers.CharField(read_only=True)
     pregnancy_month_input = serializers.IntegerField(write_only=True, required=False, min_value=1, max_value=9)
     birth_status = serializers.SerializerMethodField()
+    is_owner = serializers.SerializerMethodField()
+    owner_name = serializers.CharField(source="parent.__str__", read_only=True)
+    second_parent_name = serializers.SerializerMethodField()
+    closed = serializers.SerializerMethodField()
+    deletion_on = serializers.SerializerMethodField()
 
     class Meta:
         model = Child
         fields = ["id", "code", "stage", "first_name", "display_name", "birth_date", "expected_date", "pregnancy_month",
                   "pregnancy_month_input", "age_label", "age_months", "public_label", "consent_sharing", "consent_date",
-                  "birth_status", "created_at"]
+                  "birth_status", "is_owner", "owner_name", "second_parent_name", "closed", "deletion_on", "created_at"]
         read_only_fields = ["id", "code", "consent_date", "created_at"]
+
+    def get_is_owner(self, obj) -> bool:
+        request = self.context.get("request")
+        return not request or obj.parent_id == request.user.id
+
+    def get_second_parent_name(self, obj):
+        return str(obj.second_parent) if obj.second_parent else None
+
+    def get_closed(self, obj) -> bool:
+        return obj.closed_at is not None
+
+    def get_deletion_on(self, obj):
+        """Date d'effacement annoncée à la famille (durées de conservation : privacy.py)."""
+        return obj.deletion_notice_at and timezone.localdate(obj.deletion_notice_at + timedelta(days=30))
 
     def get_birth_status(self, obj):
         rec = getattr(obj, "birth_record", None)
@@ -109,6 +180,11 @@ class ChildSerializer(serializers.ModelSerializer):
         return value
 
     def validate(self, data):
+        if self.instance and data.get("stage", self.instance.stage) != self.instance.stage:
+            raise serializers.ValidationError({"stage": "Le passage de la grossesse à la naissance se fait en déclarant la naissance."})
+        if (self.instance and data.get("birth_date", self.instance.birth_date) != self.instance.birth_date
+                and hasattr(self.instance, "birth_record")):
+            raise serializers.ValidationError({"birth_date": "Un dossier de naissance existe : demandez la correction au centre de santé."})
         stage = data.get("stage", getattr(self.instance, "stage", Child.Stage.NE))
         month = data.pop("pregnancy_month_input", None)
         if stage == Child.Stage.GROSSESSE:
@@ -129,13 +205,16 @@ class ChildSerializer(serializers.ModelSerializer):
     def create(self, validated):
         if validated.get("consent_sharing"):
             validated["consent_date"] = timezone.now()
-        child = Child.objects.create(code=Child.next_code(), **validated)
+        child = Child.objects.create(code=Child.new_code(), **validated)
         build_default_journey(child, created_by=validated.get("parent"))
         return child
 
     def update(self, instance, validated):
         if "consent_sharing" in validated and validated["consent_sharing"] != instance.consent_sharing:
             instance.consent_date = timezone.now() if validated["consent_sharing"] else None
+        born = validated.get("birth_date")
+        if born and born != instance.birth_date:
+            instance.steps.filter(category=Category.NAISSANCE, date=instance.birth_date).update(date=born, updated_at=timezone.now())
         return super().update(instance, validated)
 
 
@@ -152,7 +231,7 @@ class ChildMinimalSerializer(serializers.ModelSerializer):
 class RegisterSerializer(serializers.Serializer):
     display_name = serializers.CharField(max_length=80)
     username = serializers.CharField(max_length=150, help_text="Identifiant ou numéro de téléphone")
-    password = serializers.CharField(min_length=6, write_only=True)
+    password = serializers.CharField(write_only=True, trim_whitespace=False)
     preferred_language = serializers.ChoiceField(choices=["FR", "EWE", "KBP"], default="FR")
     sms_reminders = serializers.BooleanField(default=False)
     profile_type = serializers.ChoiceField(choices=["ENFANT", "GROSSESSE"], default="ENFANT")
@@ -164,9 +243,15 @@ class RegisterSerializer(serializers.Serializer):
     consent_sharing = serializers.BooleanField(default=False)
 
     def validate_username(self, value):
+        # Un numéro de téléphone est enregistré sous une seule forme, quelle que soit la façon de l'écrire.
+        value = normalize_phone(value) or value
         if User.objects.filter(username__iexact=value).exists():
             raise serializers.ValidationError("Cet identifiant est déjà utilisé.")
         return value
+
+    def validate(self, data):
+        check_new_password(data["password"], User(username=data["username"], display_name=data["display_name"]))
+        return data
 
     def validate_consent_data(self, value):
         if not value:
@@ -178,7 +263,8 @@ class RegisterSerializer(serializers.Serializer):
         user = User.objects.create_user(
             username=data["username"], password=data["password"], role=Role.PARENT,
             display_name=data["display_name"], preferred_language=data["preferred_language"],
-            sms_reminders=data["sms_reminders"],
+            phone=normalize_phone(data["username"]) or "", sms_reminders=data["sms_reminders"],
+            terms_version=settings.PRIVACY_VERSION, terms_at=timezone.now(),
         )
         if data["profile_type"] == "GROSSESSE":
             payload = {"stage": Child.Stage.GROSSESSE, "first_name": data.get("child_first_name") or "",
@@ -206,7 +292,9 @@ class ReminderSerializer(serializers.ModelSerializer):
         read_only_fields = ["id", "child", "message", "created_at", "step_title"]
 
 
-class ReferralSerializer(serializers.ModelSerializer):
+class ReferralSerializer(AdminMetadataMixin, serializers.ModelSerializer):
+    admin_fields = frozenset({"id", "reference", "from_structure", "to_structure", "status", "status_label",
+                              "consent_recorded", "created_at", "received_at", "confirmed_at", "closed_at"})
     child = ChildMinimalSerializer(read_only=True)
     child_code = serializers.CharField(write_only=True)
     from_structure = StructureSerializer(read_only=True)
@@ -272,10 +360,28 @@ class ContentSerializer(serializers.ModelSerializer):
         fields = ["id", "title", "summary", "body", "category", "category_label", "language", "audience", "min_age_months",
                   "max_age_months", "status", "status_label", "validated_by_name", "validated_at", "has_audio",
                   "is_demo", "updated_at"]
-        read_only_fields = ["status", "validated_at", "updated_at"]
+        read_only_fields = ["status", "validated_at", "is_demo", "updated_at"]
 
     def get_validated_by_name(self, obj):
         return str(obj.validated_by) if obj.validated_by else None
+
+
+class VideoSerializer(serializers.ModelSerializer):
+    # À l'ajout, on colle le lien de la vidéo.
+    youtube_id = serializers.CharField(max_length=300)
+
+    class Meta:
+        model = Video
+        fields = ["id", "title", "youtube_id", "category", "language"]
+
+    def validate_youtube_id(self, value):
+        found = re.search(r"^https?://(?:(?:www|m|music)\.)?(?:youtube(?:-nocookie)?\.com/(?:watch\?(?:.*&)?v=|embed/|shorts/|live/)"
+                          r"|youtu\.be/)([\w-]{11})(?![\w-])", value.strip(), re.ASCII)
+        if not found:
+            raise serializers.ValidationError("Collez le lien d'une vidéo YouTube.")
+        if Video.objects.filter(youtube_id=found[1]).exists():
+            raise serializers.ValidationError("Cette vidéo est déjà dans la liste.")
+        return found[1]
 
 
 class TaskSerializer(serializers.ModelSerializer):
@@ -284,9 +390,9 @@ class TaskSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = CommunityTask
-        fields = ["id", "family_label", "task", "place", "kind", "kind_label", "due_date", "status",
+        fields = ["id", "family_label", "task", "place", "contact", "kind", "kind_label", "due_date", "status",
                   "status_label"]
-        read_only_fields = ["id", "family_label", "task", "place", "kind", "due_date"]
+        read_only_fields = ["id", "family_label", "task", "place", "contact", "kind", "due_date"]
 
 
 class AccessLogSerializer(serializers.ModelSerializer):
@@ -301,8 +407,10 @@ class AccessLogSerializer(serializers.ModelSerializer):
                   "created_at"]
 
 
-class BirthRecordSerializer(serializers.ModelSerializer):
+class BirthRecordSerializer(AdminMetadataMixin, serializers.ModelSerializer):
     """Fiche de naissance : uniquement ce qui est nécessaire à la démarche d'état civil."""
+    admin_fields = frozenset({"id", "reference", "health_structure", "mairie", "status", "status_label", "history",
+                              "created_at", "updated_at"})
     child = ChildMinimalSerializer(read_only=True)
     child_first_name = serializers.CharField(source="child.first_name", read_only=True)
     health_structure = StructureSerializer(read_only=True)
@@ -315,7 +423,9 @@ class BirthRecordSerializer(serializers.ModelSerializer):
                   "parent_name", "status", "status_label", "missing_info", "history", "created_at", "updated_at"]
 
 
-class ServiceRequestSerializer(serializers.ModelSerializer):
+class ServiceRequestSerializer(AdminMetadataMixin, serializers.ModelSerializer):
+    admin_fields = frozenset({"id", "reference", "kind", "kind_label", "to_structure", "wants_new_appointment",
+                              "status", "status_label", "history", "created_at", "updated_at"})
     child = ChildMinimalSerializer(read_only=True)
     child_first_name = serializers.SerializerMethodField()
     parent_name = serializers.SerializerMethodField()

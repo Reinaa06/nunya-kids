@@ -1,23 +1,25 @@
 import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, effect, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { environment } from '../../../environments/environment';
 import { ApiService, errorMessage } from '../../core/api.service';
 import { AccessLog, Content, LANG_LABEL, Lang, ProDashboard, Structure, User } from '../../core/models';
 import { Icon } from '../../shared/icon';
-import { Empty, Modal, PageHeader, Stat, StatusBadge, ToastService } from '../../shared/ui';
+import { ConfirmService, Empty, Modal, PageHeader, Stat, StatusBadge, ToastService } from '../../shared/ui';
 
 @Component({
   selector: 'nk-admin-stats',
   imports: [Stat],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `<div class="stats-grid">
-    <nk-stat label="Utilisateurs" color="blue" [value]="s()['users']" sub="comptes de démonstration" />
+    <nk-stat label="Utilisateurs" color="blue" [value]="s()['users']" [sub]="demo ? 'comptes de démonstration' : 'comptes'" />
     <nk-stat label="Rôles" color="teal" [value]="s()['roles']" sub="avec droits distincts" />
     <nk-stat label="Contenus à valider" color="ind" [value]="s()['contents_to_validate']" sub="par des professionnels" />
     <nk-stat label="Accès journalisés" color="green" [value]="s()['access_logs_week']" sub="cette semaine" />
   </div>`,
 })
 export class AdminStats {
+  protected readonly demo = environment.demo;
   private readonly api = inject(ApiService);
   private readonly dash = signal<ProDashboard | null>(null);
   protected readonly s = computed(() => this.dash()?.stats ?? {});
@@ -63,12 +65,13 @@ const KIND_CHOICES = [
           <td class="hide-sm">{{ u.structure?.name ?? '—' }}</td>
           <td>{{ u.last_login ? (u.last_login | date: 'd MMM, HH:mm') : 'Jamais' }}</td>
           <td><nk-status [status]="u.is_active ? 'ACTIVE' : 'INACTIVE'" /></td>
-          <td>@if (u.role !== 'ADMIN') { <button class="btn btn-ghost btn-sm" (click)="toggle(u)">{{ u.is_active ? 'Désactiver' : 'Réactiver' }}</button> }</td></tr>
+          <td>@if (u.role !== 'ADMIN' && !demo) { <button class="btn btn-ghost btn-sm" (click)="resetPassword(u)">Nouveau mot de passe</button> }
+            @if (u.role !== 'ADMIN') { <button class="btn btn-ghost btn-sm" (click)="toggle(u)">{{ u.is_active ? 'Désactiver' : 'Réactiver' }}</button> }</td></tr>
       }</tbody></table></div>
   </div>
 
   @if (accountOpen()) {
-    <nk-modal [title]="created() ? 'Compte créé' : 'Nouveau compte professionnel'" (closed)="closeAccount()">
+    <nk-modal [title]="created() ? (renewed() ? 'Nouveau mot de passe' : 'Compte créé') : 'Nouveau compte professionnel'" (closed)="closeAccount()">
       @if (created(); as c) {
         <div class="alert alert-success"><nk-icon name="check" [size]="16" />
           <span>Le compte <b>{{ c.username }}</b> ({{ c.role_label }}{{ c.structure ? ' · ' + c.structure.name : '' }}) est actif.</span></div>
@@ -76,10 +79,10 @@ const KIND_CHOICES = [
           <div class="row"><input id="pw" class="mono" readonly [value]="c.temporary_password" style="flex:1">
             <button class="btn btn-secondary btn-sm" (click)="copy(c.temporary_password)">{{ copied() ? 'Copié' : 'Copier' }}</button></div></div>
         <div class="alert alert-warn"><nk-icon name="alert" [size]="16" />
-          <span>Ce mot de passe ne sera plus affiché. Transmettez-le à la personne par un moyen sûr.</span></div>
+          <span>Ce mot de passe ne sera plus affiché. Transmettez-le à la personne par un moyen sûr.{{ demo ? '' : ' Elle devra le changer à sa première connexion.' }}</span></div>
       } @else {
         <div class="form-group"><label for="u1">Nom affiché</label>
-          <input id="u1" [(ngModel)]="acc.display_name" placeholder="Ex. : Centre de santé de Bè (démo)"></div>
+          <input id="u1" [(ngModel)]="acc.display_name" placeholder="Ex. : Centre de santé de Bè"></div>
         <div class="form-group"><label for="u2">Identifiant de connexion</label>
           <input id="u2" [(ngModel)]="acc.username" autocomplete="off" placeholder="Ex. : sante.be"></div>
         <div class="form-grid">
@@ -108,7 +111,7 @@ const KIND_CHOICES = [
 
   @if (structureOpen()) {
     <nk-modal title="Nouvelle structure" (closed)="structureOpen.set(false)">
-      <div class="form-group"><label for="s1">Nom</label><input id="s1" [(ngModel)]="st.name" placeholder="Ex. : Centre de santé de Bè (démo)"></div>
+      <div class="form-group"><label for="s1">Nom</label><input id="s1" [(ngModel)]="st.name" placeholder="Ex. : Centre de santé de Bè"></div>
       <div class="form-grid">
         <div class="form-group"><label for="s2">Type</label><select id="s2" [(ngModel)]="st.kind">
           @for (k of kindChoices; track k.v) { <option [value]="k.v">{{ k.l }}</option> }</select></div>
@@ -136,7 +139,10 @@ export class AdminUsersPage {
   protected readonly accountOpen = signal(false);
   protected readonly structureOpen = signal(false);
   protected readonly created = signal<(User & { temporary_password: string }) | null>(null);
+  protected readonly renewed = signal(false);
   protected readonly copied = signal(false);
+  protected readonly demo = environment.demo;
+  private readonly confirm = inject(ConfirmService);
   protected readonly busy = signal(false);
   protected readonly error = signal('');
   private readonly roleSig = signal('SANTE');
@@ -163,6 +169,7 @@ export class AdminUsersPage {
   protected openAccount() {
     this.error.set('');
     this.created.set(null);
+    this.renewed.set(false);
     this.copied.set(false);
     this.acc = { display_name: '', username: '', role: 'SANTE' };
     this.setRole('SANTE');
@@ -182,6 +189,13 @@ export class AdminUsersPage {
     this.api.createProAccount(body).subscribe({
       next: (u) => { this.busy.set(false); this.created.set(u); this.toast.ok(`Compte ${u.username} créé.`); this.reload(); },
       error: (e) => { this.busy.set(false); this.error.set(errorMessage(e)); },
+    });
+  }
+  protected async resetPassword(u: User) {
+    if (!(await this.confirm.ask(`${u.display_name} : tous les appareils de ce compte seront déconnectés et un mot de passe provisoire remplacera l'actuel.`, 'Continuer'))) return;
+    this.api.resetUserPassword(u.id).subscribe({
+      next: (x) => { this.renewed.set(true); this.copied.set(false); this.created.set(x); this.accountOpen.set(true); },
+      error: (e) => this.toast.error(errorMessage(e)),
     });
   }
   protected async copy(text: string) {
@@ -269,7 +283,8 @@ export class AdminLogsPage {
   protected label(a: string) {
     return ({ list: 'Consultation de liste', view: 'Consultation', create: 'Création', receive: 'Accusé de réception', confirm: 'Confirmation',
       close: 'Clôture', login: 'Connexion', register: 'Inscription', delete: 'Suppression', validate: 'Validation', update: 'Mise à jour',
-      toggle_active: 'Activation / désactivation' } as Record<string, string>)[a] ?? a;
+      toggle_active: 'Activation / désactivation',
+      ai_on: 'Accord pour l’assistant intelligent', ai_off: 'Retrait de l’accord pour l’assistant intelligent' } as Record<string, string>)[a] ?? a;
   }
 }
 
@@ -293,7 +308,7 @@ export class AdminLogsPage {
         <td>@if (c.status === 'DRAFT') { <button class="btn btn-primary btn-sm" (click)="validate(c)"><nk-icon name="check" [size]="13" /> Valider</button> }</td></tr>
     }</tbody></table></div></div>
   <div class="alert alert-warn"><nk-icon name="info" [size]="18" />
-    <span>Dans le pilote, la validation sera faite par des professionnels de santé désignés, avec date de validation et
+    <span>La validation doit être faite par des professionnels de santé désignés, avec date de validation et
       révision périodique. Les traductions en éwé et en kabyè sont relues par des locuteurs natifs.</span></div>
   @if (creating()) {
     <nk-modal title="Nouveau contenu" (closed)="creating.set(false)">

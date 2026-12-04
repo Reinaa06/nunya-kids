@@ -29,12 +29,13 @@ Le prototype couvre l'ensemble du **« prototype minimum à présenter »** du d
 | **Assistant vocal** (espace Parent → « Assistant vocal ») | Le parent pose sa question à voix haute ou par écrit : prochaine étape, rendez-vous, rappels, orientation et « où se rendre », date de vaccination fixée par le centre de santé, conseils de la bibliothèque. Réponse écrite **et** lue à voix haute, boutons Réécouter / Arrêter / Reformuler, questions suggérées. | § 2.3 « formats audio ou visuels », § 3.5 « audio » |
 | **Réglages d'affichage** (bouton « Affichage » sur tous les écrans) | Thèmes clair, sombre, contraste élevé et confort ; taille du texte 100 à 150 % ; espacement du texte augmenté ; animations réduites. Réglages gardés sur l'appareil. | § 3.4 accessibilité mobile/PWA, § 3.5 langage simple et pictogrammes |
 | **Comptes professionnels créés par l'administration** | L'admin crée un compte (rôle + structure cohérente) et reçoit un mot de passe provisoire affiché une seule fois ; il peut aussi créer une structure. Les professionnels ne peuvent pas s'inscrire eux-mêmes. | § 2.2-6, § 3.4 rôles et permissions |
-| **Protection de la connexion** | Après 5 échecs pour un même identifiant, blocage de 15 minutes (réponse identique que le compte existe ou non) ; limitation du nombre de requêtes de connexion et d'inscription par adresse IP. | § 3.4 authentification, § 3.5 sécurisation |
+| **Protection de la connexion** | Après 5 échecs pour un même identifiant, blocage de 15 minutes (réponse identique que le compte existe ou non) ; limitation du nombre de requêtes de connexion et d'inscription par adresse IP. En mode serveur : mots de passe courants refusés, connexions qui expirent, appareils à déconnecter à distance, téléphone vérifié par SMS, mot de passe oublié, code SMS pour les professionnels (l'envoi réel attend un fournisseur de SMS). | § 3.4 authentification, § 3.5 sécurisation |
 
 **Ce que l'assistant ne fait pas, volontairement** (dossier § 2.5 et § 3.5 : « aucun conseil médical personnalisé automatisé ») :
 - il n'utilise **aucun modèle de langage** (IA générative) ni aucune API payante : il **retrouve** des informations déjà présentes dans l'application et les formule avec des phrases fixes (`frontend/src/app/core/assistant/assistant-engine.ts`) ;
 - il ne pose aucun diagnostic et n'invente aucune date ni aucun conseil : sans information validée, il le dit et renvoie vers le centre de santé ou l'agent communautaire ;
 - si la question contient un **signe d'alerte** (fièvre, convulsions, difficulté à respirer, diarrhée, ne boit plus…), il répond **uniquement** de se rendre sans attendre dans un service de santé. Cette liste est **provisoire et doit être validée par des professionnels de santé** ;
+- en mode serveur, la famille peut activer un **modèle de langage** (Groq, réglage `LLM_API_KEY`) pour les questions que l'application ne sait pas traiter. Il ne reçoit ni les prénoms connus ni le dossier de l'enfant ; signes d'alerte, rendez-vous et démarches gardent leurs réponses fixes ;
 - la **reconnaissance de la voix** est celle du navigateur : Chrome, Edge et Safari la proposent (selon la version) ; Firefox, Brave et Opera non. Depuis la v3, l'assistant reste utilisable partout grâce aux **cartes questions** ; la saisie écrite et la lecture à voix haute fonctionnent dans tous les navigateurs. Prévu pour l'application finale : reconnaissance intégrée au téléphone (modèle Whisper open source, tous navigateurs, hors connexion, voix non transmise) ;
 - il fonctionne en **français**. L'Éwé, le Kabyè, le Mina et le Tem sont affichés « en préparation » : les navigateurs ne savent pas encore reconnaître ces langues, et les traductions doivent être faites et validées par des locuteurs natifs.
 
@@ -64,8 +65,9 @@ Données de démonstration ajoutées : **Efua** (enceinte, 7e mois, conversation
 Préparée pour la finale à partir de la grille d'évaluation et de l'audit du 2 décembre (61 écrans, 10 comptes, mobile et ordinateur). Rien n'a été retiré ; la v3 ajoute ou corrige :
 
 - **Fonctionnement sans internet, de bout en bout** : la démo en ligne est désormais une vraie PWA (service worker actif aussi en mode démo, polices intégrées, plus de Google Fonts). L'application s'ouvre et se parcourt en mode avion. Les actions faites hors connexion (confirmer sa présence, régulariser, écrire un message, faire avancer une orientation ou un dossier…) sont **gardées sur le téléphone** puis **envoyées une seule fois** au retour du réseau (`POST /api/sync/batch/`, identifiant unique `X-Client-Id`, file effacée à la déconnexion). Compteur « À synchroniser » dans l'en-tête, page dédiée, bouton **« Simuler hors connexion »** pour le jury. Si un professionnel a déplacé un rendez-vous entre-temps, sa décision l'emporte (refus 409 avec un message clair).
-- **Assistant en éwé et en kabyè** : 10 **cartes questions** (dont « Mon enfant est malade », qui renvoie toujours au centre de santé) utilisables sans micro, dans tous les navigateurs. En éwé et en kabyè, les réponses sont des **phrases enregistrées par des locuteurs natifs** (33 phrases, `docs/PHRASES_ASSISTANT.csv`) : jamais de traduction automatique ni de voix de synthèse ; les dates restent écrites en grand. Il suffit de déposer les MP3 et `textes.json` dans `frontend/public/audio/ee|kbp/`.
+- **Assistant en éwé et en kabyè** : 10 **cartes questions** (dont « Mon enfant est malade », qui renvoie toujours au centre de santé) utilisables sans micro, dans tous les navigateurs. En éwé et en kabyè, les réponses sont des **phrases enregistrées par des locuteurs natifs** (33 phrases, `docs/PHRASES_ASSISTANT.csv`) : jamais de traduction automatique ni de voix de synthèse ; les dates restent écrites en grand. L'administration crée un lien (« Voix éwé et kabyè »), une personne qui parle la langue traduit et enregistre avec son téléphone, puis l'administration écoute et publie (`core/voices.py`).
 - **Téléphone simple (*123#)** : simulation USSD pour les familles sans smartphone (prochain rendez-vous, acte de naissance, rappel par un agent communautaire) et aperçu du SMS de rappel. Aucun opérateur connecté.
+- **Vie réelle des familles** : jumeaux et triplés déclarés en une fois, arrêt d'un suivi sans raison à donner (et reprise possible), deuxième parent invité par un code (mode serveur).
 - **Indicateurs d'impact** (administration) : rendez-vous honorés, orientations confirmées et délai moyen, naissances transmises, inclusion. Données de démonstration, jamais nominatives.
 - **Tranche 0–6 ans** : parcours type en 6 phases, étape « Préparer l'entrée au primaire ».
 - **Droits du parent** : téléchargement de toutes les données d'un profil (export JSON), en plus de la suppression.
@@ -106,10 +108,27 @@ nunya-kids/
 │       ├── services.py      règles métier : parcours par défaut, orientations, journal
 │       ├── views.py         API par rôle + permissions
 │       ├── sync.py          hors connexion : X-Client-Id (une action = un effet), /api/sync/batch/ et /changes/
+│       ├── accounts.py      connexion, inscription, mot de passe, téléphone, appareils connectés
+│       ├── sessions.py      clé de connexion par appareil, avec expiration
+│       ├── sms.py           envoi de SMS (fournisseur interchangeable) et numéros togolais
+│       ├── reminders.py     rappels par SMS, la veille du rendez-vous
+│       ├── ussd.py          réponses USSD et passerelle pour un opérateur
+│       ├── assistant.py     réponses de l'assistant par un modèle de langage (Groq)
+│       ├── parsing.py       refus des requêtes mal formées
+│       ├── privacy.py       copie et effacement des données, durées de conservation
+│       ├── family.py        ce que chaque parent voit d'un profil (deuxième parent)
 │       ├── impact.py        indicateurs d'impact (admin) et simulation USSD *123#
 │       ├── tests.py         44 tests (rôles, consentement, isolement, orientations, grossesse → naissance → mairie, demandes, régularisation, messagerie, blocage de connexion)
-│       ├── tests_v3.py      28 tests (données cohérentes, 0–6 ans, synchronisation, conflits, journal, kabyè, impact, USSD, export)
-│       └── management/commands/seed_demo.py   jeu de données fictif
+│       ├── tests_v3.py      29 tests (données cohérentes, 0–6 ans, synchronisation, conflits, journal, kabyè, impact, USSD, export)
+│       ├── tests_fiabilite.py 16 tests (numéros de profil, rappels, cloisonnement de l'administration)
+│       ├── tests_comptes.py 33 tests (mots de passe, appareils, codes SMS, double vérification)
+│       ├── tests_famille.py 28 tests (SMS, rappels automatiques, USSD, jumeaux, deuxième parent, arrêt d'un suivi)
+│       ├── tests_donnees.py 17 tests (accord, copie, effacement et durée de conservation des données)
+│       ├── tests_assistant.py 2 tests (accord, données envoyées au modèle de langage, réponses acceptées)
+│       ├── voices.py        phrases en éwé et en kabyè : lien d'enregistrement, écoute, publication
+│       ├── tests_voix.py    4 tests (accord, publication, lien expiré)
+│       ├── tests_robustesse.py 2 tests (requêtes mal formées envoyées à toutes les adresses de l'API)
+│       └── management/commands/ seed_demo (données fictives), send_reminders (rappels SMS), sms_test (SMS d'essai), purge_data (effacement automatique)
 ├── frontend/                Angular 22 (composants autonomes, signaux, PWA)
 │   └── src/app/
 │       ├── core/            services API et auth, intercepteurs, gardes de rôle, préférences d'affichage
@@ -121,7 +140,7 @@ nunya-kids/
 │                            régularisation, éveil, assistant), messagerie, santé, sage-femme,
 │                            naissances/mairie, demandes, préscolaire, social, agent, administration
 │   ├── public/audio/        voix enregistrées éwé (ee) et kabyè (kbp) + textes.json
-│   ├── tests/               25 tests de l'assistant et des voix locales (node --test)
+│   ├── tests/               31 tests de l'assistant et des voix locales (node --test)
 │   └── scripts/             vérification des contrastes WCAG
 ├── demo-statique/           build prêt à héberger (mode démo, sans serveur, PWA hors connexion)
 ├── docs/                    plan de travail de la finale, phrases de l'assistant à traduire
@@ -153,7 +172,8 @@ pip install -r requirements.txt
 export DATABASE_URL=postgres://nunya:nunya@localhost:5432/nunya   # Windows : set DATABASE_URL=...
 python manage.py migrate
 python manage.py seed_demo            # données fictives (--reset pour recharger)
-python manage.py test core            # 72 tests
+python manage.py test core            # 175 tests
+python manage.py assistant_test       # questions de core/assistant_questions.csv posées à la vraie IA (demande LLM_API_KEY)
 python manage.py runserver 8000
 ```
 Sans `DATABASE_URL`, l'API utilise SQLite, ce qui est pratique pour un essai rapide.
@@ -167,7 +187,7 @@ npm start                                  # http://localhost:4200, branché sur
 npx ng serve --configuration demo          # variante : mode démo, sans API
 npx ng build --configuration demo          # build statique de démonstration → dist/nunya-kids/browser
 npx ng build                               # build de production (API servie sous /api)
-npm run test:assistant                     # 25 tests (assistant et voix éwé/kabyè)
+npm run test:assistant                     # 31 tests (assistant et voix éwé/kabyè)
 npm run check:contrast                     # contrastes WCAG 2.2 AA des 4 thèmes
 ```
 
@@ -181,6 +201,23 @@ npm run check:contrast                     # contrastes WCAG 2.2 AA des 4 thème
 | `DJANGO_ALLOWED_HOSTS`, `CORS_ALLOWED_ORIGINS` | Domaines autorisés | localhost |
 | `LOGIN_MAX_FAILURES` / `LOGIN_LOCK_SECONDS` | Blocage après échecs de connexion | `5` / `900` |
 | `AUTH_THROTTLE_RATE` | Requêtes de connexion/inscription par IP | `20/min` |
+| `DJANGO_NUM_PROXIES` | Nombre de proxys devant l'API (sinon la limite par IP se contourne) | `1` en production, `0` en développement |
+| `SMS_BACKEND` | Classe d'envoi des SMS (`core/sms.py`) | terminal en développement, indisponible en production |
+| `SMS_API_KEY` / `SMS_API_SECRET` / `SMS_SENDER` | Identifiants et nom d'expéditeur chez le fournisseur | vides / `NUNYA KIDS` |
+| `SMS_DAILY_LIMIT` / `SMS_HOURS` | Plafond de SMS par jour, heures d'envoi des rappels | `1000` / `8-20` |
+| `USSD_SECRET` | Ouvre `/api/ussd/<secret>/` à l'opérateur USSD | vide (fermé) |
+| `LLM_API_KEY` / `LLM_URL` / `LLM_MODEL` | Modèle de langage de l'assistant (`core/assistant.py`) | vide (réponses habituelles) / Groq / `openai/gpt-oss-120b` |
+| `DEMO_DATA` | `1` : conseils créés et indicateurs signalés comme fictifs | `1` en développement, `0` en production |
+| `PRIVACY_CONTROLLER` / `PRIVACY_CONTACT` / `PRIVACY_HOSTING` | Responsable des données, contact et hébergeur, affichés aux familles | vides |
+| `TWO_FACTOR` | Code SMS à la connexion des professionnels | actif en production dès que `SMS_BACKEND` est défini |
+| `SESSION_PARENT_DAYS` / `SESSION_PRO_HOURS` | Déconnexion sans activité | `60` / `12` |
+| `DJANGO_ADMIN_SITE` | Ouvre `/django-admin/` | `1` en développement, `0` en production |
+
+En production, lancer une fois `python manage.py createcachetable` (déjà fait par le Dockerfile) et créer le premier compte d'administration avec `python manage.py createsuperuser`.
+
+**Rappels par SMS** : `python manage.py send_reminders --loop` doit rester actif à côté de l'API (service `rappels` de `docker-compose.yml`). Pour essayer un fournisseur : `python manage.py sms_test 90000000`.
+
+**Données personnelles** (loi n° 2019-014) : `python manage.py purge_data --loop` efface chaque jour les données arrivées à leur terme (service `conservation` de `docker-compose.yml`) ; `--dry-run` compte sans rien effacer. `python manage.py check --deploy` signale les informations obligatoires manquantes. Dossier à compléter pour l'IPDCP : `docs/DOSSIER_IPDCP.md`.
 
 Aucune clé d'API externe n'est nécessaire : l'assistant vocal utilise la reconnaissance et la synthèse vocales du navigateur.
 
@@ -263,17 +300,17 @@ Le fichier `_headers` (Netlify) empêche la mise en cache de `ngsw-worker.js` et
 
 ## 6. Limites assumées du prototype
 
-- Les **SMS** sont simulés : l'envoi réel dépend d'un partenariat avec un opérateur (dossier § 2.2).
+- Les **SMS** sont simulés dans la démo. En mode serveur, l'envoi est prêt pour deux fournisseurs togolais, d'après leur documentation : il n'a pas encore été essayé avec un vrai compte (dossier § 2.2).
 - Les **contenus** sont des textes de démonstration rédigés par l'équipe. Ils devront être écrits ou validés par des professionnels de santé avant tout pilote.
 - Les **fiches de conseils en éwé et en kabyè** sont signalées « à valider » : elles seront traduites par des locuteurs natifs et ne sont pas improvisées dans le prototype.
-- La **lecture audio en français** utilise la synthèse vocale du téléphone ; en **éwé et en kabyè**, seules des voix humaines enregistrées sont lues (tant qu'un audio n'est pas déposé, le texte est affiché sans voix). Les traductions sont des traductions de démonstration, à valider par des locuteurs natifs et des professionnels.
+- La **lecture audio en français** utilise la synthèse vocale du téléphone ; en **éwé et en kabyè**, seules des voix humaines enregistrées sont lues (tant qu'un audio n'est pas publié, le texte est affiché sans voix). Les traductions sont des traductions de démonstration, à valider par des locuteurs natifs et des professionnels.
 - La **synchronisation hors connexion** est réalisée (file d'attente, identifiant d'action, rejeu sans doublon, conflits). En mode démo, la « base serveur » est celle du navigateur : l'action est appliquée tout de suite et la file montre ce qui partirait vers le serveur. Les données déjà consultées restent lisibles hors connexion ; une première connexion demande le réseau en mode serveur.
-- Le **service USSD et les SMS** sont simulés : aucun opérateur n'est connecté.
+- Le **service USSD** est simulé : aucun opérateur n'est connecté. La passerelle du serveur suit un format courant (`CON` / `END`), à adapter à l'opérateur choisi.
+- Le **deuxième parent** demande deux comptes réels : cette fonction n'existe donc qu'en mode serveur, pas dans la démo.
 - Les **indicateurs d'impact** sont calculés sur les données fictives : ce ne sont pas des résultats.
 - Aucune **interconnexion** avec un système institutionnel n'est réalisée : elle nécessite un accord formel (dossier § 3.6).
 - La **reconnaissance vocale** dépend du navigateur : Chrome, Edge et Safari la proposent (selon la version), en envoyant l'audio au service de leur fournisseur pour le transcrire (l'écran de l'assistant l'indique) ; Firefox, Brave et Opera non : les cartes questions et la saisie écrite prennent alors le relais. Elle demande une connexion Internet ; la recherche des réponses, elle, fonctionne hors connexion.
 - La **liste des signes d'alerte** de l'assistant est provisoire et doit être validée par des professionnels de santé avant tout pilote.
-- Le **blocage après échecs de connexion** utilise un cache en mémoire : en production avec plusieurs serveurs, il faudra un cache partagé (Redis, par exemple).
 - La **liaison avec la mairie** est une démonstration : elle ne produit aucun acte officiel et ne se connecte à aucun registre d'état civil.
 - Le **répertoire préscolaire** et les structures sont fictifs ; la liste réelle sera établie avec les autorités et les partenaires.
 - La **demande d'orientation « Protection »** n'est pas un signalement officiel ; les numéros d'urgence officiels seront intégrés après validation.
@@ -282,4 +319,4 @@ Le fichier `_headers` (Netlify) empêche la mise en cache de `ngsw-worker.js` et
 
 ## 7. Pistes pour la suite (pilote)
 
-Envoi SMS et service USSD réels via un opérateur (accord à conclure), export anonymisé et agrégé des indicateurs par district (dossier § 4.2), authentification par code SMS pour les parents, fiches de conseils traduites et enregistrées en éwé, kabyè, mina et tem, reconnaissance vocale des langues locales à évaluer sur le terrain, tests utilisateurs avec un petit groupe volontaire.
+Envoi SMS et service USSD réels via un opérateur (accord à conclure), export anonymisé et agrégé des indicateurs par district (dossier § 4.2), fiches de conseils traduites et enregistrées en éwé, kabyè, mina et tem, reconnaissance vocale des langues locales à évaluer sur le terrain, tests utilisateurs avec un petit groupe volontaire.

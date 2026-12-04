@@ -17,13 +17,13 @@ from django.urls import Resolver404, resolve
 from django.utils import timezone
 from django.utils.dateparse import parse_datetime
 from rest_framework import permissions
-from rest_framework.authentication import TokenAuthentication
 from rest_framework.exceptions import APIException, ValidationError
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from .models import ProcessedAction
 from .services import log_access
+from .sessions import DeviceAuthentication
 
 MUTATING = {"POST", "PATCH", "PUT", "DELETE"}
 # Ces actions demandent une connexion : elles ne sont jamais rejouées depuis une file d'attente.
@@ -39,14 +39,11 @@ class Conflict(APIException):
 
 
 def _token_user(request):
-    header = request.META.get("HTTP_AUTHORIZATION", "")
-    if not header.startswith("Token "):
-        return None
     try:
-        user, _ = TokenAuthentication().authenticate_credentials(header.split(" ", 1)[1].strip())
-        return user
-    except Exception:  # jeton invalide : la vue renverra elle-même 401
+        found = DeviceAuthentication().authenticate(request)
+    except APIException:  # jeton invalide ou compte à finaliser : la vue renverra elle-même 401 ou 403
         return None
+    return found[0] if found else None
 
 
 def _json(response):
@@ -121,7 +118,7 @@ class SyncBatchView(APIView):
             raise ValidationError({"actions": "Liste d'actions attendue."})
         if len(actions) > MAX_ACTIONS:
             raise ValidationError({"actions": f"{MAX_ACTIONS} actions au maximum par envoi."})
-        ordered = sorted(actions, key=lambda a: str((a or {}).get("created_at", "")))
+        ordered = sorted((a if isinstance(a, dict) else {} for a in actions), key=lambda a: str(a.get("created_at", "")))
         results = [self._apply(request, a) for a in ordered]
         applied = sum(1 for r in results if r["status"] == "applied")
         if applied:
@@ -129,7 +126,6 @@ class SyncBatchView(APIView):
         return Response({"results": results, "server_time": timezone.now().isoformat()})
 
     def _apply(self, request, a):
-        a = a if isinstance(a, dict) else {}
         client_id = str(a.get("client_id", "")).strip()[:64]
         method = str(a.get("method", "")).upper()
         path = str(a.get("path", ""))
@@ -198,6 +194,8 @@ class SyncChangesView(APIView):
     def get(self, request):
         from .views import (BirthRecordViewSet, ConversationViewSet, ProAppointmentViewSet, ReferralViewSet,
                             ReminderViewSet, ServiceRequestViewSet, StepViewSet, TaskViewSet)
+        if request.user.is_pro:
+            log_access(request.user, "list", "sync")
         since_raw = request.query_params.get("since")
         since = parse_datetime(since_raw) if since_raw else None
         if since_raw and not since:

@@ -219,7 +219,7 @@ class V3Tests(APITestCase):
         self.assertTrue(all(c["language"] == "KBP" for c in r.data))
         self.client.credentials()
         r = self.client.post("/api/auth/register/", {
-            "display_name": "Essoh", "username": "essoh", "password": "secret12", "preferred_language": "KBP",
+            "display_name": "Essoh", "username": "essoh", "password": "Baobab-2026", "preferred_language": "KBP",
             "child_first_name": "Pidéna", "child_birth_date": str(date.today() - timedelta(days=100)),
             "consent_data": True,
         }, format="json")
@@ -282,6 +282,27 @@ class V3Tests(APITestCase):
         self.assertFalse(Child.objects.filter(code="022").exists())
         self.assertFalse(BirthRecord.objects.filter(child_id=kossi.id).exists())
 
+    # ------------------------------------------------------------------ vidéos pour les enfants
+    def test_videos(self):
+        data = {"title": "Compter", "youtube_id": "https://www.youtube.com/watch?app=desktop&v=SQri6iHK-Sc&t=3s",
+                "category": "CHIFFRES", "language": "FR"}
+        self.login("akouvi")
+        self.assertIn("Bingo", [v["title"] for v in self.client.get("/api/videos/").json()])
+        self.assertEqual(self.client.post("/api/videos/", data, format="json").status_code, 403)
+        self.login("admin")
+        added = self.client.post("/api/videos/", data, format="json")
+        self.assertEqual((added.status_code, added.json()["youtube_id"]), (201, "SQri6iHK-Sc"))
+        for bad in ("https://youtu.be/SQri6iHK-Sc", "https://exemple.com/watch?v=SQri6iHK-Sd", "javascript:alert(1)"):
+            self.assertEqual(self.client.post("/api/videos/", {**data, "youtube_id": bad}, format="json").status_code, 400)
+        self.assertEqual(self.client.delete(f"/api/videos/{added.json()['id']}/").status_code, 204)
+
     # ------------------------------------------------------------------ B-10 production
     def test_contents_demo_flag(self):
         self.assertFalse(Content.objects.filter(is_demo=False).exists())
+        # Sur le site réel, ni les conseils créés ni les indicateurs ne sont annoncés comme fictifs.
+        self.login("admin")
+        data = {"title": "Titre", "summary": "Résumé", "body": "Texte", "category": "EVEIL", "language": "FR"}
+        for demo in (True, False):
+            with self.settings(DEMO_DATA=demo):
+                self.assertEqual(self.client.post("/api/contents/", data, format="json").json()["is_demo"], demo)
+                self.assertEqual(self.client.get("/api/admin/impact/").json()["donnees_fictives"], demo)

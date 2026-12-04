@@ -2,12 +2,15 @@ import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, effect, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
+import { environment } from '../../../environments/environment';
 import { ApiService, errorMessage } from '../../core/api.service';
 import { AuthService } from '../../core/auth.service';
 import { Child, LANG_LABEL, Lang, Referral, Reminder, Step } from '../../core/models';
 import { Icon } from '../../shared/icon';
 import { ConfirmService, Empty, Modal, PageHeader, StatusBadge, ToastService, todayIso } from '../../shared/ui';
 import { FamilyStore } from './family.store';
+import { downloadJson } from '../../shared/text';
+import { OtherProfiles, ProfileOptions } from './profile-options';
 import { StepEditor, categoryIcon } from './journey';
 import { ReferralTracker } from './referral-tracker';
 import { EventRow } from './events';
@@ -115,7 +118,10 @@ export class AppointmentsPage {
       </div>
       <div class="card"><div class="setting">
         <div class="grow"><div class="list-title">Rappels par SMS</div>
-          <div class="list-sub">Envoi réel soumis à un partenariat technique (opérateur). Simulé dans le prototype.</div></div>
+          @if (demo) { <div class="list-sub">Envoi réel soumis à un partenariat technique (opérateur). Simulé dans le prototype.</div> }
+          @else if (!auth.user()?.sms_available) { <div class="list-sub">L'envoi de SMS n'est pas encore disponible. Vos rappels restent visibles ici.</div> }
+          @else if (!auth.user()?.phone_verified) { <div class="list-sub">Pour les recevoir, <a class="link" [routerLink]="auth.accountLink()">vérifiez votre numéro de téléphone</a>.</div> }
+          @else { <div class="list-sub">Envoyés la veille du rendez-vous à votre numéro vérifié.</div> }</div>
         <label class="switch"><input type="checkbox" [checked]="auth.user()?.sms_reminders" (change)="toggleSms($event)"><span></span></label>
       </div></div>
       <div class="alert alert-info"><nk-icon name="family" [size]="18" />
@@ -127,6 +133,7 @@ export class RemindersPage {
   protected readonly auth = inject(AuthService);
   private readonly api = inject(ApiService);
   private readonly toast = inject(ToastService);
+  protected readonly demo = environment.demo;
   protected readonly reminders = signal<Reminder[]>([]);
   protected readonly unread = computed(() => this.reminders().filter((r) => !r.is_read).length);
   protected readonly today = todayIso();
@@ -186,7 +193,7 @@ export class FamilyReferralsPage {
 // =========================================================================== confidentialité
 @Component({
   selector: 'nk-privacy',
-  imports: [DatePipe, FormsModule, Icon, PageHeader, Modal],
+  imports: [DatePipe, FormsModule, Icon, PageHeader, Modal, ProfileOptions, OtherProfiles, RouterLink],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
   <nk-page-header title="Confidentialité et langue" subtitle="Vous gardez la main sur les informations de votre enfant" />
@@ -200,6 +207,7 @@ export class FamilyReferralsPage {
               @if (c.stage === 'GROSSESSE') { Date prévue déclarée : {{ c.expected_date | date: 'd MMMM y' }} }
               @else { Date de naissance : {{ c.birth_date | date: 'd MMMM y' }} }</div>
             <div class="list-sub">Aucune donnée médicale, aucun diagnostic, aucune photo.</div></div></div>
+          @if (c.is_owner !== false) {
           <div class="setting"><div class="grow"><div class="list-title">Partage avec les services autorisés</div>
             <div class="list-sub">{{ c.consent_sharing ? 'Accordé le ' + (c.consent_date | date: 'd MMM y') + ' : un professionnel peut créer une fiche d’orientation minimale.' : 'Non accordé : aucune orientation ne peut être créée dans l’application.' }}</div></div>
             <label class="switch"><input type="checkbox" [checked]="c.consent_sharing" (change)="toggleConsent(c, $event)"><span></span></label></div>
@@ -207,12 +215,15 @@ export class FamilyReferralsPage {
             <div class="list-sub">Toutes les informations enregistrées pour ce profil, dans un fichier (droit d'accès).</div></div>
             <button class="btn btn-secondary btn-sm" (click)="exportData(c)"><nk-icon name="download" [size]="13" /> Télécharger</button></div>
           <div class="setting"><div class="grow"><div class="list-title">Supprimer le profil</div>
-            <div class="list-sub">Efface le profil, son parcours, ses rappels et ses orientations.</div></div>
+            <div class="list-sub">Efface le profil, son parcours, ses rappels, ses orientations et ses messages.</div></div>
             <button class="btn btn-danger btn-sm" (click)="toDelete.set(c)"><nk-icon name="trash" [size]="13" /> Supprimer</button></div>
+          }
+          <nk-profile-options [child]="c" (changed)="store.load(); others.reload()" />
         </div>
       }
     </div>
     <div class="stack">
+      <nk-other-profiles #others (changed)="store.load()" />
       <div class="card">
         <div class="card-header"><span class="card-title">Langue des contenus</span></div>
         <div class="card-pad stack">
@@ -221,7 +232,7 @@ export class FamilyReferralsPage {
             <button [class.sel]="auth.user()?.preferred_language === 'EWE'" (click)="setLang('EWE')">Éwé</button>
             <button [class.sel]="auth.user()?.preferred_language === 'KBP'" (click)="setLang('KBP')">Kabyè</button>
           </div>
-          <p class="small muted">L'assistant NUNYA répond avec des phrases enregistrées en éwé et en kabyè (traductions de démonstration,
+          <p class="small muted">L'assistant NUNYA répond avec des phrases enregistrées en éwé et en kabyè (traductions
             à valider par des locuteurs natifs et des professionnels). Les fiches de conseils restent affichées en français en attendant leur traduction.</p>
         </div>
       </div>
@@ -234,13 +245,15 @@ export class FamilyReferralsPage {
           <div class="check-item"><span class="chk ok"><nk-icon name="check" [size]="13" /></span>Mairie : uniquement la fiche de naissance transmise par le centre de santé</div>
           <div class="check-item"><span class="chk ok"><nk-icon name="check" [size]="13" /></span>Messages : seulement la structure à qui vous écrivez</div>
           <div class="check-item"><span class="chk ok"><nk-icon name="check" [size]="13" /></span>Chaque consultation par un professionnel est journalisée</div>
-        </div></div>
+        </div>
+        <div class="card-pad" style="padding-top:0"><a class="link small" routerLink="/donnees-personnelles">Vos données et vos droits en détail</a></div></div>
     </div>
   </div>
   @if (toDelete(); as c) {
     <nk-modal title="Supprimer le profil" (closed)="toDelete.set(null)">
       <p style="font-size:13.5px;line-height:1.6">Le profil de <b>{{ c.display_name }}</b> (n° {{ c.code }}) et toutes les
-        informations associées seront définitivement supprimés. Cette action ne peut pas être annulée.</p>
+        informations associées, messages compris, seront définitivement supprimés. Cette action ne peut pas être annulée.
+        Si une démarche est en cours à la mairie ou dans un service, terminez-la sur place.</p>
       <div foot class="row"><button class="btn btn-secondary" (click)="toDelete.set(null)">Annuler</button>
         <button class="btn btn-danger" (click)="remove(c)">Supprimer définitivement</button></div>
     </nk-modal>
@@ -275,12 +288,7 @@ export class PrivacyPage {
   protected exportData(c: Child) {
     this.api.exportChild(c.id).subscribe({
       next: (data) => {
-        const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
-        const a = document.createElement('a');
-        a.href = URL.createObjectURL(blob);
-        a.download = `nunya-kids-profil-${c.code}.json`;
-        a.click();
-        setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+        downloadJson(`nunya-kids-profil-${c.code}.json`, data);
         this.toast.ok('Fichier téléchargé.');
       },
       error: (e) => this.toast.error(errorMessage(e)),

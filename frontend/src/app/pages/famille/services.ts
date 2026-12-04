@@ -2,6 +2,7 @@ import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, OnDestroy, computed, effect, inject, input, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
+import { environment } from '../../../environments/environment';
 import { ApiService, errorMessage } from '../../core/api.service';
 import { SpeechService } from '../../core/assistant/speech.service';
 import { BirthRecord, Content, RequestKind, ServiceRequest, Step, Structure } from '../../core/models';
@@ -47,7 +48,7 @@ export class ChildSwitch {
             <button class="btn btn-secondary btn-sm audio-btn" (click)="read(t)">
               <nk-icon [name]="reading() === t.id ? 'stop' : 'audio'" [size]="13" />{{ reading() === t.id ? 'Arrêter' : 'Écouter' }}</button>
           }
-          <span class="badge badge-info">Contenu de démonstration</span>
+          @if (t.is_demo) { <span class="badge badge-info">Contenu de démonstration</span> }
         </div>
       </div>
     } @empty { <div class="card" style="grid-column:1/-1"><nk-empty [text]="emptyText()" icon="book" /></div> }
@@ -149,7 +150,7 @@ abstract class FamilyServiceBase {
         } @else {
           <nk-empty text="Aucun dossier d'enregistrement dans NUNYA KIDS pour ce profil. Rapprochez-vous du centre de santé ou de la mairie." icon="clipboard" />
         }
-        <div class="card-pad small muted" style="padding-top:0">Démonstration : ce suivi n'est pas un acte officiel d'état civil.
+        <div class="card-pad small muted" style="padding-top:0">Ce suivi n'est pas un acte officiel d'état civil.
           L'acte de naissance est délivré par la mairie selon la procédure en vigueur.</div>
       </div>
       <div class="alert alert-info"><nk-icon name="info" [size]="18" />
@@ -250,7 +251,7 @@ export class FamilyVaccinationPage extends FamilyServiceBase {
   </div>
   <nk-content-cards [items]="visible()" emptyText="Aucun conseil dans cette rubrique pour le moment." />
   <div class="alert alert-info"><nk-icon name="leaf" [size]="18" />
-    <span>Les exemples d'aliments locaux (mil, maïs, niébé, gboma, gombo, poisson fumé…) sont des contenus de démonstration,
+    <span>Les exemples d'aliments locaux (mil, maïs, niébé, gboma, gombo, poisson fumé…) sont donnés à titre d'exemple,
       à valider par des nutritionnistes. Quantités, compléments et aliments à éviter : demandez à la sage-femme ou au centre de santé.</span></div>
   @if (tab() === 'ENFANT') {
     <div class="card">
@@ -393,8 +394,8 @@ export class FamilyProtectionPage {
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
   <nk-page-header title="Préscolaire et crèches" subtitle="Trouver une structure d'accueil et demander une inscription" />
-  <div class="alert alert-info"><nk-icon name="info" [size]="18" />
-    <span>Répertoire de démonstration : structures fictives. La liste réelle sera établie avec les autorités et les structures partenaires.</span></div>
+  @if (demo) { <div class="alert alert-info"><nk-icon name="info" [size]="18" />
+    <span>Répertoire de démonstration : structures fictives. La liste réelle sera établie avec les autorités et les structures partenaires.</span></div> }
   <div class="filters">
     @for (k of kinds; track k.v) { <button class="chip" [class.sel]="kind() === k.v" (click)="kind.set(k.v)">{{ k.l }}</button> }
   </div>
@@ -443,6 +444,7 @@ export class FamilyProtectionPage {
   }`,
 })
 export class FamilyPrescolairePage {
+  protected readonly demo = environment.demo;
   private readonly api = inject(ApiService);
   private readonly toast = inject(ToastService);
   private readonly store = inject(FamilyStore);

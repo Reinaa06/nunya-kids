@@ -1,5 +1,6 @@
 import { Routes } from '@angular/router';
-import { roleGuard } from './core/guards';
+import { environment } from '../environments/environment';
+import { roleGuard, setupGuard } from './core/guards';
 import { Shell } from './shared/shell';
 
 const lib = () => import('./shared/library').then((m) => m.Library);
@@ -13,6 +14,8 @@ export const routes: Routes = [
   { path: '', title: 'NUNYA KIDS', loadComponent: () => import('./pages/home/home').then((m) => m.HomePage) },
   { path: 'connexion', title: 'Connexion · NUNYA KIDS', loadComponent: () => import('./pages/auth/login').then((m) => m.LoginPage) },
   { path: 'parcours-type', title: 'Parcours type · NUNYA KIDS', loadComponent: parcoursType, data: { standalone: true } },
+  { path: 'voix/:token', title: 'Voix · NUNYA KIDS', loadComponent: () => import('./pages/voice-studio').then((m) => m.VoiceStudioPage) },
+  { path: 'donnees-personnelles', title: 'Vos données · NUNYA KIDS', loadComponent: () => import('./pages/privacy-notice').then((m) => m.PrivacyNoticePage) },
 
   {
     path: 'famille', component: Shell, canActivate: [roleGuard('PARENT')], data: { role: 'PARENT' },
@@ -34,7 +37,7 @@ export const routes: Routes = [
       { path: 'protection', title: 'Protection · NUNYA KIDS', loadComponent: () => svc().then((m) => m.FamilyProtectionPage) },
       { path: 'prescolaire', title: 'Préscolaire · NUNYA KIDS', loadComponent: () => svc().then((m) => m.FamilyPrescolairePage) },
       { path: 'eveil', title: "Univers d'éveil · NUNYA KIDS", loadComponent: () => import('./pages/famille/eveil').then((m) => m.EveilPage) },
-      { path: 'telephone', title: 'Téléphone simple · NUNYA KIDS', loadComponent: () => import('./pages/famille/ussd').then((m) => m.UssdPage) },
+      ...(environment.demo ? [{ path: 'telephone', title: 'Téléphone simple · NUNYA KIDS', loadComponent: () => import('./pages/famille/ussd').then((m) => m.UssdPage) }] : []),
     ],
   },
   {
@@ -45,7 +48,7 @@ export const routes: Routes = [
       { path: 'naissances', title: 'Naissances · NUNYA KIDS', loadComponent: births },
       { path: 'demandes', title: 'Demandes · NUNYA KIDS', loadComponent: requests },
       { path: 'messages', title: 'Messages · NUNYA KIDS', loadComponent: messages },
-      { path: 'contenus', loadComponent: lib, data: { title: 'Conseils pour les familles', subtitle: 'Contenus de démonstration que voient les familles' } },
+      { path: 'contenus', loadComponent: lib, data: { title: 'Conseils pour les familles', subtitle: 'Les contenus que voient les familles' } },
       { path: 'parcours-type', loadComponent: parcoursType },
     ],
   },
@@ -54,7 +57,7 @@ export const routes: Routes = [
     children: [
       { path: '', title: 'Tâches · NUNYA KIDS', loadComponent: () => import('./pages/pro/inbox').then((m) => m.AgentTasksPage) },
       { path: 'audio', loadComponent: lib, data: { title: 'Contenus audio', subtitle: 'À faire écouter aux familles · disponibles hors connexion', audioOnly: true } },
-      { path: 'conseils', loadComponent: lib, data: { title: 'Conseils à relayer', subtitle: 'Contenus de démonstration à relayer auprès des familles' } },
+      { path: 'conseils', loadComponent: lib, data: { title: 'Conseils à relayer', subtitle: 'À relayer auprès des familles' } },
     ],
   },
   {
@@ -63,7 +66,7 @@ export const routes: Routes = [
       { path: '', title: 'Orientations reçues · NUNYA KIDS', loadComponent: () => import('./pages/pro/inbox').then((m) => m.InboxPage), data: { kind: 'prescolaire' } },
       { path: 'demandes', title: 'Inscriptions · NUNYA KIDS', loadComponent: requests },
       { path: 'messages', title: 'Messages · NUNYA KIDS', loadComponent: messages },
-      { path: 'activites', loadComponent: lib, data: { title: "Activités d'éveil", subtitle: 'Idées à partager avec les familles (contenus de démonstration)' } },
+      { path: 'activites', loadComponent: lib, data: { title: "Activités d'éveil", subtitle: 'Idées à partager avec les familles' } },
     ],
   },
   {
@@ -82,7 +85,7 @@ export const routes: Routes = [
       { path: 'messages', title: 'Messages · NUNYA KIDS', loadComponent: messages },
       { path: 'rendez-vous', title: 'Consultations prénatales · NUNYA KIDS', loadComponent: () => import('./pages/pro/sante').then((m) => m.SanteAppointmentsPage) },
       { path: 'demandes', title: 'Demandes · NUNYA KIDS', loadComponent: requests },
-      { path: 'conseils', loadComponent: lib, data: { title: 'Conseils pour les familles', subtitle: 'Contenus de démonstration que voient les familles' } },
+      { path: 'conseils', loadComponent: lib, data: { title: 'Conseils pour les familles', subtitle: 'Les contenus que voient les familles' } },
     ],
   },
   {
@@ -99,6 +102,8 @@ export const routes: Routes = [
       { path: 'roles', title: 'Rôles · NUNYA KIDS', loadComponent: () => import('./pages/admin/admin').then((m) => m.AdminRolesPage) },
       { path: 'journal', title: "Journal d'accès · NUNYA KIDS", loadComponent: () => import('./pages/admin/admin').then((m) => m.AdminLogsPage) },
       { path: 'contenus', title: 'Contenus · NUNYA KIDS', loadComponent: () => import('./pages/admin/admin').then((m) => m.AdminContentsPage) },
+      { path: 'voix', title: 'Voix · NUNYA KIDS', loadComponent: () => import('./pages/admin/voices').then((m) => m.AdminVoicesPage) },
+      { path: 'videos', title: 'Vidéos · NUNYA KIDS', loadComponent: () => import('./pages/admin/videos').then((m) => m.AdminVideosPage) },
       { path: 'impact', title: "Indicateurs d'impact · NUNYA KIDS", loadComponent: () => import('./pages/admin/impact').then((m) => m.ImpactPage) },
       { path: 'parcours-type', loadComponent: parcoursType },
     ],
@@ -106,9 +111,13 @@ export const routes: Routes = [
   { path: '**', redirectTo: '' },
 ];
 
-// Page « À synchroniser » (actions faites hors connexion) dans chaque espace
+// Pages communes à chaque espace : « À synchroniser » (actions faites hors connexion) et « Mon compte »
 for (const r of routes) {
   if (r.component === Shell) {
-    r.children = [...(r.children ?? []), { path: 'synchronisation', title: 'À synchroniser · NUNYA KIDS', loadComponent: () => import('./shared/sync-page').then((m) => m.SyncPage) }];
+    r.canActivateChild = [setupGuard];
+    r.children = [...(r.children ?? []),
+      // La démonstration n'a ni SMS ni vrais appareils connectés : la page n'y aurait pas de sens.
+      ...(environment.demo ? [] : [{ path: 'compte', title: 'Mon compte · NUNYA KIDS', loadComponent: () => import('./pages/account').then((m) => m.AccountPage) }]),
+      { path: 'synchronisation', title: 'À synchroniser · NUNYA KIDS', loadComponent: () => import('./shared/sync-page').then((m) => m.SyncPage) }];
   }
 }

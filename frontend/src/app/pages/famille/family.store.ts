@@ -1,5 +1,6 @@
-import { Injectable, computed, inject, signal } from '@angular/core';
+import { Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
 import { ApiService } from '../../core/api.service';
+import { AuthService } from '../../core/auth.service';
 import { Child } from '../../core/models';
 
 const SEL_KEY = 'nunya.selectedChild';
@@ -15,6 +16,16 @@ export class FamilyStore {
     const list = this.children();
     return list.find((c) => c.id === this.selectedId()) ?? list[0] ?? null;
   });
+
+  constructor() {
+    // Une autre personne se connecte sur le même téléphone : rien de la famille précédente ne reste affiché.
+    const auth = inject(AuthService);
+    let last = auth.user()?.id;
+    effect(() => {
+      const id = auth.user()?.id;
+      if (id !== undefined && id !== last) { last = id; untracked(() => this.reset()); }
+    });
+  }
 
   load() {
     this.api.children().subscribe((list) => {

@@ -1,26 +1,50 @@
-import { Injectable, OnDestroy, signal } from '@angular/core';
+import { Injectable, OnDestroy, inject, signal } from '@angular/core';
+import { ApiService } from '../api.service';
 import { LOCAL_LANGS, LocalLang, PHRASES, audioUrl } from './local-voice';
 
 /**
- * Lecture des phrases enregistrées en éwé et en kabyè (fichiers MP3 gardés hors connexion par le service worker).
+ * Lecture des phrases enregistrées en éwé et en kabyè : celles publiées par l'administration, sinon les fichiers de public/audio.
+ * Les sons sont téléchargés dès le choix de la langue, puis gardés hors connexion par le service worker.
  * Un audio absent n'est jamais remplacé par une voix de synthèse : le texte reste affiché.
  */
 @Injectable({ providedIn: 'root' })
 export class LocalVoiceService implements OnDestroy {
-  /** Traductions écrites (textes.json) par langue. */
+  private readonly api = inject(ApiService);
+  /** Sons publiés par l'administration : clé « langue/phrase » → adresse. */
+  private readonly sounds = new Map<string, string>();
+  /** Traductions écrites par langue. */
   readonly texts = signal<Partial<Record<LocalLang, Record<string, string>>>>({});
   readonly playing = signal(false);
   /** Dernière phrase sans enregistrement disponible (pour l'indiquer à l'écran). */
   readonly missing = signal<string | null>(null);
   private audio: HTMLAudioElement | null = null;
-  private queue: string[] = [];
+  private queue: { key: string; url: string }[] = [];
 
   load(lang: LocalLang) {
     if (this.texts()[lang]) return;
     fetch(`audio/${LOCAL_LANGS[lang].dir}/textes.json`, { cache: 'no-cache' })
       .then((r) => (r.ok ? r.json() : {}))
       .catch(() => ({}))
-      .then((t: Record<string, string>) => this.texts.update((all) => ({ ...all, [lang]: t ?? {} })));
+      .then((t: Record<string, string>) => {
+        this.texts.update((all) => ({ ...all, [lang]: t ?? {} }));
+        this.api.voices(LOCAL_LANGS[lang].userLang).subscribe({
+          next: (list) => {
+            this.texts.update((all) => ({ ...all, [lang]: { ...all[lang], ...Object.fromEntries(list.filter((p) => p.text).map((p) => [p.key, p.text])) } }));
+            this.download(lang, list.filter((p) => p.audio));
+          },
+          error: () => {},
+        });
+      });
+  }
+
+  private async download(lang: LocalLang, list: { key: string; audio: string }[]) {
+    for (const p of list) this.sounds.set(`${lang}/${p.key}`, this.api.voiceUrl(p.audio));
+    for (const p of list) {
+      try {
+        const r = await fetch(this.api.voiceUrl(p.audio));
+        if (r.ok) this.sounds.set(`${lang}/${p.key}`, URL.createObjectURL(await r.blob()));
+      } catch { /* hors connexion : le son sera demandé au moment de l'écoute */ }
+    }
   }
 
   /** Traduction écrite si elle existe, sinon null (l'écran affiche alors le texte français). */
@@ -36,20 +60,20 @@ export class LocalVoiceService implements OnDestroy {
   play(lang: LocalLang, keys: (string | null)[]) {
     this.stop();
     this.missing.set(null);
-    this.queue = keys.filter((k): k is string => !!k).map((k) => audioUrl(lang, k));
+    this.queue = keys.filter((k): k is string => !!k).map((key) => ({ key, url: this.sounds.get(`${lang}/${key}`) ?? audioUrl(lang, key) }));
     this.next();
   }
 
   private next() {
-    const url = this.queue.shift();
-    if (!url || typeof Audio === 'undefined') { this.playing.set(false); return; }
-    const a = new Audio(url);
+    const item = this.queue.shift();
+    if (!item || typeof Audio === 'undefined') { this.playing.set(false); return; }
+    const a = new Audio(item.url);
     this.audio = a;
     let settled = false;
     const go = (failed: boolean) => {
       if (settled || this.audio !== a) return;
       settled = true;
-      if (failed) this.missing.set(url.split('/').pop()!.replace('.mp3', ''));
+      if (failed) this.missing.set(item.key);
       this.next();
     };
     a.onended = () => go(false);

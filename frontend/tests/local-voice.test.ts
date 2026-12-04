@@ -31,6 +31,12 @@ test('toutes les cartes ont un nom enregistrable et une phrase française', () =
   assert.equal(Object.keys(PHRASES).length, 33);
 });
 
+test('le serveur accepte exactement les mêmes phrases', () => {
+  const source = readFileSync(new URL('../../backend/core/voices.py', import.meta.url), 'utf8');
+  const keys = /KEYS = """([^"]+)"""/.exec(source)![1].trim().split(/\s+/);
+  assert.deepEqual(keys, Object.keys(PHRASES));
+});
+
 test('chaque carte produit une réponse associée à une phrase connue (ou au texte seul)', () => {
   for (const c of ASK_CARDS) {
     const a = answer(c.question, ctx());
@@ -47,6 +53,12 @@ test("la carte « Mon enfant est malade » renvoie toujours vers le centre de sa
     assert.equal(localReply(a, ctx()).key, 'alerte_malade');
   }
   assert.match(PHRASES.alerte_malade, /centre de santé/);
+});
+
+test("la carte « Un enfant en danger » renvoie toujours vers les services de protection", () => {
+  const a = answer(ASK_CARDS.find((c) => c.key === 'carte_danger')!.question, ctx());
+  assert.equal(a.urgent, true);
+  assert.equal(localReply(a, ctx()).key, 'protection');
 });
 
 test('rendez-vous de demain : phrase datée, la date vient du parcours (jamais inventée)', () => {

@@ -4,7 +4,7 @@ NUNYA KIDS – Prototype de la finale, version 3 (Hack4Children 2026)
 NUNYA KIDS coordonne le parcours de l'enfant de la grossesse à l'entrée au primaire (0-6 ans) : rendez-vous, rappels discrets, déclaration de naissance jusqu'à la mairie, orientations suivies entre structures, assistant en français, éwé et kabyè. L'application fonctionne sans internet. Données fictives uniquement, aucun diagnostic.
 
 DÉPOSÉ
-- Code source (.zip) : Angular 22 (PWA hors connexion, mobile d'abord) + API Django 5.2 / Django REST Framework / PostgreSQL. 72 tests automatisés de l'API, 25 tests de l'assistant, contrôle automatique des contrastes (WCAG 2.2 AA).
+- Code source (.zip) : Angular 22 (PWA hors connexion, mobile d'abord) + API Django 5.2 / Django REST Framework / PostgreSQL. 175 tests automatisés de l'API, 31 tests de l'assistant, contrôle automatique des contrastes (WCAG 2.2 AA).
 - Démo autonome (dossier demo-statique), sans serveur, avec les mêmes règles que l'API ; installable et utilisable en mode avion.
 - README : installation, comptes de test, scénario de 5 minutes, limites. Dossier docs : plan de travail, phrases de l'assistant à traduire.
 
