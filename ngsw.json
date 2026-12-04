@@ -1,0 +1,237 @@
+{
+  "configVersion": 1,
+  "timestamp": 1796415977347,
+  "index": "/nunya-kids/index.html",
+  "assetGroups": [
+    {
+      "name": "app",
+      "installMode": "prefetch",
+      "updateMode": "prefetch",
+      "cacheQueryOptions": {
+        "ignoreVary": true
+      },
+      "urls": [
+        "/nunya-kids/chunk-07X9fs9A.js",
+        "/nunya-kids/chunk-BAOJDhQO.js",
+        "/nunya-kids/chunk-BAxH01iN.js",
+        "/nunya-kids/chunk-BC_nXoe2.js",
+        "/nunya-kids/chunk-BNO-7YWz.js",
+        "/nunya-kids/chunk-BayJ23n3.js",
+        "/nunya-kids/chunk-Bbq0cZ6J.js",
+        "/nunya-kids/chunk-BeEW8y_t.js",
+        "/nunya-kids/chunk-Bs1_OJ7T.js",
+        "/nunya-kids/chunk-Bt8SIDyo.js",
+        "/nunya-kids/chunk-Bu0JufSR.js",
+        "/nunya-kids/chunk-C0U85Lzm.js",
+        "/nunya-kids/chunk-CHbTrgpP.js",
+        "/nunya-kids/chunk-CXmNLBs_.js",
+        "/nunya-kids/chunk-CYVhe60p.js",
+        "/nunya-kids/chunk-CdvWGA2H.js",
+        "/nunya-kids/chunk-CeGvYY0h.js",
+        "/nunya-kids/chunk-CfvCOY6B.js",
+        "/nunya-kids/chunk-ClSWh_aH.js",
+        "/nunya-kids/chunk-D04s8T_d.js",
+        "/nunya-kids/chunk-D4_xUJAq.js",
+        "/nunya-kids/chunk-D57MHXAW.js",
+        "/nunya-kids/chunk-D8ZalJyN.js",
+        "/nunya-kids/chunk-DMUbAJ6x.js",
+        "/nunya-kids/chunk-DMWwMzrb.js",
+        "/nunya-kids/chunk-DaeM-Rtw.js",
+        "/nunya-kids/chunk-DbXVKikA.js",
+        "/nunya-kids/chunk-DlhAxyMR.js",
+        "/nunya-kids/chunk-DtZ3iXIA.js",
+        "/nunya-kids/chunk-DyIFm6sO.js",
+        "/nunya-kids/chunk-G0BSZP3V.js",
+        "/nunya-kids/chunk-YjEGbrlS.js",
+        "/nunya-kids/chunk-g7XTV8pW.js",
+        "/nunya-kids/chunk-qFCo6DDJ.js",
+        "/nunya-kids/chunk-vCKqfG2S.js",
+        "/nunya-kids/chunk-xoihk2Oj.js",
+        "/nunya-kids/chunk-zpvpmKTy.js",
+        "/nunya-kids/favicon.svg",
+        "/nunya-kids/icons/icon-192x192.png",
+        "/nunya-kids/index.html",
+        "/nunya-kids/main-VBXHRU5I.js",
+        "/nunya-kids/manifest.webmanifest",
+        "/nunya-kids/media/andika-latin-700-D2RPVM4Y.woff2",
+        "/nunya-kids/media/andika-latin-ext-700-XB6HOQM7.woff2",
+        "/nunya-kids/media/noto-sans-latin-400-DUBPJEHV.woff2",
+        "/nunya-kids/media/noto-sans-latin-600-ZNL4NKMN.woff2",
+        "/nunya-kids/media/noto-sans-latin-ext-400-OUB4LWYY.woff2",
+        "/nunya-kids/media/noto-sans-latin-ext-600-KJSKSEVG.woff2",
+        "/nunya-kids/styles-GUFRWPWW.css"
+      ],
+      "patterns": []
+    },
+    {
+      "name": "audio-langues-locales",
+      "installMode": "prefetch",
+      "updateMode": "prefetch",
+      "cacheQueryOptions": {
+        "ignoreVary": true
+      },
+      "urls": [
+        "/nunya-kids/audio/LISEZ-MOI.txt",
+        "/nunya-kids/audio/ee/textes.json",
+        "/nunya-kids/audio/kbp/textes.json"
+      ],
+      "patterns": []
+    },
+    {
+      "name": "assets",
+      "installMode": "lazy",
+      "updateMode": "prefetch",
+      "cacheQueryOptions": {
+        "ignoreVary": true
+      },
+      "urls": [
+        "/nunya-kids/icons/icon-128x128.png",
+        "/nunya-kids/icons/icon-144x144.png",
+        "/nunya-kids/icons/icon-152x152.png",
+        "/nunya-kids/icons/icon-384x384.png",
+        "/nunya-kids/icons/icon-512x512.png",
+        "/nunya-kids/icons/icon-72x72.png",
+        "/nunya-kids/icons/icon-96x96.png"
+      ],
+      "patterns": []
+    }
+  ],
+  "dataGroups": [
+    {
+      "name": "voix-langues-locales",
+      "patterns": [
+        "\\/api\\/voices\\/audio\\/.*"
+      ],
+      "strategy": "performance",
+      "maxSize": 100,
+      "maxAge": 31536000000,
+      "cacheQueryOptions": {
+        "ignoreVary": true
+      },
+      "version": 1
+    },
+    {
+      "name": "contenus-hors-connexion",
+      "patterns": [
+        "\\/api\\/contents\\/.*",
+        "\\/api\\/videos\\/.*",
+        "\\/api\\/voices\\/EWE\\/",
+        "\\/api\\/voices\\/KBP\\/",
+        "\\/api\\/journey-template\\/.*"
+      ],
+      "strategy": "freshness",
+      "maxSize": 50,
+      "maxAge": 2592000000,
+      "timeoutMs": 4000,
+      "cacheQueryOptions": {
+        "ignoreVary": true
+      },
+      "version": 1
+    },
+    {
+      "name": "donnees-deja-consultees",
+      "patterns": [
+        "\\/api\\/auth\\/me\\/",
+        "\\/api\\/dashboard\\/.*",
+        "\\/api\\/children\\/.*",
+        "\\/api\\/steps\\/.*",
+        "\\/api\\/reminders\\/.*",
+        "\\/api\\/conversations\\/.*",
+        "\\/api\\/referrals\\/.*",
+        "\\/api\\/births\\/.*",
+        "\\/api\\/requests\\/.*",
+        "\\/api\\/tasks\\/.*",
+        "\\/api\\/structures\\/.*",
+        "\\/api\\/pro\\/appointments\\/.*"
+      ],
+      "strategy": "freshness",
+      "maxSize": 300,
+      "maxAge": 604800000,
+      "timeoutMs": 5000,
+      "cacheQueryOptions": {
+        "ignoreVary": true
+      },
+      "version": 1
+    }
+  ],
+  "hashTable": {
+    "/nunya-kids/audio/LISEZ-MOI.txt": "8d2f96ef8301ca0b40780cbb614e613341cab30b",
+    "/nunya-kids/audio/ee/textes.json": "3c957535345645dce7190b85eb10b39da96b2518",
+    "/nunya-kids/audio/kbp/textes.json": "3c957535345645dce7190b85eb10b39da96b2518",
+    "/nunya-kids/chunk-07X9fs9A.js": "e1a2770b1691b68613c2079a20d6cfb64e53312c",
+    "/nunya-kids/chunk-BAOJDhQO.js": "5255ffe73a3838b36310f5d7ea611b267b27a15c",
+    "/nunya-kids/chunk-BAxH01iN.js": "d8933a7a6e54993ed5ad03f09530b19c54dbfd98",
+    "/nunya-kids/chunk-BC_nXoe2.js": "1ec64f03728140257660e60da5242e9b733e6a4b",
+    "/nunya-kids/chunk-BNO-7YWz.js": "daf11f1593ff7cee8e72e9eb614a5c8150b6536e",
+    "/nunya-kids/chunk-BayJ23n3.js": "dc190a515cc35c7d82468d9f515671c3ef3f5214",
+    "/nunya-kids/chunk-Bbq0cZ6J.js": "4e45e85ca0dd88659d75ec726ba11ab216695d83",
+    "/nunya-kids/chunk-BeEW8y_t.js": "4b270e5cbb2ef6dc03bbb27a2c1acc1b9eeb4b66",
+    "/nunya-kids/chunk-Bs1_OJ7T.js": "e68d3547a89746f1d56f3e3d60e7f606d35c74fb",
+    "/nunya-kids/chunk-Bt8SIDyo.js": "bd6a21fdee527536457bf1a632ab69b67c361941",
+    "/nunya-kids/chunk-Bu0JufSR.js": "2cb9ccf47790c07118ef63987940a577dacad935",
+    "/nunya-kids/chunk-C0U85Lzm.js": "0c6dd693b658a42847bbde9f7aab7669f9a26348",
+    "/nunya-kids/chunk-CHbTrgpP.js": "bb73c78db9895f788daa82c1b030b0889c4450bc",
+    "/nunya-kids/chunk-CXmNLBs_.js": "a4407ca8e7f627ed73727b099375ee4ee5e9ddb7",
+    "/nunya-kids/chunk-CYVhe60p.js": "adc6ecd928c35ae42d27fbc866d58d1f846fcad5",
+    "/nunya-kids/chunk-CdvWGA2H.js": "fb18b4c85867322accab149084cfc9029d70b00f",
+    "/nunya-kids/chunk-CeGvYY0h.js": "77def46701f732585f99f93774413b964f8a324a",
+    "/nunya-kids/chunk-CfvCOY6B.js": "94af27f708de45cc04320140f02b0827a1e5cfbf",
+    "/nunya-kids/chunk-ClSWh_aH.js": "9ec9adef36c76e5cd508c8bc4d5b00aaae1c2381",
+    "/nunya-kids/chunk-D04s8T_d.js": "d3dda3c0570ce4844305ac7f9f8f0afb66864fc2",
+    "/nunya-kids/chunk-D4_xUJAq.js": "3e35503971da9a0ec944ede07d0b2403cf986731",
+    "/nunya-kids/chunk-D57MHXAW.js": "e529c53cf2823404814e9efe470bc7d548645c09",
+    "/nunya-kids/chunk-D8ZalJyN.js": "4c1e39578711a4ad9df3a67aab403359447b208d",
+    "/nunya-kids/chunk-DMUbAJ6x.js": "3fcf6c26c946a10b5183249f287a6064beca69fe",
+    "/nunya-kids/chunk-DMWwMzrb.js": "060cc5cd0f36bee7c04940a2d60ac1087414aeaf",
+    "/nunya-kids/chunk-DaeM-Rtw.js": "a79ef3f40cb48c1d770b4e1e1f4cad6189e09b15",
+    "/nunya-kids/chunk-DbXVKikA.js": "400d5e2921fff37a9b52817b1d15146473b7c32f",
+    "/nunya-kids/chunk-DlhAxyMR.js": "d652b7dfb76b1c740e989ebc9e82a1f21b4eee41",
+    "/nunya-kids/chunk-DtZ3iXIA.js": "446dd372fd46b2c4cdf683dcf9c381d3f3e04693",
+    "/nunya-kids/chunk-DyIFm6sO.js": "200c21ba9a5d52bfed651b69b89c348cb4aea4bd",
+    "/nunya-kids/chunk-G0BSZP3V.js": "1e4f4845d81b5a27dc0351c3ed230fd9cc6fa602",
+    "/nunya-kids/chunk-YjEGbrlS.js": "800786248b1ac5dc4f13cf918f61a1e74b3ae81f",
+    "/nunya-kids/chunk-g7XTV8pW.js": "dc4566878481069f69675674494548404fde5a33",
+    "/nunya-kids/chunk-qFCo6DDJ.js": "687aca5ad764c0ef763aa0edfdbf8ae4b63175b8",
+    "/nunya-kids/chunk-vCKqfG2S.js": "80dc759a057f18f1f2bc2d32b929b622cf475884",
+    "/nunya-kids/chunk-xoihk2Oj.js": "f3e3e2aa9041a782c9051ccdc6c160f04227bf40",
+    "/nunya-kids/chunk-zpvpmKTy.js": "a8212a4cb69be7d8befc9ff45a0a33f84ec73e9f",
+    "/nunya-kids/favicon.svg": "c71db0b65a38887a6b953a61ea8fb5f99aa6f549",
+    "/nunya-kids/icons/icon-128x128.png": "104e77172974dadbc436d53cf37b0e4ddae1345d",
+    "/nunya-kids/icons/icon-144x144.png": "a573cebcd1dc621325219a3c4a3ce3b79ddf28c7",
+    "/nunya-kids/icons/icon-152x152.png": "456b72311a7154600c3dcf6667333408562f58a5",
+    "/nunya-kids/icons/icon-192x192.png": "ea369511c05fd2e956002121753a40aede79a184",
+    "/nunya-kids/icons/icon-384x384.png": "1cd07e24b61d3d3cc082ff994c3851c2d4e52c57",
+    "/nunya-kids/icons/icon-512x512.png": "0ad8442a7a0fd28010a85ed13adfca74d900c38d",
+    "/nunya-kids/icons/icon-72x72.png": "1b2a7f252039bbdda1c4f015e840cdf6885c4faf",
+    "/nunya-kids/icons/icon-96x96.png": "6be65ef13bbc9e0b017c4a185ef999cc99a30399",
+    "/nunya-kids/index.html": "c813f10d06c7374e4a7e3f95c769b84ff60d745d",
+    "/nunya-kids/main-VBXHRU5I.js": "a1276032f7b880044f60964f30dfe09159010b2d",
+    "/nunya-kids/manifest.webmanifest": "7c0de2f9103955b3898a713d3c2a40f282d6c884",
+    "/nunya-kids/media/andika-latin-700-D2RPVM4Y.woff2": "caccb8d9ad47e5c132867bd0d9a38615a029d0d8",
+    "/nunya-kids/media/andika-latin-ext-700-XB6HOQM7.woff2": "8fa81be83ca0be5f8164d2ab94a9d416c1152482",
+    "/nunya-kids/media/noto-sans-latin-400-DUBPJEHV.woff2": "4251c44455a9cc2a1c42f2774ec6e2bb9bb43979",
+    "/nunya-kids/media/noto-sans-latin-600-ZNL4NKMN.woff2": "0a389be1a561470e48de416bbe4c911c4b8e29cf",
+    "/nunya-kids/media/noto-sans-latin-ext-400-OUB4LWYY.woff2": "2f2c709afd3cb57b795fc05328b5705f9894f369",
+    "/nunya-kids/media/noto-sans-latin-ext-600-KJSKSEVG.woff2": "d93600215e89d0090820e7c889a62bb6ad97f9c5",
+    "/nunya-kids/styles-GUFRWPWW.css": "0aa22562eae1ab874e1171fac013d9ebeb4d69f0"
+  },
+  "navigationUrls": [
+    {
+      "positive": true,
+      "regex": "^\\/.*$"
+    },
+    {
+      "positive": false,
+      "regex": "^\\/(?:.+\\/)?[^/]*\\.[^/]*$"
+    },
+    {
+      "positive": false,
+      "regex": "^\\/(?:.+\\/)?[^/]*__[^/]*$"
+    },
+    {
+      "positive": false,
+      "regex": "^\\/(?:.+\\/)?[^/]*__[^/]*\\/.*$"
+    }
+  ],
+  "navigationRequestStrategy": "performance"
+}
