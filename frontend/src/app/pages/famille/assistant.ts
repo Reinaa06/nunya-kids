@@ -68,11 +68,12 @@ const SUGGESTIONS_GROSSESSE = [
     .a .tools{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px;white-space:normal}
     .a .disc{display:block;margin-top:8px;font-size:var(--t-xs);color:var(--ink3);white-space:normal}
     .urgent-title{display:flex;gap:8px;align-items:center;font-weight:600;margin-bottom:6px}
-    .langs{display:flex;flex-direction:column;gap:6px}
-    .lang{display:flex;justify-content:space-between;align-items:center;gap:8px;border:1px solid var(--input-border);border-radius:10px;padding:9px 12px;background:var(--surface);color:var(--ink);font-size:var(--t-xs);font-weight:600;text-align:left;min-height:44px}
-    .lang[aria-checked="true"]{border-color:var(--accent-text);box-shadow:inset 0 0 0 2px var(--accent-text)}
-    .lang:disabled{opacity:1;color:var(--ink3);background:var(--surface-2);cursor:not-allowed}
-    .lang small{font-weight:500;font-size:var(--t-xs)}
+    .langs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+    .lang{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;border:1px solid var(--input-border);border-radius:10px;padding:8px 6px;background:var(--surface);color:var(--ink);font-size:var(--t-md);font-weight:600;text-align:center;min-height:56px;cursor:pointer}
+    .lang[aria-checked="true"]{border-color:var(--accent-text);box-shadow:inset 0 0 0 2px var(--accent-text);background:var(--teal-lt)}
+    .lang small{font-weight:400;font-size:var(--t-xs);color:var(--ink3)}
+    .mic-zone .alert{text-align:left}
+    .soon{margin-top:8px;font-size:var(--t-xs);color:var(--ink3)}
     .sugg{display:flex;flex-wrap:wrap;gap:8px} .sugg .chip{white-space:normal}
     @media(max-width:1000px){.asst{grid-template-columns:minmax(0,1fr)}.mic{width:84px;height:84px}}
   `],
@@ -83,7 +84,49 @@ const SUGGESTIONS_GROSSESSE = [
     <div class="stack">
       <div class="card">
         <div class="card-pad">
-          <div class="mic-label mb-3">{{ local() ? 'Touchez une image : NUNYA vous répond en ' + localLabel() : 'Touchez une question' }}</div>
+          <div class="langs" role="radiogroup" aria-label="Langue de l'assistant">
+            @for (l of languages; track l.code) {
+              <button type="button" class="lang" role="radio" [attr.aria-checked]="lang() === l.code" (click)="lang.set(l.code)">
+                <span>{{ l.label }}</span><small>{{ langState(l.code) }}</small></button>
+            }
+          </div>
+          <p class="soon">{{ later }} : en préparation.</p>
+        </div>
+        @if (local(); as l) {
+          @if (voice.ready(l) === false) {
+            <div class="alert alert-warn inset" role="status"><nk-icon name="audio" [size]="16" />
+              <span>Les phrases en {{ localLabel() }} ne sont pas encore enregistrées. Elles le seront par des locuteurs natifs, sans traduction automatique.
+                En attendant, NUNYA répond en français, à l'écrit.</span></div>
+          }
+        }
+        @if (!local()) {
+          <div class="mic-zone line-top">
+            @if (speech.canListen) {
+              <button type="button" class="mic" [class.on]="speech.listening()"
+                (click)="toggleListen()" [attr.aria-pressed]="speech.listening()"
+                [attr.aria-label]="speech.listening() ? 'Arrêter l’écoute' : 'Parler à l’assistant'">
+                <nk-icon [name]="speech.listening() ? 'stop' : 'mic'" [size]="38" />
+              </button>
+              <div class="mic-label" aria-live="polite">
+                @if (speech.listening()) { J'écoute… parlez maintenant } @else { Appuyez sur le micro et posez votre question }
+              </div>
+              <span class="small muted">La première fois, le navigateur vous demande d'autoriser le micro.</span>
+            } @else {
+              <p class="small muted">Ce navigateur ne propose pas la dictée vocale :
+                touchez une question ci-dessous ou écrivez-la. La réponse est lue à voix haute.</p>
+            }
+            @if (speech.interim()) { <div class="heard">« {{ speech.interim() }} »</div> }
+            @if (listenError()) { <div class="alert alert-warn span-all" role="alert"><nk-icon name="info" [size]="16" /><span>{{ listenError() }}</span></div> }
+
+            <form class="ask" (ngSubmit)="send()">
+              <label class="sr-only" for="ask">Votre question</label>
+              <input #askInput id="ask" name="ask" [ngModel]="draft()" (ngModelChange)="draft.set($event)" autocomplete="off" placeholder="Écrire une question…">
+              <button class="btn btn-primary" type="submit" [disabled]="!draft().trim()">Envoyer</button>
+            </form>
+          </div>
+        }
+        <div class="card-pad line-top">
+          <div class="mic-label mb-3">{{ local() ? 'Touchez une image : NUNYA vous répond en ' + localLabel() : 'Ou touchez une question' }}</div>
           <div class="ask-cards" role="group" aria-label="Questions">
             @for (c of cards; track c.key) {
               <button type="button" class="ask-card" [class.urgent]="c.urgent" (click)="askCard(c)">
@@ -95,41 +138,18 @@ const SUGGESTIONS_GROSSESSE = [
           </div>
         </div>
         @if (!local()) {
-          <div class="mic-zone line-top">
-            @if (speech.canListen) {
-              <button type="button" class="mic" [class.on]="speech.listening()"
-                (click)="toggleListen()" [attr.aria-pressed]="speech.listening()"
-                [attr.aria-label]="speech.listening() ? 'Arrêter l’écoute' : 'Parler à l’assistant'">
-                <nk-icon [name]="speech.listening() ? 'stop' : 'mic'" [size]="38" />
-              </button>
-              <div class="mic-label" aria-live="polite">
-                @if (speech.listening()) { J'écoute… parlez maintenant } @else { Ou appuyez sur le micro et posez votre question }
-              </div>
-            } @else {
-              <p class="small muted">Ce navigateur ne propose pas la dictée vocale :
-                touchez une question ci-dessus ou écrivez-la. La réponse est lue à voix haute.</p>
-            }
-            @if (speech.interim()) { <div class="heard">« {{ speech.interim() }} »</div> }
-            @if (listenError()) { <div class="alert alert-warn span-all" role="alert"><nk-icon name="info" [size]="16" /><span>{{ listenError() }}</span></div> }
-
-            <form class="ask" (ngSubmit)="send()">
-              <label class="sr-only" for="ask">Votre question</label>
-              <input #askInput id="ask" name="ask" [ngModel]="draft()" (ngModelChange)="draft.set($event)" autocomplete="off" placeholder="Écrire une question…">
-              <button class="btn btn-primary" type="submit" [disabled]="!draft().trim()">Envoyer</button>
-            </form>
-            <div class="sugg" aria-label="Autres questions">
-              @for (s of suggestions(); track s) { <button type="button" class="chip" (click)="ask(s, false)">{{ s }}</button> }
-            </div>
+          <div class="card-pad sugg line-top" aria-label="Autres questions">
+            @for (s of suggestions(); track s) { <button type="button" class="chip" (click)="ask(s, false)">{{ s }}</button> }
           </div>
-        } @else {
+        } @else if (voice.ready(local()!)) {
           <p class="card-pad small muted line-top">
             En {{ localLabel() }}, NUNYA répond avec des phrases enregistrées par des locuteurs natifs (traduction à valider).
-            Les dates et les lieux restent écrits en grand. Pour écrire ou parler, choisissez le français.</p>
+            Les dates et les lieux restent écrits en grand. Pour écrire ou parler au micro, choisissez le français.</p>
         }
       </div>
 
       <div class="card">
-        @if (local() && voice.missing()) {
+        @if (local() && voice.missing() && voice.ready(local()!)) {
           <div class="alert alert-warn inset" role="status"><nk-icon name="audio" [size]="16" />
             <span>Enregistrement en {{ localLabel() }} pas encore disponible pour cette phrase : le texte reste affiché. Aucune voix de synthèse n'est utilisée.</span></div>
         }
@@ -187,19 +207,6 @@ const SUGGESTIONS_GROSSESSE = [
     </div>
 
     <div class="stack">
-      <div class="card">
-        <div class="card-header"><span class="card-title">Langue</span></div>
-        <div class="card-pad langs" role="radiogroup" aria-label="Langue de l'assistant">
-          @for (l of languages; track l.code) {
-            <button type="button" class="lang" role="radio" [attr.aria-checked]="lang() === l.code" [disabled]="!l.available"
-              (click)="lang.set(l.code)">
-              <span>{{ l.label }}</span>
-              @if (l.available) { <span class="badge badge-success">Disponible</span> } @else { <small>{{ l.note }}</small> }
-            </button>
-          }
-        </div>
-      </div>
-
       @if (auth.user()?.ai_available && !local()) {
         <div class="card">
           <div class="setting"><div class="grow"><div class="list-title">Réponses par intelligence artificielle</div>
@@ -236,7 +243,8 @@ export class AssistantPage implements OnDestroy {
   private readonly store = inject(FamilyStore);
   protected readonly auth = inject(AuthService);
   private readonly off = inject(OfflineService);
-  protected readonly languages = ASSISTANT_LANGUAGES;
+  protected readonly languages = ASSISTANT_LANGUAGES.filter((l) => l.available);
+  protected readonly later = ASSISTANT_LANGUAGES.filter((l) => !l.available).map((l) => l.label).join(' et ');
   protected readonly voice = inject(LocalVoiceService);
   protected readonly cards = ASK_CARDS;
 
@@ -278,7 +286,9 @@ export class AssistantPage implements OnDestroy {
       next: (c) => this.contents.set(c),
       error: () => { try { this.contents.set(JSON.parse(localStorage.getItem(CACHE_KEY) ?? '[]')); } catch { /* ignore */ } },
     });
-    effect(() => { const l = this.local(); if (l) this.voice.load(l); });
+    // Les deux langues sont regardées tout de suite : le bouton dit si les voix sont enregistrées.
+    this.voice.load('ee');
+    this.voice.load('kbp');
     effect(() => {
       const c = this.child();
       if (!c) return;
@@ -365,6 +375,11 @@ export class AssistantPage implements OnDestroy {
     return (l && this.voice.text(l, c.key)) || this.phrase(c.key);
   }
   protected phrase(key: string | null) { return this.voice.french(key); }
+  protected langState(code: string) {
+    if (code !== 'ee' && code !== 'kbp') return 'Voix du téléphone';
+    const r = this.voice.ready(code);
+    return r === null ? '' : r ? 'Voix enregistrées' : 'Voix à enregistrer';
+  }
   protected langName(l: LocalLang) { return LOCAL_LANGS[l].label.toLowerCase(); }
 
   protected play(t: Turn, withCardName = false) {

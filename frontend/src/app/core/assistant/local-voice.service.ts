@@ -14,6 +14,8 @@ export class LocalVoiceService implements OnDestroy {
   private readonly sounds = new Map<string, string>();
   /** Traductions écrites par langue. */
   readonly texts = signal<Partial<Record<LocalLang, Record<string, string>>>>({});
+  /** Nombre de phrases enregistrées publiées, par langue. */
+  private readonly recorded = signal<Partial<Record<LocalLang, number>>>({});
   readonly playing = signal(false);
   /** Dernière phrase sans enregistrement disponible (pour l'indiquer à l'écran). */
   readonly missing = signal<string | null>(null);
@@ -30,7 +32,9 @@ export class LocalVoiceService implements OnDestroy {
         this.api.voices(LOCAL_LANGS[lang].userLang).subscribe({
           next: (list) => {
             this.texts.update((all) => ({ ...all, [lang]: { ...all[lang], ...Object.fromEntries(list.filter((p) => p.text).map((p) => [p.key, p.text])) } }));
-            this.download(lang, list.filter((p) => p.audio));
+            const withAudio = list.filter((p) => p.audio);
+            this.recorded.update((all) => ({ ...all, [lang]: withAudio.length }));
+            this.download(lang, withAudio);
           },
           error: () => {},
         });
@@ -45,6 +49,13 @@ export class LocalVoiceService implements OnDestroy {
         if (r.ok) this.sounds.set(`${lang}/${p.key}`, URL.createObjectURL(await r.blob()));
       } catch { /* hors connexion : le son sera demandé au moment de l'écoute */ }
     }
+  }
+
+  /** Liste lue : null tant qu'on ne sait pas encore. */
+  ready(lang: LocalLang): boolean | null {
+    const t = this.texts()[lang];
+    if (!t) return null;
+    return Object.values(t).some((x) => x?.trim()) || (this.recorded()[lang] ?? 0) > 0;
   }
 
   /** Traduction écrite si elle existe, sinon null (l'écran affiche alors le texte français). */

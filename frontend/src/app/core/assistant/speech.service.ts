@@ -33,11 +33,25 @@ interface SpeechRecognitionLike {
 
 export type ListenError = 'not-allowed' | 'no-speech' | 'network' | 'audio-capture' | 'unsupported' | 'other';
 
+const UA = typeof navigator === 'undefined' ? '' : navigator.userAgent;
+const EDGE = /Edg(A|iOS)?\//.test(UA);
+/** Chrome, Edge, Opera… : la dictée passe par le service du navigateur et l'autorisation du micro peut être demandée d'abord. */
+const CHROMIUM = /Chrome|CriOS|Edg/.test(UA);
+
+/** Comment rouvrir l'accès au micro, selon le navigateur. */
+const ALLOW_MIC = EDGE
+  ? "Dans Microsoft Edge : touchez le cadenas à gauche de l'adresse du site, puis « Autorisations pour ce site » → Microphone → Autoriser, et rechargez la page."
+  : CHROMIUM
+    ? "Dans Chrome : touchez l'icône à gauche de l'adresse du site, puis Microphone → Autoriser, et rechargez la page."
+    : 'Autorisez le micro pour ce site dans les réglages du navigateur, puis rechargez la page.';
+
 export const LISTEN_ERROR_TEXT: Record<ListenError, string> = {
-  'not-allowed': "Le micro n'est pas autorisé. Autorisez-le dans votre navigateur, ou écrivez votre question.",
+  'not-allowed': `Le micro est bloqué pour ce site. ${ALLOW_MIC} Vous pouvez aussi écrire votre question.`,
   'no-speech': "Je n'ai rien entendu. Appuyez de nouveau sur le micro et parlez près du téléphone.",
-  network: "Le service de reconnaissance vocale de ce navigateur ne répond pas. Utilisez Google Chrome (Brave, Opera ou Firefox ne le proposent pas), vérifiez qu'aucun VPN ou pare-feu ne le bloque, ou écrivez votre question : la réponse sera lue à voix haute.",
-  'audio-capture': 'Aucun micro détecté sur cet appareil. Écrivez votre question.',
+  network: "Le service de reconnaissance vocale de ce navigateur ne répond pas. Utilisez Chrome ou Microsoft Edge (Brave, Opera et Firefox ne le proposent pas), vérifiez qu'aucun VPN ou pare-feu ne le bloque, ou écrivez votre question : la réponse sera lue à voix haute.",
+  'audio-capture': UA.includes('Windows')
+    ? "Aucun micro n'est disponible. Vérifiez qu'il est branché et que Windows l'autorise (Paramètres → Confidentialité et sécurité → Microphone), ou écrivez votre question."
+    : 'Aucun micro détecté sur cet appareil. Écrivez votre question.',
   unsupported: 'Ce navigateur ne propose pas la reconnaissance vocale. Écrivez votre question : la réponse sera lue à voix haute.',
   other: 'La reconnaissance vocale a échoué. Réessayez, ou écrivez votre question.',
 };
@@ -74,11 +88,37 @@ export class SpeechService implements OnDestroy {
     }
   }
 
+  /**
+   * Demande l'autorisation du micro avant d'écouter, pour que la fenêtre du navigateur s'ouvre clairement (Edge, Chrome).
+   * Renvoie un code d'erreur si l'accès est refusé ou si aucun micro n'est branché.
+   */
+  async micAccess(): Promise<ListenError | null> {
+    try {
+      const state = (await navigator.permissions?.query({ name: 'microphone' as PermissionName }))?.state;
+      if (state === 'granted') return null;
+      if (state === 'denied') return 'not-allowed';
+    } catch { /* question non prise en charge : on demande directement */ }
+    // Safari demande lui-même au moment d'écouter, et veut que l'écoute suive directement le geste.
+    if (!CHROMIUM || !navigator.mediaDevices?.getUserMedia) return null;
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      stream.getTracks().forEach((t) => t.stop());
+      return null;
+    } catch (e) {
+      const name = (e as DOMException).name;
+      if (name === 'NotAllowedError' || name === 'SecurityError') return 'not-allowed';
+      if (name === 'NotFoundError' || name === 'NotReadableError') return 'audio-capture';
+      return null;
+    }
+  }
+
   /** Écoute une phrase. Résout avec le texte final, ou rejette avec un code d'erreur. */
-  listen(lang = 'fr-FR'): Promise<string> {
-    if (!this.ctor) return Promise.reject<string>('unsupported' as ListenError);
+  async listen(lang = 'fr-FR'): Promise<string> {
+    if (!this.ctor) throw 'unsupported' as ListenError;
     this.stopSpeaking();
     this.abort();
+    const denied = await this.micAccess();
+    if (denied) throw denied;
     return new Promise<string>((resolve, reject) => {
       const rec = new this.ctor!();
       this.rec = rec;
