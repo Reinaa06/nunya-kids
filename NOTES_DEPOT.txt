@@ -16,6 +16,7 @@ NOUVEAUTÉS DE LA FINALE
 - Assistant en éwé et en kabyè : cartes questions utilisables sans micro, dans tous les navigateurs ; réponses lues par des voix humaines enregistrées (jamais de traduction automatique), dates affichées en grand. La carte « Mon enfant est malade » renvoie toujours vers le centre de santé.
 - Téléphone simple (*123#, simulé) : prochain rendez-vous, état de l'acte de naissance, rappel par un agent communautaire.
 - Indicateurs d'impact pour l'administration (données de démonstration, jamais nominatives).
+- Nouvelle interface : lisible sur téléphone et sur ordinateur, contrastes vérifiés, texte agrandi jusqu'à 150 %, thème sombre ou contrasté.
 - Parcours 0-6 ans, export des données du profil (droit d'accès), réglages de production (HTTPS, Docker).
 
 À TESTER (5 min) – mot de passe : demo1234
@@ -36,3 +37,4 @@ LIMITES
 Contenus, traductions et signes d'alerte de démonstration, à valider par des professionnels et des locuteurs natifs. SMS et USSD simulés (opérateur à associer). Partenariats et intégrations institutionnelles visés, non acquis : aucun accès à un système sans accord formel. La dictée vocale dépend du navigateur (Chrome, Edge, Safari) ; les cartes questions marchent partout.
 
 DÉMO : https://nunya-kids.netlify.app (mot de passe : demo1234)
+Copie de secours : https://nunya-kids.vercel.app
