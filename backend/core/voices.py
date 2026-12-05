@@ -32,6 +32,20 @@ MAX_AUDIO = 1_000_000  # une phrase de 10 secondes pèse environ 40 000 octets
 AUDIO = re.compile(r"data:(audio/(?:webm|mp4|mpeg|ogg|aac|wav|x-wav|x-m4a|3gpp))(?:;[^,;]+)*;base64,(.+)", re.S)
 
 
+def read_sound(value):
+    """Son envoyé en « data URL » : renvoie (type, octets) ou refuse."""
+    found = AUDIO.fullmatch(value) if isinstance(value, str) and len(value) < MAX_AUDIO * 1.4 else None
+    if not found:
+        raise ValidationError({"audio": "Ce son n'est pas accepté. Il doit être court (30 secondes au plus)."})
+    try:
+        sound = base64.b64decode(found[2], validate=True)
+    except ValueError:
+        sound = b""
+    if not 0 < len(sound) <= MAX_AUDIO:
+        raise ValidationError({"audio": "Ce son est illisible ou trop long."})
+    return found[1], sound
+
+
 def check_language(value) -> str:
     if value not in LANGUAGES:
         raise ValidationError({"language": "Langue inconnue."})
@@ -112,7 +126,7 @@ class VoiceStudioView(APIView):
                 raise ValidationError({"text": "Texte trop long."})
             changes["text"] = text.strip()
         if audio is not None:
-            changes["mime"], changes["audio"] = self.sound(audio)
+            changes["mime"], changes["audio"] = read_sound(audio)
         if not changes:
             raise ValidationError("Rien à enregistrer.")
 
@@ -126,18 +140,6 @@ class VoiceStudioView(APIView):
                 setattr(draft, field, value)
             draft.save()
         return Response(describe(draft))
-
-    def sound(self, value):
-        found = AUDIO.fullmatch(value) if isinstance(value, str) and len(value) < MAX_AUDIO * 1.4 else None
-        if not found:
-            raise ValidationError({"audio": "Ce son n'est pas accepté. Il doit être court (30 secondes au plus)."})
-        try:
-            sound = base64.b64decode(found[2], validate=True)
-        except ValueError:
-            sound = b""
-        if not 0 < len(sound) <= MAX_AUDIO:
-            raise ValidationError({"audio": "Ce son est illisible ou trop long."})
-        return found[1], sound
 
 
 class AdminVoicesView(APIView):

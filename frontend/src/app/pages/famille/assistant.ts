@@ -96,7 +96,8 @@ const SUGGESTIONS_GROSSESSE = [
           @if (voice.ready(l) === false) {
             <div class="alert alert-warn inset" role="status"><nk-icon name="audio" [size]="16" />
               <span>Les phrases en {{ localLabel() }} ne sont pas encore enregistrées. Elles le seront par des locuteurs natifs, sans traduction automatique.
-                En attendant, NUNYA répond en français, à l'écrit.</span></div>
+                En attendant, NUNYA répond en français, à l'écrit.
+                Vous parlez {{ localLabel().toLowerCase() }} ? <a routerLink="/preter-ma-voix" [queryParams]="{ langue: l === 'ee' ? 'ewe' : 'kabye' }">Prêtez votre voix</a>.</span></div>
           }
         }
         @if (!local()) {

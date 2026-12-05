@@ -439,6 +439,61 @@ class Voice(models.Model):
         constraints = [models.UniqueConstraint(fields=["language", "key", "published"], name="une_voix_par_phrase")]
 
 
+class Contributor(models.Model):
+    """Personne qui prête sa voix sur la page publique, sans compte. Son navigateur garde un code secret ; on n'en garde que l'empreinte."""
+    secret_hash = models.CharField(max_length=64, unique=True)
+    language = models.CharField(max_length=3, choices=LANGUAGES)
+    name = models.CharField("pseudonyme facultatif", max_length=40, blank=True)
+    # Accord obligatoire : écoute par les participants et l'équipe, puis usage dans l'assistant après vérification.
+    consented_at = models.DateTimeField(default=timezone.now)
+    # Accord facultatif et retirable : servir plus tard à entraîner une intelligence artificielle.
+    consent_training = models.BooleanField(default=False)
+    created_at = models.DateTimeField(default=timezone.now)
+
+
+class Sentence(models.Model):
+    """Phrase écrite en éwé ou en kabyè par un participant, à lire par d'autres. Avec une clé, c'est la traduction
+    humaine d'une phrase de l'assistant (core/voices.py). Validée par deux avis favorables d'autres participants."""
+    language = models.CharField(max_length=3, choices=LANGUAGES)
+    text = models.CharField(max_length=200)
+    french = models.CharField("sens en français", max_length=200, blank=True)
+    key = models.CharField(max_length=40, blank=True)
+    contributor = models.ForeignKey(Contributor, on_delete=models.CASCADE, related_name="sentences")
+    created_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+
+class Recording(models.Model):
+    """Phrase lue à voix haute par un participant. Validée par deux avis favorables d'autres participants."""
+    language = models.CharField(max_length=3, choices=LANGUAGES)
+    contributor = models.ForeignKey(Contributor, on_delete=models.CASCADE, related_name="recordings")
+    sentence = models.ForeignKey(Sentence, on_delete=models.CASCADE, related_name="recordings")
+    audio = models.BinaryField(default=bytes)
+    mime = models.CharField(max_length=20)
+    created_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        ordering = ["-created_at"]
+        constraints = [models.UniqueConstraint(fields=["contributor", "sentence"], name="une_lecture_par_phrase")]
+
+
+class Review(models.Model):
+    """Avis d'un participant sur l'enregistrement ou la phrase d'un autre : une seule fois par élément."""
+    contributor = models.ForeignKey(Contributor, on_delete=models.CASCADE, related_name="reviews")
+    recording = models.ForeignKey(Recording, null=True, blank=True, on_delete=models.CASCADE, related_name="reviews")
+    sentence = models.ForeignKey(Sentence, null=True, blank=True, on_delete=models.CASCADE, related_name="reviews")
+    agree = models.BooleanField()
+    created_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["contributor", "recording"], name="un_avis_par_enregistrement"),
+            models.UniqueConstraint(fields=["contributor", "sentence"], name="un_avis_par_phrase"),
+        ]
+
+
 class Referral(models.Model):
     class Status(models.TextChoices):
         CREATED = "CREATED", "Créée"
@@ -508,7 +563,7 @@ ACCESS_RESOURCE_LABELS = {
     "session": "session", "account": "compte", "referral": "orientation", "birth": "dossier de naissance",
     "request": "demande", "conversation": "conversation", "appointment": "rendez-vous", "child": "profil",
     "content": "contenu", "user": "utilisateur", "structure": "structure", "sync": "actions hors connexion",
-    "ussd": "service USSD", "task": "tâches", "voice": "voix en langue locale",
+    "ussd": "service USSD", "task": "tâches", "voice": "voix en langue locale", "collect": "collecte des voix",
 }
 
 

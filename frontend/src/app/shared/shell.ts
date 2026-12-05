@@ -127,6 +127,7 @@ export const NAV: Record<Role, { subtitle: string; sections: NavSection[] }> = {
         { label: 'Contenus à valider', short: 'Contenus', icon: 'book', link: '/admin/contenus', bottom: true },
         { label: 'Vidéos pour les enfants', icon: 'play', link: '/admin/videos' },
         { label: 'Voix éwé et kabyè', icon: 'mic', link: '/admin/voix' },
+        { label: 'Collecte des voix', icon: 'users', link: '/admin/collecte' },
         { label: 'Parcours type', icon: 'journey', link: '/admin/parcours-type' },
       ] },
     ],

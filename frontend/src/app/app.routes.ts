@@ -15,6 +15,7 @@ export const routes: Routes = [
   { path: 'connexion', title: 'Connexion · NUNYA KIDS', loadComponent: () => import('./pages/auth/login').then((m) => m.LoginPage) },
   { path: 'parcours-type', title: 'Parcours type · NUNYA KIDS', loadComponent: parcoursType, data: { standalone: true } },
   { path: 'voix/:token', title: 'Voix · NUNYA KIDS', loadComponent: () => import('./pages/voice-studio').then((m) => m.VoiceStudioPage) },
+  { path: 'preter-ma-voix', title: 'Prêter ma voix · NUNYA KIDS', loadComponent: () => import('./pages/contribute').then((m) => m.ContributePage) },
   { path: 'donnees-personnelles', title: 'Vos données · NUNYA KIDS', loadComponent: () => import('./pages/privacy-notice').then((m) => m.PrivacyNoticePage) },
 
   {
@@ -103,6 +104,7 @@ export const routes: Routes = [
       { path: 'journal', title: "Journal d'accès · NUNYA KIDS", loadComponent: () => import('./pages/admin/admin').then((m) => m.AdminLogsPage) },
       { path: 'contenus', title: 'Contenus · NUNYA KIDS', loadComponent: () => import('./pages/admin/admin').then((m) => m.AdminContentsPage) },
       { path: 'voix', title: 'Voix · NUNYA KIDS', loadComponent: () => import('./pages/admin/voices').then((m) => m.AdminVoicesPage) },
+      { path: 'collecte', title: 'Collecte des voix · NUNYA KIDS', loadComponent: () => import('./pages/admin/collect').then((m) => m.AdminCollectPage) },
       { path: 'videos', title: 'Vidéos · NUNYA KIDS', loadComponent: () => import('./pages/admin/videos').then((m) => m.AdminVideosPage) },
       { path: 'impact', title: "Indicateurs d'impact · NUNYA KIDS", loadComponent: () => import('./pages/admin/impact').then((m) => m.ImpactPage) },
       { path: 'parcours-type', loadComponent: parcoursType },

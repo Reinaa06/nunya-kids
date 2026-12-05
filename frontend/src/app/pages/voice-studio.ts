@@ -5,17 +5,9 @@ import { ApiService, errorMessage } from '../core/api.service';
 import { PHRASES } from '../core/assistant/local-voice';
 import { VoicePhrase } from '../core/models';
 import { Icon, Logo } from '../shared/icon';
+import { LANGS, SoundRecorder, insertLetter } from '../shared/recorder';
 
 const KEYS = Object.keys(PHRASES);
-const LANGS: Record<string, { label: string; letters: string[] }> = {
-  EWE: { label: 'éwé', letters: ['ɖ', 'ɛ', 'ƒ', 'ɣ', 'ŋ', 'ɔ', 'ʋ'] },
-  KBP: { label: 'kabyè', letters: ['ɖ', 'ɛ', 'ɣ', 'ɩ', 'ñ', 'ŋ', 'ɔ', 'ʊ'] },
-};
-const MAX_SECONDS = 30;
-/** Formats lus par le plus de téléphones d'abord. */
-const FORMATS = ['audio/mp4;codecs=mp4a.40.2', 'audio/webm;codecs=opus', 'audio/mp4'];
-/** Certains téléphones n'indiquent pas le type d'un fichier audio (notes vocales WhatsApp). */
-const TYPES: Record<string, string> = { opus: 'audio/ogg', ogg: 'audio/ogg', m4a: 'audio/mp4', mp4: 'audio/mp4', mp3: 'audio/mpeg', aac: 'audio/aac', wav: 'audio/wav', webm: 'audio/webm' };
 
 /** Traduction et enregistrement des phrases, une par une, par une personne qui parle la langue (lien sans compte). */
 @Component({
@@ -69,7 +61,7 @@ const TYPES: Record<string, string> = { opus: 'audio/ogg', ogg: 'audio/ogg', m4a
               @if (!recording()) {
                 @if (current()?.audio; as a) { <audio controls [src]="api.voiceUrl(a)" aria-label="Écouter votre enregistrement"></audio> }
                 <span class="btn btn-secondary btn-sm file">Choisir un audio du téléphone
-                  <input type="file" accept="audio/*,.opus,.m4a" aria-label="Choisir un audio du téléphone" [disabled]="saving()" (change)="pick($event)"></span>
+                  <input type="file" accept="audio/*,.opus,.m4a" aria-label="Choisir un audio du téléphone" [disabled]="saving()" (change)="sound.pick($event)"></span>
               }
             </div>
             @if (error()) { <div class="form-error" role="alert">{{ error() }}
@@ -99,7 +91,8 @@ export class VoiceStudioPage implements OnDestroy {
   private readonly token = inject(ActivatedRoute).snapshot.paramMap.get('token')!;
   protected readonly phrases = PHRASES;
   protected readonly keys = KEYS;
-  protected readonly canRecord = typeof MediaRecorder !== 'undefined' && !!navigator.mediaDevices?.getUserMedia;
+  protected readonly canRecord = SoundRecorder.supported;
+  protected readonly sound = new SoundRecorder((s) => { this.pending.set(s); this.sendSound(); });
   protected readonly language = signal('');
   protected readonly lang = computed(() => LANGS[this.language()]);
   protected readonly fatal = signal('');
@@ -112,16 +105,13 @@ export class VoiceStudioPage implements OnDestroy {
   protected readonly key = computed<string | undefined>(() => KEYS[this.index()]);
   protected readonly current = computed<VoicePhrase | undefined>(() => this.saved()[this.key() ?? '']);
   protected readonly text = signal('');
-  protected readonly recording = signal(false);
+  protected readonly recording = this.sound.recording;
   protected readonly saving = signal(false);
   /** Son pas encore reçu par le serveur : gardé à l'écran pour pouvoir le renvoyer. */
   protected readonly pending = signal<string | null>(null);
   protected readonly busy = computed(() => this.recording() || this.saving());
   protected readonly missing = computed(() => KEYS.filter((k) => !this.saved()[k]?.audio));
   protected readonly done = computed(() => KEYS.length - this.missing().length);
-  private recorder: MediaRecorder | null = null;
-  private timer = 0;
-  private closed = false;
 
   constructor() {
     this.api.voiceStudio(this.token).subscribe({
@@ -151,51 +141,11 @@ export class VoiceStudioPage implements OnDestroy {
     else this.send({ text: this.text() }, () => this.open(i));
   }
 
-  protected insert(box: HTMLTextAreaElement, letter: string) {
-    box.setRangeText(letter, box.selectionStart, box.selectionEnd, 'end');
-    this.text.set(box.value);
-    box.focus();
-  }
+  protected insert(box: HTMLTextAreaElement, letter: string) { this.text.set(insertLetter(box, letter)); }
 
   protected async toggle() {
-    if (this.recorder) { this.recorder.stop(); return; }
     this.error.set('');
-    let stream: MediaStream;
-    try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); } catch {
-      this.error.set("Le micro est bloqué. Autorisez-le dans votre navigateur, ou choisissez un audio du téléphone.");
-      return;
-    }
-    const stopMic = () => stream.getTracks().forEach((t) => t.stop());
-    if (this.closed || this.recorder) { stopMic(); return; }
-    const recorder = new MediaRecorder(stream, { mimeType: FORMATS.find((f) => MediaRecorder.isTypeSupported(f)), audioBitsPerSecond: 32000 });
-    const parts: Blob[] = [];
-    recorder.ondataavailable = (e) => parts.push(e.data);
-    recorder.onstop = () => {
-      clearTimeout(this.timer);
-      stopMic();
-      this.recorder = null;
-      this.recording.set(false);
-      if (!this.closed) this.read(new Blob(parts, { type: recorder.mimeType }));
-    };
-    this.recorder = recorder;
-    recorder.start();
-    this.recording.set(true);
-    this.timer = window.setTimeout(() => recorder.stop(), MAX_SECONDS * 1000);
-  }
-
-  protected pick(e: Event) {
-    const input = e.target as HTMLInputElement;
-    const file = input.files?.[0];
-    input.value = '';
-    if (!file) return;
-    const type = TYPES[file.name.split('.').pop()!.toLowerCase()] ?? file.type;
-    this.read(new Blob([file], { type }));
-  }
-
-  private read(sound: Blob) {
-    const reader = new FileReader();
-    reader.onload = () => { this.pending.set(reader.result as string); this.sendSound(); };
-    reader.readAsDataURL(sound);
+    this.error.set(await this.sound.toggle());
   }
 
   protected sendSound() {
@@ -217,5 +167,5 @@ export class VoiceStudioPage implements OnDestroy {
 
   protected leaving(e: Event) { if (this.pending() || this.busy()) e.preventDefault(); }
 
-  ngOnDestroy() { this.closed = true; this.recorder?.stop(); }
+  ngOnDestroy() { this.sound.close(); }
 }

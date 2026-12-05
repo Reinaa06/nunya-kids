@@ -11,6 +11,7 @@ import {
   JourneyPhase, Message, Referral, ReferralStatus, Reminder, RequestKind, RequestStatus, Role, ServiceRequest, Stage,
   Step, StepStatus, Structure, User, Video, VoicePhrase,
 } from '../models';
+import { PHRASES } from '../assistant/local-voice';
 
 export class ApiError {
   constructor(public status: number, public body: unknown) {}
@@ -37,6 +38,16 @@ interface DReferral { id: number; reference: string; child_id: number; from_id: 
 interface DTask extends Omit<CommunityTask, 'status_label' | 'kind_label'> { agent_id: number; }
 interface DLog { id: number; user_id: number; action: string; resource: string; object_ref: string; created_at: string; }
 
+interface DCollect {
+  people: { id: number; secret: string; language: string; name: string; training: boolean; created_at: string }[];
+  sentences: { id: number; cid: number; language: string; text: string; french: string; key: string; created_at: string }[];
+  recordings: { id: number; cid: number; sid: number; language: string; audio: string; created_at: string }[];
+  reviews: { cid: number; rid?: number; sid?: number; agree: boolean }[];
+}
+/** Les sons sont gardés dans le navigateur : la démonstration en limite le nombre. */
+const DEMO_MAX_RECORDINGS = 30;
+const COLLECT_KEYS = Object.keys(PHRASES);
+
 interface State {
   seq: number;
   structures: Structure[];
@@ -59,6 +70,8 @@ interface State {
   failures?: Record<string, { n: number; until: number }>;
   /** Actions déjà appliquées (identifiant client → réponse) : une action rejouée n'a qu'un seul effet. */
   processed?: Record<string, { user_id: number; status: number; body: unknown }>;
+  /** « Prêter ma voix » (miroir de core/collect.py). */
+  collect?: DCollect;
 }
 
 // ------------------------------------------------------------------ libellés
@@ -133,7 +146,7 @@ const ACTION_LABEL: Record<string, string> = {
 const RESOURCE_LABEL: Record<string, string> = {
   session: 'session', account: 'compte', referral: 'orientation', birth: 'dossier de naissance', request: 'demande',
   conversation: 'conversation', appointment: 'rendez-vous', child: 'profil', content: 'contenu', user: 'utilisateur',
-  structure: 'structure', sync: 'actions hors connexion', ussd: 'service USSD', voice: 'voix en langue locale',
+  structure: 'structure', sync: 'actions hors connexion', ussd: 'service USSD', voice: 'voix en langue locale', collect: 'collecte des voix',
 };
 const USSD_MENU = '[DÉMO] NUNYA KIDS\n1. Mon prochain rendez-vous\n2. Acte de naissance\n3. Être rappelé par un agent communautaire\n0. Quitter';
 
@@ -776,7 +789,7 @@ export class DemoDb {
   }
 
   // ---------- routage HTTP
-  handle(method: string, path: string, query: URLSearchParams, body: any, token: string | null, clientId: string | null = null): { status: number; body: unknown } {
+  handle(method: string, path: string, query: URLSearchParams, body: any, token: string | null, clientId: string | null = null, contributor: string | null = null): { status: number; body: unknown } {
     const ok = (b: unknown, status = 200) => ({ status, body: b });
     const seg = path.replace(/^\/+|\/+$/g, '').split('/');
     const route = seg.join('/');
@@ -808,6 +821,7 @@ export class DemoDb {
       return ok({ token: tk, user: this.user(u!) });
     }
     if (seg[0] === 'voices' && seg[1] === 'studio') return ok(this.voiceStudio(seg[2], method, body));
+    if (seg[0] === 'collect') { const r = this.collect(seg.slice(1), method, query, body ?? {}, contributor); this.save(); return r; }
     if (route === 'auth/register' && method === 'POST') return ok(this.register(body), 201);
 
     // --- authentifié
@@ -1489,6 +1503,7 @@ export class DemoDb {
           this.log(u, 'delete', 'voice', `${b.language} ${b.key}`);
           return ok(null, 204);
         }
+        if (b1 === 'collect') { const r = this.collectAdmin(b2, method, q, b, u); this.save(); return r; }
         if (b1 === 'impact' && method === 'GET') return ok(this.impact());
         if (b1 === 'access-logs' && method === 'GET') {
           return ok(this.s.logs.slice(0, 100).map((l): AccessLog => {
@@ -1522,6 +1537,187 @@ export class DemoDb {
     draft.version = String(Date.now());
     this.save();
     return draft;
+  }
+
+  // ---------- « Prêter ma voix » (miroir de core/collect.py)
+  private votes(item: { rid?: number; sid?: number }) {
+    const mine = (this.s.collect?.reviews ?? []).filter((r) => (item.rid ? r.rid === item.rid : r.sid === item.sid));
+    const ok = mine.filter((r) => r.agree).length;
+    return { ok, ko: mine.length - ok };
+  }
+  private collectStatus(v: { ok: number; ko: number }) {
+    return v.ok >= 2 && v.ok > v.ko ? 'valide' : v.ko >= 2 && v.ko > v.ok ? 'ecarte' : 'attente';
+  }
+  private collectSentence(s: DCollect['sentences'][number]) { return { id: s.id, text: s.text, french: s.french, key: s.key }; }
+  private collectStats() {
+    const c = this.s.collect;
+    const out: Record<string, unknown> = {};
+    for (const l of ['EWE', 'KBP']) {
+      const recs = (c?.recordings ?? []).filter((r) => r.language === l);
+      out[l] = {
+        contributors: (c?.people ?? []).filter((p) => p.language === l).length,
+        sentences: (c?.sentences ?? []).filter((s) => s.language === l).length,
+        recordings: recs.length,
+        validated: recs.filter((r) => this.collectStatus(this.votes({ rid: r.id })) === 'valide').length,
+      };
+    }
+    return out;
+  }
+  private collectText(b: any, name: string, required = true, size = 200) {
+    const value = String(b?.[name] ?? '').split(/\s+/).filter(Boolean).join(' ');
+    if (required && value.length < 2) throw new ApiError(400, { [name]: ['Écrivez au moins quelques mots.'] });
+    if (value.length > size) throw new ApiError(400, { [name]: [`${size} caractères au plus.`] });
+    if (/https?:|www\.|@|\.(com|org|net|tg)\b/i.test(value)) throw new ApiError(400, { [name]: ["Pas d'adresse internet ni de courriel."] });
+    return value;
+  }
+  private collect(seg: string[], method: string, query: URLSearchParams, b: any, secret: string | null): { status: number; body: unknown } {
+    const c = (this.s.collect ??= { people: [], sentences: [], recordings: [], reviews: [] });
+    const lang = (v: unknown) => { if (v !== 'EWE' && v !== 'KBP') throw new ApiError(400, { language: ['Langue inconnue.'] }); return v; };
+    const [what] = seg;
+    if (what === 'stats') return { status: 200, body: this.collectStats() };
+    if (what === 'join' && method === 'POST') {
+      if (b.adult !== true) throw new ApiError(400, { adult: ['Cette page est réservée aux personnes de 18 ans ou plus.'] });
+      if (b.consent !== true) throw new ApiError(400, { consent: ['Votre accord est nécessaire pour participer.'] });
+      const p = { id: this.id(), secret: crypto.randomUUID(), language: lang(b.language), name: this.collectText(b, 'name', false, 40), training: b.training === true, created_at: nowIso() };
+      c.people.push(p);
+      return { status: 201, body: { secret: p.secret, ...this.collectProfile(p) } };
+    }
+    const me = secret ? c.people.find((p) => p.secret === secret) : undefined;
+    if (!me) throw new ApiError(401, { detail: 'Ouvrez à nouveau la page « Prêter ma voix » pour participer.' });
+    const notMine = <T extends { cid: number; language: string }>(x: T) => x.cid !== me.id && x.language === me.language;
+    const rejected = (v: { ok: number; ko: number }) => this.collectStatus(v) === 'ecarte';
+    if (what === 'me') {
+      if (method === 'DELETE') {
+        const sids = c.sentences.filter((s) => s.cid === me.id).map((s) => s.id);
+        const rids = c.recordings.filter((r) => r.cid === me.id || sids.includes(r.sid)).map((r) => r.id);
+        c.people = c.people.filter((p) => p !== me);
+        c.sentences = c.sentences.filter((s) => !sids.includes(s.id));
+        c.recordings = c.recordings.filter((r) => !rids.includes(r.id));
+        c.reviews = c.reviews.filter((r) => r.cid !== me.id && !rids.includes(r.rid!) && !sids.includes(r.sid!));
+        return { status: 204, body: null };
+      }
+      if (method === 'PATCH') {
+        if ('training' in b) me.training = b.training === true;
+        if ('language' in b) me.language = lang(b.language);
+        if ('name' in b) me.name = this.collectText(b, 'name', false, 40);
+      }
+      return { status: 200, body: this.collectProfile(me) };
+    }
+    if (what === 'next') {
+      const task = query.get('task');
+      if (task === 'read') {
+        const list = c.sentences.filter((s) => notMine(s) && !rejected(this.votes({ sid: s.id })) && !c.recordings.some((r) => r.sid === s.id && r.cid === me.id));
+        const reads = (s: { id: number }) => c.recordings.filter((r) => r.sid === s.id).length;
+        const least = Math.min(...list.map(reads));
+        const pool = list.filter((s) => reads(s) === least);
+        const s = pool[Math.floor(Math.random() * pool.length)];
+        return { status: 200, body: { sentence: s ? this.collectSentence(s) : null } };
+      }
+      if (task === 'review') {
+        const undecided = (v: { ok: number; ko: number }) => this.collectStatus(v) === 'attente';
+        const recs = c.recordings.filter((r) => notMine(r) && undecided(this.votes({ rid: r.id })) && !c.reviews.some((v) => v.cid === me.id && v.rid === r.id));
+        const r = recs[Math.floor(Math.random() * recs.length)];
+        if (r) return { status: 200, body: { type: 'recording', id: r.id, audio: r.audio, sentence: this.collectSentence(c.sentences.find((s) => s.id === r.sid)!) } };
+        const sents = c.sentences.filter((s) => notMine(s) && undecided(this.votes({ sid: s.id })) && !c.reviews.some((v) => v.cid === me.id && v.sid === s.id));
+        const s = sents[Math.floor(Math.random() * sents.length)];
+        return { status: 200, body: s ? { type: 'sentence', id: s.id, sentence: this.collectSentence(s) } : { type: null } };
+      }
+      if (task === 'write') {
+        const done = new Set(c.sentences.filter((s) => s.language === me.language && s.key && !rejected(this.votes({ sid: s.id }))).map((s) => s.key));
+        return { status: 200, body: { keys: COLLECT_KEYS.filter((k) => !done.has(k)) } };
+      }
+      throw new ApiError(400, { task: ['Tâche inconnue.'] });
+    }
+    if (method !== 'POST') throw new ApiError(404, { detail: 'Introuvable.' });
+    if (what === 'sentences') {
+      const key = b.key || '';
+      if (key && !COLLECT_KEYS.includes(key)) throw new ApiError(400, { key: ['Phrase inconnue.'] });
+      const text = this.collectText(b, 'text');
+      if (c.sentences.some((s) => s.language === me.language && s.text.toLowerCase() === text.toLowerCase())) {
+        throw new ApiError(400, { text: ['Cette phrase a déjà été proposée. Merci, essayez-en une autre.'] });
+      }
+      const s = { id: this.id(), cid: me.id, language: me.language, text, french: this.collectText(b, 'french', false), key, created_at: nowIso() };
+      c.sentences.unshift(s);
+      return { status: 201, body: this.collectSentence(s) };
+    }
+    if (what === 'recordings') {
+      const s = c.sentences.find((x) => x.id === Number(b.sentence) && x.language === me.language);
+      if (!s) throw new ApiError(400, { sentence: ['Phrase introuvable.'] });
+      if (typeof b.audio !== 'string' || !b.audio.startsWith('data:audio/')) throw new ApiError(400, { audio: ["Ce son n'est pas accepté. Il doit être court (30 secondes au plus)."] });
+      const old = c.recordings.find((r) => r.cid === me.id && r.sid === s.id);
+      if (!old && c.recordings.length >= DEMO_MAX_RECORDINGS) throw new ApiError(400, { audio: [`Démonstration : ${DEMO_MAX_RECORDINGS} voix au plus dans ce navigateur.`] });
+      const r = old ?? { id: this.id(), cid: me.id, sid: s.id, language: me.language, audio: '', created_at: '' };
+      Object.assign(r, { audio: b.audio, created_at: nowIso() });
+      if (old) c.reviews = c.reviews.filter((v) => v.rid !== r.id);
+      else c.recordings.unshift(r);
+      return { status: 201, body: { id: r.id } };
+    }
+    if (what === 'reviews') {
+      if (typeof b.agree !== 'boolean') throw new ApiError(400, { agree: ['Oui ou non.'] });
+      const rec = b.recording ? c.recordings.find((r) => r.id === Number(b.recording) && notMine(r)) : undefined;
+      const sen = !b.recording && b.sentence ? c.sentences.find((s) => s.id === Number(b.sentence) && notMine(s)) : undefined;
+      if (!rec && !sen) throw new ApiError(400, { detail: 'Élément introuvable.' });
+      if (c.reviews.some((v) => v.cid === me.id && (rec ? v.rid === rec.id : v.sid === sen!.id))) throw new ApiError(400, { detail: 'Vous avez déjà donné votre avis.' });
+      c.reviews.push({ cid: me.id, agree: b.agree, ...(rec ? { rid: rec.id } : { sid: sen!.id }) });
+      return { status: 201, body: null };
+    }
+    throw new ApiError(404, { detail: 'Introuvable.' });
+  }
+  private collectProfile(p: DCollect['people'][number]) {
+    const c = this.s.collect!;
+    const recs = c.recordings.filter((r) => r.cid === p.id);
+    return {
+      language: p.language, name: p.name, training: p.training, recordings: recs.length,
+      sentences: c.sentences.filter((s) => s.cid === p.id).length, reviews: c.reviews.filter((r) => r.cid === p.id).length,
+      validated: recs.filter((r) => this.collectStatus(this.votes({ rid: r.id })) === 'valide').length,
+    };
+  }
+  private collectAdmin(action: string | undefined, method: string, query: URLSearchParams, b: any, u: DUser): { status: number; body: unknown } {
+    const c = (this.s.collect ??= { people: [], sentences: [], recordings: [], reviews: [] });
+    const name = (cid: number) => c.people.find((p) => p.id === cid);
+    if (!action && method === 'GET') {
+      const language = query.get('language');
+      if (language !== 'EWE' && language !== 'KBP') throw new ApiError(400, { language: ['Langue inconnue.'] });
+      this.log(u, 'list', 'collect', language);
+      return { status: 200, body: {
+        stats: this.collectStats(),
+        recordings: c.recordings.filter((r) => r.language === language).slice(0, 60).map((r) => {
+          const v = this.votes({ rid: r.id });
+          return { id: r.id, audio: r.audio, sentence: this.collectSentence(c.sentences.find((s) => s.id === r.sid)!), status: this.collectStatus(v), ...v,
+            speaker: name(r.cid)?.name ?? '', training: !!name(r.cid)?.training, created_at: r.created_at };
+        }),
+        sentences: c.sentences.filter((s) => s.language === language).slice(0, 60).map((s) => {
+          const v = this.votes({ sid: s.id });
+          return { ...this.collectSentence(s), status: this.collectStatus(v), ...v, author: name(s.cid)?.name ?? '', created_at: s.created_at };
+        }),
+      } };
+    }
+    if (action === 'export') throw new ApiError(400, { detail: "L'export n'existe que sur le serveur réel." });
+    if (method !== 'POST') throw new ApiError(404, { detail: 'Introuvable.' });
+    if (action === 'delete') {
+      const id = Number(b.id);
+      if (b.type === 'recording') c.recordings = c.recordings.filter((r) => r.id !== id);
+      else if (b.type === 'sentence') {
+        c.sentences = c.sentences.filter((s) => s.id !== id);
+        c.recordings = c.recordings.filter((r) => r.sid !== id);
+      } else throw new ApiError(400, { type: ['Type inconnu.'] });
+      this.log(u, 'delete', 'collect', `${b.type} ${id}`);
+      return { status: 204, body: null };
+    }
+    if (action === 'use') {
+      const r = c.recordings.find((x) => x.id === Number(b.recording));
+      const s = r && c.sentences.find((x) => x.id === r.sid);
+      if (!r || !s?.key) throw new ApiError(400, { recording: ["Seule une phrase de l'assistant peut être reprise."] });
+      if (this.collectStatus(this.votes({ rid: r.id })) !== 'valide' || this.collectStatus(this.votes({ sid: s.id })) !== 'valide') {
+        throw new ApiError(400, { recording: ['La phrase et la voix doivent d’abord être validées par les participants.'] });
+      }
+      const all = (this.s.voices ??= []);
+      this.s.voices = all.filter((v) => !(v.language === r.language && v.key === s.key && !v.published));
+      this.s.voices.push({ language: r.language, key: s.key, text: s.text, audio: r.audio, speaker: name(r.cid)?.name || 'Participant à la collecte', published: false, version: String(Date.now()) });
+      this.log(u, 'update', 'voice', `${r.language} ${s.key}`);
+      return { status: 200, body: { key: s.key } };
+    }
+    throw new ApiError(404, { detail: 'Introuvable.' });
   }
 
   /** Miroir de AdminUserViewSet.create + ProAccountCreateSerializer (Django). */

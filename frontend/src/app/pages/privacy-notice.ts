@@ -59,6 +59,16 @@ const UNKNOWN = 'À préciser avant l’ouverture du site aux familles';
       <li><b>Compte sans aucune utilisation :</b> deux ans. Un SMS vous prévient si votre numéro est vérifié, et le compte est effacé 30 jours plus tard.</li>
       <li><b>Journal des consultations :</b> un an.</li></ul></div></div>
 
+    <div class="card"><div class="card-header"><h2 class="card-title">Si vous prêtez votre voix</h2></div><div class="notice">
+      <p>La page « <a class="link" routerLink="/preter-ma-voix">Prêter ma voix</a> » réunit, sans compte, des phrases écrites et des voix en éwé et en kabyè.
+        Elle est réservée aux personnes de 18 ans ou plus. Une voix est une donnée personnelle.</p><ul>
+      <li><b>Ce qui est gardé :</b> vos phrases, vos enregistrements, vos avis, un prénom ou surnom facultatif et la date de vos accords.
+        Pas de nom complet, de téléphone ni de courriel. Votre navigateur garde un code secret qui vous reconnaît.</li>
+      <li><b>Accord obligatoire :</b> vos envois sont écoutés par d'autres participants et par l'équipe ; ceux qui sont validés peuvent servir à l'assistant des familles.</li>
+      <li><b>Accord facultatif :</b> servir plus tard à entraîner une intelligence artificielle. Seuls les envois validés, sans votre surnom, entrent dans les fichiers préparés pour cela.
+        Vous pouvez retirer cet accord à tout moment : vos envois sortent alors de tout prochain fichier. Une intelligence artificielle déjà entraînée ne peut pas oublier ce qu'elle a appris.</li>
+      <li><b>Tout effacer :</b> bouton « Effacer tous mes envois » sur la page, depuis le même téléphone.</li></ul></div></div>
+
     <div class="card"><div class="card-header"><h2 class="card-title">Vos droits</h2></div><div class="notice"><ul>
       <li><b>Voir et copier</b> vos données : « Confidentialité et langue » ou « Mon compte ».</li>
       <li><b>Corriger</b> une information, <b>retirer</b> votre accord de partage, <b>effacer</b> un profil : « Confidentialité et langue ».</li>

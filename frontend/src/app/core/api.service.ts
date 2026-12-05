@@ -1,13 +1,16 @@
-import { HttpClient, HttpParams } from '@angular/common/http';
+import { HttpClient, HttpHeaders, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { environment } from '../../environments/environment';
 import {
-  AiReply,
+  AiReply, CollectAdmin, CollectLanguage, CollectProfile, CollectReviewItem, CollectSentence, CollectStats,
   AccessLog, BirthRecord, ImpactStats, UssdReply, Child, CommunityTask, Content, Conversation, JourneyPhase, Message, ParentDashboard, ProDashboard,
   Referral, Reminder, RequestKind, ServiceRequest, Step, Structure, User, PrivacyInfo, Video, VoicePhrase,
 } from './models';
 
 type Params = Record<string, string | number | boolean | undefined | null>;
+
+/** Code secret du participant à « Prêter ma voix », gardé dans ce navigateur. */
+export const COLLECT_KEY = 'nk-collect';
 
 function toParams(p: Params = {}): HttpParams {
   let params = new HttpParams();
@@ -89,6 +92,35 @@ export class ApiService {
     return this.http.post<{ published: number }>(`${this.base}/admin/voices/publish/`, { language, versions });
   }
   deleteVoice(language: string, key: string) { return this.http.post<void>(`${this.base}/admin/voices/delete/`, { language, key }); }
+  // « Prêter ma voix » : sans compte, le code secret du navigateur désigne le participant
+  private get collector() { return { headers: new HttpHeaders({ 'X-Contributor': localStorage.getItem(COLLECT_KEY) ?? '' }) }; }
+  collectJoin(body: { language: CollectLanguage; name: string; adult: boolean; consent: boolean; training: boolean }) {
+    return this.http.post<CollectProfile & { secret: string }>(`${this.base}/collect/join/`, body);
+  }
+  collectMe() { return this.http.get<CollectProfile>(`${this.base}/collect/me/`, this.collector); }
+  collectUpdate(body: Partial<Pick<CollectProfile, 'training' | 'language' | 'name'>>) {
+    return this.http.patch<CollectProfile>(`${this.base}/collect/me/`, body, this.collector);
+  }
+  collectForget() { return this.http.delete<void>(`${this.base}/collect/me/`, this.collector); }
+  collectRead() { return this.http.get<{ sentence: CollectSentence | null }>(`${this.base}/collect/next/`, { ...this.collector, params: { task: 'read' } }); }
+  collectToReview() { return this.http.get<CollectReviewItem>(`${this.base}/collect/next/`, { ...this.collector, params: { task: 'review' } }); }
+  collectToWrite() { return this.http.get<{ keys: string[] }>(`${this.base}/collect/next/`, { ...this.collector, params: { task: 'write' } }); }
+  collectSentence(body: { text: string; french: string; key: string }) {
+    return this.http.post<CollectSentence>(`${this.base}/collect/sentences/`, body, this.collector);
+  }
+  collectRecording(sentence: number, audio: string) {
+    return this.http.post<{ id: number }>(`${this.base}/collect/recordings/`, { sentence, audio }, this.collector);
+  }
+  collectReview(body: { recording?: number; sentence?: number; agree: boolean }) {
+    return this.http.post<void>(`${this.base}/collect/reviews/`, body, this.collector);
+  }
+  collectStats() { return this.get<CollectStats>('collect/stats/'); }
+  adminCollect(language: CollectLanguage) { return this.get<CollectAdmin>('admin/collect/', { language }); }
+  adminCollectDelete(type: 'recording' | 'sentence', id: number) { return this.http.post<void>(`${this.base}/admin/collect/delete/`, { type, id }); }
+  adminCollectUse(recording: number) { return this.http.post<{ key: string }>(`${this.base}/admin/collect/use/`, { recording }); }
+  adminCollectExport(language: CollectLanguage) {
+    return this.http.get(`${this.base}/admin/collect/export/`, { params: { language }, responseType: 'blob' });
+  }
   validateContent(id: number) { return this.http.post<Content>(`${this.base}/contents/${id}/validate/`, {}); }
 
   // orientations

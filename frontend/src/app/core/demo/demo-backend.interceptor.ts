@@ -24,7 +24,7 @@ export const demoBackendInterceptor: HttpInterceptorFn = (req, next) => {
   const clientId = req.headers.get('X-Client-Id');
 
   try {
-    const res = demoDb().handle(req.method, path, query, req.body, token, clientId);
+    const res = demoDb().handle(req.method, path, query, req.body, token, clientId, req.headers.get('X-Contributor'));
     const body = res.body === undefined ? null : structuredClone(res.body);
     return of(new HttpResponse({ status: res.status, body, url: req.url })).pipe(delay(120));
   } catch (e) {

@@ -3,7 +3,7 @@ from django.contrib import admin
 from django.urls import include, path
 from rest_framework.routers import DefaultRouter
 
-from core import accounts, assistant, impact, privacy, sync, ussd, views, voices
+from core import accounts, assistant, collect, impact, privacy, sync, ussd, views, voices
 
 router = DefaultRouter()
 router.register("children", views.ChildViewSet, basename="child")
@@ -49,6 +49,15 @@ urlpatterns = [
     path("api/voices/studio/<str:token>/", voices.VoiceStudioView.as_view()),
     path("api/voices/<str:language>/", voices.VoicesView.as_view()),
     path("api/admin/voices/<str:action>/", voices.AdminVoicesView.as_view()),
+    path("api/collect/join/", collect.JoinView.as_view()),
+    path("api/collect/me/", collect.MeView.as_view()),
+    path("api/collect/next/", collect.NextView.as_view()),
+    path("api/collect/stats/", collect.StatsView.as_view()),
+    path("api/collect/audio/<str:signed>/", collect.AudioView.as_view()),
+    path("api/collect/<str:kind>/", collect.ContributeView.as_view()),
+    path("api/admin/collect/", collect.AdminCollectView.as_view()),
+    path("api/admin/collect/export/", collect.ExportView.as_view()),
+    path("api/admin/collect/<str:action>/", collect.AdminCollectView.as_view()),
     path("api/admin/impact/", impact.ImpactView.as_view()),
     path("api/ussd/simulate/", impact.UssdSimulateView.as_view()),
     path("api/ussd/<str:secret>/", ussd.gateway),

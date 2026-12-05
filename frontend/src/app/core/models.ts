@@ -152,6 +152,18 @@ export interface AiReply { type: string; text?: string; source?: string; }
 /** Vidéo éducative pour les enfants, lue par YouTube. */
 /** Phrase de l'assistant en éwé ou en kabyè. `version` change à chaque enregistrement. */
 export interface VoicePhrase { key: string; text: string; audio: string; speaker: string; published: boolean; version: string; }
+/** « Prêter ma voix » (core/collect.py). */
+export type CollectLanguage = 'EWE' | 'KBP';
+export interface CollectProfile { language: CollectLanguage; name: string; training: boolean; recordings: number; sentences: number; reviews: number; validated: number; }
+export interface CollectSentence { id: number; text: string; french: string; key: string; }
+export interface CollectReviewItem { type: 'recording' | 'sentence' | null; id?: number; audio?: string; sentence?: CollectSentence; }
+export type CollectStatus = 'valide' | 'attente' | 'ecarte';
+export type CollectStats = Record<CollectLanguage, { contributors: number; sentences: number; recordings: number; validated: number }>;
+export interface CollectAdmin {
+  stats: CollectStats;
+  recordings: { id: number; audio: string; sentence: CollectSentence; status: CollectStatus; ok: number; ko: number; speaker: string; training: boolean; created_at: string }[];
+  sentences: (CollectSentence & { status: CollectStatus; ok: number; ko: number; author: string; created_at: string })[];
+}
 export interface Video { id: number; title: string; youtube_id: string; category: string; language: string; }
 
 export interface Content {

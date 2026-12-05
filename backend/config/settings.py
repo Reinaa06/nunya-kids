@@ -100,7 +100,13 @@ REST_FRAMEWORK = {
     "DEFAULT_PERMISSION_CLASSES": ["rest_framework.permissions.IsAuthenticated"],
     "DEFAULT_PAGINATION_CLASS": None,
     # Limitation par adresse IP des points d'entrée d'authentification
-    "DEFAULT_THROTTLE_RATES": {"auth": os.environ.get("AUTH_THROTTLE_RATE", "20/min"), "assistant": "10/min"},
+    "DEFAULT_THROTTLE_RATES": {
+        "auth": os.environ.get("AUTH_THROTTLE_RATE", "20/min"), "assistant": "10/min",
+        # Page publique « Prêter ma voix » : par participant, par adresse (partagée par beaucoup de téléphones), inscriptions
+        "collect": os.environ.get("COLLECT_THROTTLE_RATE", "60/min"),
+        "collect_ip": os.environ.get("COLLECT_IP_THROTTLE_RATE", "600/min"),
+        "collect_join": os.environ.get("COLLECT_JOIN_THROTTLE_RATE", "20/min"),
+    },
     # Nombre de serveurs intermédiaires (proxy, équilibreur) devant l'API. Sans ce réglage, un faux en-tête
     # X-Forwarded-For suffirait à changer d'adresse et à contourner la limite. 0 = l'API est exposée directement.
     "NUM_PROXIES": int(os.environ.get("DJANGO_NUM_PROXIES", "0" if DEBUG else "1")),
