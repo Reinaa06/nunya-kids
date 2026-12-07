@@ -1,10 +1,11 @@
-import { ChangeDetectionStrategy, Component, ElementRef, computed, inject, input, output, signal, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, computed, inject, input, output, signal, viewChild } from '@angular/core';
 import { DomSanitizer } from '@angular/platform-browser';
 import { ApiService, errorMessage } from '../core/api.service';
 import { Video } from '../core/models';
 import { OfflineService } from '../core/offline/offline.service';
 import { Icon } from './icon';
-import { Empty } from './ui';
+import { Empty, ToastService } from './ui';
+import { VideoCache } from './video-cache';
 
 export const VIDEO_CATEGORIES = [
   { v: 'CHANSON', l: 'Chansons' }, { v: 'CHIFFRES', l: 'Chiffres' }, { v: 'LETTRES', l: 'Lettres' },
@@ -14,7 +15,10 @@ export const VIDEO_LANGUAGES = [{ v: 'FR', l: 'Français' }, { v: 'EWE', l: 'Éw
 
 const PLAYER = 'https://www.youtube-nocookie.com';
 
-/** Vidéos éducatives : le lecteur YouTube ne se charge que lorsqu'on choisit une vidéo, et se ferme à la fin. */
+/**
+ * Vidéos éducatives : le lecteur YouTube ne se charge que lorsqu'on choisit une vidéo, et se ferme à la fin.
+ * Les fichiers vidéo (.mp4, .webm) peuvent être gardés sur le téléphone pour être regardés sans internet.
+ */
 @Component({
   selector: 'nk-videos',
   imports: [Icon, Empty],
@@ -25,10 +29,18 @@ const PLAYER = 'https://www.youtube-nocookie.com';
   @if (playing(); as v) {
     <div class="card">
       <div class="card-header">
-        <button class="btn btn-secondary btn-sm" (click)="playing.set(null)">← Vidéos</button>
+        <button class="btn btn-secondary btn-sm" (click)="close()">← Vidéos</button>
         <span class="card-title grow">{{ v.title }}</span>
       </div>
-      @if (off.offline()) { <nk-empty text="Les vidéos ont besoin d'internet." icon="offline" /> }
+      @if (v.file_url) {
+        @if (local()) {
+          <video class="video-frame" [src]="local()" controls autoplay playsinline (ended)="close()"></video>
+        } @else if (off.offline()) {
+          <nk-empty text="Cette vidéo n'est pas gardée sur le téléphone. Au retour d'internet, touchez « Garder sans internet » pour la regarder plus tard hors connexion." icon="offline" />
+        } @else {
+          <video class="video-frame" [src]="v.file_url" controls autoplay playsinline preload="metadata" (ended)="close()" (error)="error.set('La vidéo ne se lit pas : vérifiez la connexion.')"></video>
+        }
+      } @else if (off.offline()) { <nk-empty text="Les vidéos YouTube ont besoin d'internet. Les vidéos marquées « Sans internet » se regardent hors connexion." icon="offline" /> }
       @else {
         <iframe #player class="video-frame" [title]="v.title" [src]="src()" (load)="listen()"
           allow="autoplay; encrypted-media; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>
@@ -46,11 +58,26 @@ const PLAYER = 'https://www.youtube-nocookie.com';
         <div class="card video-card">
           <button class="video-open" (click)="play(v)">
             <span class="video-thumb" aria-hidden="true"><nk-icon name="play" [size]="34" />
-              <img [src]="'https://i.ytimg.com/vi/' + v.youtube_id + '/mqdefault.jpg'" alt="" loading="lazy" referrerpolicy="no-referrer"
-                (error)="$any($event.target).hidden = true"></span>
+              @if (v.youtube_id) {
+                <img [src]="'https://i.ytimg.com/vi/' + v.youtube_id + '/mqdefault.jpg'" alt="" loading="lazy" referrerpolicy="no-referrer"
+                  (error)="$any($event.target).hidden = true">
+              }</span>
             <b>{{ v.title }}</b>
           </button>
           <div class="row"><span class="badge badge-neutral">{{ label(v) }}</span>
+            @if (v.file_url && cache.has(v.file_url)) { <span class="badge badge-success"><nk-icon name="check" [size]="12" /> Sans internet</span> }
+          </div>
+          @if (v.file_url && cache.supported) {
+            <div class="row">
+              @if (cache.has(v.file_url)) {
+                <button class="btn btn-ghost btn-sm" [attr.aria-label]="'Retirer du téléphone : ' + v.title" (click)="forget(v)"><nk-icon name="trash" [size]="14" /> Retirer du téléphone</button>
+              } @else {
+                <button class="btn btn-secondary btn-sm" [disabled]="off.offline() || !!cache.saving()" (click)="keep(v)">
+                  <nk-icon name="download" [size]="14" /> {{ cache.saving() === v.file_url ? 'Téléchargement…' : 'Garder sans internet' }}</button>
+              }
+            </div>
+          } @else if (!v.file_url && off.offline()) { <span class="small muted">Demande internet</span> }
+          <div class="row">
             @if (editable()) { <span class="spacer"></span>
               <button class="btn btn-ghost btn-sm" [attr.aria-label]="'Retirer ' + v.title" (click)="removed.emit(v)"><nk-icon name="trash" [size]="14" /> Retirer</button> }
           </div>
@@ -63,6 +90,10 @@ export class Videos {
   private readonly api = inject(ApiService);
   private readonly sanitizer = inject(DomSanitizer);
   protected readonly off = inject(OfflineService);
+  protected readonly cache = inject(VideoCache);
+  private readonly toast = inject(ToastService);
+  /** Adresse locale de la vidéo gardée en cours de lecture. */
+  protected readonly local = signal<string | null>(null);
   readonly editable = input(false);
   readonly removed = output<Video>();
   private readonly frame = viewChild<ElementRef<HTMLIFrameElement>>('player');
@@ -75,12 +106,17 @@ export class Videos {
   // Un filtre n'apparaît que s'il contient au moins une vidéo.
   protected readonly categories = computed(() => [{ v: '', l: 'Toutes' }, ...VIDEO_CATEGORIES.filter((c) => this.items().some((x) => x.category === c.v))]);
   protected readonly languages = computed(() => [{ v: '', l: 'Toutes langues' }, ...VIDEO_LANGUAGES.filter((l) => this.items().some((x) => x.language === l.v))]);
-  protected readonly visible = computed(() => this.items().filter((v) => (!this.cat() || v.category === this.cat()) && (!this.lang() || v.language === this.lang())));
+  protected readonly visible = computed(() => {
+    const list = this.items().filter((v) => (!this.cat() || v.category === this.cat()) && (!this.lang() || v.language === this.lang()));
+    // Hors connexion, les vidéos gardées sur le téléphone passent en premier.
+    return this.off.offline() ? [...list].sort((a, b) => Number(this.cache.has(b.file_url)) - Number(this.cache.has(a.file_url))) : list;
+  });
   protected readonly src = computed(() => this.sanitizer.bypassSecurityTrustResourceUrl(
     `${PLAYER}/embed/${encodeURIComponent(this.playing()?.youtube_id ?? '')}?autoplay=1&rel=0&playsinline=1&hl=fr&enablejsapi=1&origin=${encodeURIComponent(location.origin)}`));
 
   constructor() {
     this.reload();
+    inject(DestroyRef).onDestroy(() => this.release());
   }
 
   reload() {
@@ -90,7 +126,32 @@ export class Videos {
     });
   }
 
-  protected play(v: Video) { this.playing.set(v); scrollTo({ top: 0 }); }
+  protected async play(v: Video) {
+    this.release();
+    this.error.set('');
+    this.playing.set(v);
+    scrollTo({ top: 0 });
+    if (v.file_url && this.cache.has(v.file_url)) this.local.set(await this.cache.localUrl(v.file_url));
+  }
+
+  protected close() { this.release(); this.playing.set(null); }
+
+  private release() {
+    const url = this.local();
+    if (url) URL.revokeObjectURL(url);
+    this.local.set(null);
+  }
+
+  protected async keep(v: Video) {
+    const err = await this.cache.save(v.file_url!);
+    if (err) this.toast.error(err);
+    else this.toast.ok(`« ${v.title} » est gardée sur le téléphone : elle se regarde sans internet.`);
+  }
+
+  protected async forget(v: Video) {
+    await this.cache.remove(v.file_url!);
+    this.toast.ok('Vidéo retirée du téléphone : elle reste disponible avec internet.');
+  }
 
   protected label(v: Video) {
     return `${VIDEO_CATEGORIES.find((c) => c.v === v.category)?.l} · ${VIDEO_LANGUAGES.find((l) => l.v === v.language)?.l}`;
@@ -102,6 +163,6 @@ export class Videos {
   protected onMessage(e: MessageEvent) {
     if (e.origin !== PLAYER || typeof e.data !== 'string') return;
     const d = JSON.parse(e.data);
-    if ((d.event === 'onStateChange' ? d.info : d.info?.playerState) === 0) this.playing.set(null);
+    if ((d.event === 'onStateChange' ? d.info : d.info?.playerState) === 0) this.close();
   }
 }

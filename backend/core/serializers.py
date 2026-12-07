@@ -43,11 +43,22 @@ class AdminMetadataMixin:
 
 class StructureSerializer(serializers.ModelSerializer):
     kind_label = serializers.CharField(source="get_kind_display", read_only=True)
+    facility_label = serializers.CharField(source="get_facility_display", read_only=True)
 
     class Meta:
         model = Structure
-        fields = ["id", "name", "kind", "kind_label", "area", "address_hint", "in_directory", "age_range", "services",
-                  "conditions", "hours"]
+        fields = ["id", "name", "kind", "kind_label", "area", "commune", "country", "facility", "facility_label",
+                  "address_hint", "in_directory", "age_range", "services", "conditions", "hours"]
+
+
+def clean_place(value: str, field: str, required=False) -> str:
+    """Pays, commune ou quartier : texte court, sans chiffre isolé ni adresse précise (minimisation)."""
+    value = " ".join(str(value or "").split())[:80]
+    if required and len(value) < 2:
+        raise serializers.ValidationError({field: "Ce champ est obligatoire."})
+    if value and not re.fullmatch(r"[\w' ().,·-]+", value):
+        raise serializers.ValidationError({field: "Utilisez seulement des lettres, des chiffres et des tirets."})
+    return value
 
 
 class UserSerializer(serializers.ModelSerializer):
@@ -143,13 +154,33 @@ class ChildSerializer(serializers.ModelSerializer):
     second_parent_name = serializers.SerializerMethodField()
     closed = serializers.SerializerMethodField()
     deletion_on = serializers.SerializerMethodField()
+    followed_structure = StructureSerializer(read_only=True)
+    followed_structure_id = serializers.IntegerField(write_only=True, required=False, allow_null=True)
+    midwife_name = serializers.SerializerMethodField()
 
     class Meta:
         model = Child
         fields = ["id", "code", "stage", "first_name", "display_name", "birth_date", "expected_date", "pregnancy_month",
                   "pregnancy_month_input", "age_label", "age_months", "public_label", "consent_sharing", "consent_date",
-                  "birth_status", "is_owner", "owner_name", "second_parent_name", "closed", "deletion_on", "created_at"]
-        read_only_fields = ["id", "code", "consent_date", "created_at"]
+                  "birth_status", "is_owner", "owner_name", "second_parent_name", "closed", "deletion_on",
+                  "country", "commune", "quartier", "birth_country", "birth_commune", "birth_quartier",
+                  "followed_structure", "followed_structure_id", "followed_elsewhere", "midwife_name", "midwife_since",
+                  "moves", "created_at"]
+        read_only_fields = ["id", "code", "consent_date", "created_at", "midwife_since", "moves"]
+
+    def get_midwife_name(self, obj):
+        return str(obj.midwife) if obj.midwife else None
+
+    def validate_followed_elsewhere(self, value):
+        return " ".join(str(value or "").split())[:160]
+
+    def validate_followed_structure_id(self, value):
+        """La famille indique la structure de santé où elle est déjà suivie (sans passer par une demande)."""
+        if value is None:
+            return None
+        if not Structure.objects.filter(pk=value, kind__in=[Structure.Kind.MATERNITE, Structure.Kind.SANTE]).exists():
+            raise serializers.ValidationError("Choisissez un centre de santé, un hôpital ou une clinique de la liste.")
+        return value
 
     def get_is_owner(self, obj) -> bool:
         request = self.context.get("request")
@@ -185,6 +216,13 @@ class ChildSerializer(serializers.ModelSerializer):
         if (self.instance and data.get("birth_date", self.instance.birth_date) != self.instance.birth_date
                 and hasattr(self.instance, "birth_record")):
             raise serializers.ValidationError({"birth_date": "Un dossier de naissance existe : demandez la correction au centre de santé."})
+        for f in ("country", "commune", "quartier", "birth_country", "birth_commune", "birth_quartier"):
+            if f in data:
+                data[f] = clean_place(data[f], f, required=f == "country")
+        if "followed_structure_id" in data:
+            data["followed_structure"] = Structure.objects.filter(pk=data.pop("followed_structure_id")).first()
+            if data["followed_structure"]:
+                data["followed_elsewhere"] = ""
         stage = data.get("stage", getattr(self.instance, "stage", Child.Stage.NE))
         month = data.pop("pregnancy_month_input", None)
         if stage == Child.Stage.GROSSESSE:
@@ -366,22 +404,33 @@ class ContentSerializer(serializers.ModelSerializer):
         return str(obj.validated_by) if obj.validated_by else None
 
 
+VIDEO_FILE = re.compile(r"^(https://[^\s?#]+|/[^\s?#]+)\.(mp4|webm|m4v)$", re.I)
+
+
 class VideoSerializer(serializers.ModelSerializer):
-    # À l'ajout, on colle le lien de la vidéo.
-    youtube_id = serializers.CharField(max_length=300)
+    # À l'ajout, on colle le lien : une vidéo YouTube, ou un fichier vidéo (MP4, WebM) que les familles pourront
+    # garder sur leur téléphone pour le regarder sans internet.
+    youtube_id = serializers.CharField(max_length=300, allow_null=True, required=False)
+    link = serializers.CharField(max_length=300, write_only=True, required=False)
 
     class Meta:
         model = Video
-        fields = ["id", "title", "youtube_id", "category", "language"]
+        fields = ["id", "title", "youtube_id", "file_url", "link", "category", "language"]
+        read_only_fields = ["file_url"]
 
-    def validate_youtube_id(self, value):
+    def validate(self, data):
+        value = str(data.pop("link", None) or data.get("youtube_id") or "").strip()
         found = re.search(r"^https?://(?:(?:www|m|music)\.)?(?:youtube(?:-nocookie)?\.com/(?:watch\?(?:.*&)?v=|embed/|shorts/|live/)"
-                          r"|youtu\.be/)([\w-]{11})(?![\w-])", value.strip(), re.ASCII)
-        if not found:
-            raise serializers.ValidationError("Collez le lien d'une vidéo YouTube.")
-        if Video.objects.filter(youtube_id=found[1]).exists():
-            raise serializers.ValidationError("Cette vidéo est déjà dans la liste.")
-        return found[1]
+                          r"|youtu\.be/)([\w-]{11})(?![\w-])", value, re.ASCII)
+        if found:
+            if Video.objects.filter(youtube_id=found[1]).exists():
+                raise serializers.ValidationError({"youtube_id": "Cette vidéo est déjà dans la liste."})
+            return {**data, "youtube_id": found[1], "file_url": ""}
+        if VIDEO_FILE.match(value):
+            if Video.objects.filter(file_url=value).exists():
+                raise serializers.ValidationError({"youtube_id": "Cette vidéo est déjà dans la liste."})
+            return {**data, "youtube_id": None, "file_url": value}
+        raise serializers.ValidationError({"youtube_id": "Collez le lien d'une vidéo YouTube, ou l'adresse d'un fichier vidéo (.mp4 ou .webm)."})
 
 
 class TaskSerializer(serializers.ModelSerializer):
@@ -439,7 +488,19 @@ class ServiceRequestSerializer(AdminMetadataMixin, serializers.ModelSerializer):
         model = ServiceRequest
         fields = ["id", "reference", "kind", "kind_label", "child", "child_first_name", "parent_name", "contact",
                   "to_structure", "category", "message", "wants_new_appointment", "status", "status_label", "reply",
-                  "history", "step_info", "created_at", "updated_at"]
+                  "handled_by_name", "child_place", "history", "step_info", "created_at", "updated_at"]
+
+    handled_by_name = serializers.SerializerMethodField()
+    child_place = serializers.SerializerMethodField()
+
+    def get_handled_by_name(self, obj):
+        return str(obj.handled_by) if obj.handled_by else None
+
+    def get_child_place(self, obj):
+        """Quartier et commune, utiles à la sage-femme pour une demande de suivi."""
+        if obj.kind == ServiceRequest.Kind.SUIVI and obj.child and obj.child.quartier:
+            return f"{obj.child.quartier}, {obj.child.commune}" if obj.child.commune else obj.child.quartier
+        return None
 
     def _viewer_is_family(self):
         req = self.context.get("request")

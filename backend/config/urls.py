@@ -41,6 +41,8 @@ urlpatterns = [
     path("api/privacy/", privacy.PrivacyInfoView.as_view()),
     path("api/dashboard/", views.DashboardView.as_view()),
     path("api/journey-template/", views.JourneyTemplateView.as_view()),
+    path("api/localities/", views.LocalitiesView.as_view()),
+    path("api/patients/", views.PatientsView.as_view()),
     path("api/sync/batch/", sync.SyncBatchView.as_view()),
     path("api/sync/changes/", sync.SyncChangesView.as_view()),
     path("api/sync/ping/", sync.SyncPingView.as_view()),

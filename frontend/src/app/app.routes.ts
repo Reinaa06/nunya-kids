@@ -37,6 +37,7 @@ export const routes: Routes = [
       { path: 'social', title: 'Services sociaux · NUNYA KIDS', loadComponent: () => svc().then((m) => m.FamilySocialPage) },
       { path: 'protection', title: 'Protection · NUNYA KIDS', loadComponent: () => svc().then((m) => m.FamilyProtectionPage) },
       { path: 'prescolaire', title: 'Préscolaire · NUNYA KIDS', loadComponent: () => svc().then((m) => m.FamilyPrescolairePage) },
+      { path: 'suivi', title: 'Mon quartier et mon suivi · NUNYA KIDS', loadComponent: () => import('./pages/famille/suivi').then((m) => m.FamilySuiviPage) },
       { path: 'eveil', title: "Univers d'éveil · NUNYA KIDS", loadComponent: () => import('./pages/famille/eveil').then((m) => m.EveilPage) },
       ...(environment.demo ? [{ path: 'telephone', title: 'Téléphone simple · NUNYA KIDS', loadComponent: () => import('./pages/famille/ussd').then((m) => m.UssdPage) }] : []),
     ],
@@ -83,6 +84,7 @@ export const routes: Routes = [
     path: 'sagefemme', component: Shell, canActivate: [roleGuard('SAGE_FEMME')], data: { role: 'SAGE_FEMME' },
     children: [
       { path: '', title: 'Suivi des grossesses · NUNYA KIDS', loadComponent: () => import('./pages/pro/sagefemme').then((m) => m.SageFemmeHome) },
+      { path: 'patientes', title: 'Mes patientes · NUNYA KIDS', loadComponent: () => import('./pages/pro/patients').then((m) => m.PatientsPage) },
       { path: 'messages', title: 'Messages · NUNYA KIDS', loadComponent: messages },
       { path: 'rendez-vous', title: 'Consultations prénatales · NUNYA KIDS', loadComponent: () => import('./pages/pro/sante').then((m) => m.SanteAppointmentsPage) },
       { path: 'demandes', title: 'Demandes · NUNYA KIDS', loadComponent: requests },

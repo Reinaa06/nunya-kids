@@ -171,6 +171,25 @@ class Command(BaseCommand):
             services="Accueil le matin, éveil, repas", conditions="Priorité aux familles du quartier",
             hours="7 h – 13 h", address_hint="Derrière l'école primaire publique (démo)")
 
+        # Localisation fictive : communes de démonstration (le vrai référentiel viendra des autorités).
+        A, B, C = "Commune A (démo)", "Commune B (démo)", "Commune C (démo)"
+        F = Structure.Facility
+        for st, commune, facility in [(cs, A, F.CMS), (eveil, B, ""), (social, A, ""), (nutri, A, ""), (relais, A, ""),
+                                      (maternite, A, F.CMS), (mairie_st, B, ""), (petits_pas, C, "")]:
+            st.commune, st.facility = commune, facility
+            st.save(update_fields=["commune", "facility"])
+        Structure.objects.filter(name__in=["Jardin d'enfants Soleil (démo)"]).update(commune=C)
+        Structure.objects.filter(name__in=["Crèche communautaire de Tokoin (démo)"]).update(commune=B)
+        # Établissements où exercent des sages-femmes : CMS, hôpital, cliniques privées (tous fictifs)
+        for name, area, commune, facility, hint, hours in [
+            ("Maternité du CMS de Tokoin (démo)", "Tokoin", B, F.CMS, "Près du rond-point, consultations prénatales le matin (démo)", "7 h – 15 h"),
+            ("Hôpital de district · maternité (démo)", "Centre-ville", B, F.HOPITAL, "Bâtiment de la maternité, entrée principale (démo)", "Consultations du lundi au vendredi"),
+            ("Clinique privée Espoir (démo)", "Bè", C, F.CLINIQUE, "Rue de la plage, à côté de la pharmacie (démo)", "8 h – 18 h"),
+            ("Clinique privée La Source (démo)", "Quartier B", A, F.CLINIQUE, "Derrière le marché du quartier (démo)", "8 h – 17 h"),
+        ]:
+            Structure.objects.create(name=name, kind=S.MATERNITE, area=area, commune=commune, facility=facility,
+                                     address_hint=hint, hours=hours)
+
         def mk(username, role, name, structure=None, **kw):
             u = User(username=username, role=role, display_name=name, structure=structure,
                      terms_version=settings.PRIVACY_VERSION, terms_at=timezone.now(), **kw)
@@ -333,7 +352,9 @@ class Command(BaseCommand):
         efua_g = Child.objects.create(parent=efua, code="025", stage=Child.Stage.GROSSESSE, first_name="",
                                       expected_date=today + timedelta(days=75), consent_sharing=True,
                                       consent_date=at(efua_declared))
-        Child.objects.filter(pk=efua_g.pk).update(created_at=at(efua_declared))
+        Child.objects.filter(pk=efua_g.pk).update(created_at=at(efua_declared), commune=A, quartier="Quartier A",
+                                                  followed_structure=maternite, midwife=sagefemme,
+                                                  midwife_since=at(W(efua_declared + timedelta(days=3))))
         build_default_journey(efua_g, created_by=efua)
         JourneyStep.objects.filter(child=efua_g, title="Grossesse déclarée").update(date=efua_declared)
         JourneyStep.objects.create(child=efua_g, title="Consultation prénatale", category=Category.PRENATAL, status=J.DONE,
@@ -379,6 +400,14 @@ class Command(BaseCommand):
                        message="Enfant de 4 ans, la famille habite Adidogomé.")
         create_request(parent=other_parents[4], to_structure=petits_pas, kind=ServiceRequest.Kind.INSCRIPTION,
                        category="Accueil en crèche", child=others["018"], message="Accueil souhaité le matin.")
+        # Demande de suivi en attente : la sage-femme l'accepte pendant la démonstration
+        mawu = Child.objects.create(parent=other_parents[0], code="027", stage=Child.Stage.GROSSESSE, first_name="",
+                                    expected_date=today + timedelta(days=150), consent_sharing=True, consent_date=now,
+                                    commune=A, quartier="Quartier B")
+        build_default_journey(mawu, created_by=other_parents[0])
+        create_request(parent=other_parents[0], to_structure=maternite, kind=ServiceRequest.Kind.SUIVI,
+                       category="Suivi de grossesse", child=mawu,
+                       message="Je souhaite être suivie près de chez moi, de préférence le matin.")
 
         for u, action, res, ref in [(sante, "list", "referral", ""), (presco, "view", "referral", "ORI-014"),
                                     (soc, "list", "referral", ""), (akouvi, "login", "session", "")]:

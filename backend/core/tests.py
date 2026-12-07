@@ -59,7 +59,10 @@ class NunyaApiTests(APITestCase):
         self.login("akouvi")
         r = self.client.get("/api/dashboard/")
         c = r.data["children"][0]
-        self.assertEqual(c["days_to_next"], 6)
+        # Vaccination fixée à J+6, reportée au jour ouvré suivant si J+6 tombe un dimanche
+        vacc = JourneyStep.objects.get(child__parent__username="akouvi", category="VACCINATION", status="UPCOMING")
+        self.assertIn(c["days_to_next"], (6, 7))
+        self.assertEqual(c["days_to_next"], (vacc.date - date.today()).days)
         self.assertEqual(c["open_referrals"], 1)
 
     def test_professional_cannot_access_family_endpoints(self):

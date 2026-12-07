@@ -4,7 +4,7 @@ import { environment } from '../../environments/environment';
 import {
   AiReply, CollectAdmin, CollectLanguage, CollectProfile, CollectReviewItem, CollectSentence, CollectStats,
   AccessLog, BirthRecord, ImpactStats, UssdReply, Child, CommunityTask, Content, Conversation, JourneyPhase, Message, ParentDashboard, ProDashboard,
-  Referral, Reminder, RequestKind, ServiceRequest, Step, Structure, User, PrivacyInfo, Video, VoicePhrase,
+  Referral, Reminder, RequestKind, ServiceRequest, Step, Structure, User, PrivacyInfo, Video, VoicePhrase, Localities, Patient,
 } from './models';
 
 type Params = Record<string, string | number | boolean | undefined | null>;
@@ -37,6 +37,12 @@ export class ApiService {
   children() { return this.get<Child[]>('children/'); }
   addChild(body: Partial<Child>) { return this.http.post<Child>(`${this.base}/children/`, body); }
   updateChild(id: number, body: Partial<Child>) { return this.http.patch<Child>(`${this.base}/children/${id}/`, body); }
+  /** Signaler un déménagement : les structures qui suivent le profil sont prévenues. */
+  moveChild(id: number, body: { country: string; commune: string; quartier: string; moved_on?: string | null; note?: string }) {
+    return this.http.post<Child & { informed: string[] }>(`${this.base}/children/${id}/move/`, body);
+  }
+  localities() { return this.get<Localities>('localities/'); }
+  patients() { return this.get<Patient[]>('patients/'); }
   deleteChild(id: number) { return this.http.delete<void>(`${this.base}/children/${id}/`); }
   /** « Mon bébé est né » : le suivi de grossesse devient le profil de l'enfant. */
   declareBirth(id: number, body: { birth_date: string; first_name?: string; other_babies?: string[] }) {

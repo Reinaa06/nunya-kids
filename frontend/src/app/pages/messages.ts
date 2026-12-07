@@ -140,6 +140,8 @@ export class MessagesPage {
     : [{ v: 'CONSULTATION', l: 'Consultation' }, { v: 'VACCINATION', l: 'Vaccination' }, { v: 'NUTRITION', l: 'Nutrition' }]);
 
   constructor() {
+    // Lien « Messages » depuis « Mes patientes » : ouvre directement la conversation.
+    if (!this.family) inject(ActivatedRoute).queryParamMap.pipe(takeUntilDestroyed()).subscribe((q) => { const id = Number(q.get('conversation')); if (id) this.reload(id); });
     if (this.family) {
       this.store.load();
       this.api.structures({ messaging: 1 }).subscribe((s) => { this.structures.set(s); this.maybeOpenWanted(); });

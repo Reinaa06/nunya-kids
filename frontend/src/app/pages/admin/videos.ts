@@ -20,7 +20,8 @@ const EMPTY = { title: '', youtube_id: '', category: 'CHANSON', language: 'FR' }
   <nk-videos [editable]="true" (removed)="removing.set($event)" />
   @if (creating()) {
     <nk-modal title="Ajouter une vidéo" (closed)="creating.set(false)">
-      <div class="form-group"><label for="v1">Lien YouTube</label><input id="v1" type="url" [(ngModel)]="form.youtube_id" placeholder="https://www.youtube.com/watch?v=…"></div>
+      <div class="form-group"><label for="v1">Lien YouTube ou fichier vidéo</label><input id="v1" type="url" [(ngModel)]="form.youtube_id" placeholder="https://www.youtube.com/watch?v=… ou https://…/video.mp4">
+        <small class="muted">Un fichier .mp4 ou .webm (adresse en https) peut être gardé par les familles pour être regardé sans internet ; une vidéo YouTube, non.</small></div>
       <div class="form-group"><label for="v2">Titre</label><input id="v2" [(ngModel)]="form.title" maxlength="80"></div>
       <div class="form-grid">
         <div class="form-group"><label for="v3">Catégorie</label><select id="v3" [(ngModel)]="form.category">

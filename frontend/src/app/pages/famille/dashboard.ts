@@ -259,6 +259,12 @@ export class FamilyDashboard {
     if (n && s.days_to_next !== null && s.days_to_next <= 1) out.push({ level: n.priority === 'HAUTE' ? 'high' : 'normal', icon: 'calendar', text: `${n.title} ${s.days_to_next === 0 ? "aujourd'hui" : 'demain'}${n.time ? ' à ' + n.time.slice(0, 5) : ''}.`, link: '/famille/rendez-vous', label: 'Agenda' });
     if (d?.unread_messages) out.push({ level: 'normal', icon: 'chat', text: `${d.unread_messages > 1 ? d.unread_messages + ' nouveaux messages' : 'Un nouveau message'} dans votre espace d'accompagnement.`, link: '/famille/messages', label: 'Lire' });
     if (s.birth_status && ['SENT', 'RECEIVED', 'PROCESSING'].includes(s.birth_status.status)) out.push({ level: 'normal', icon: 'clipboard', text: `Enregistrement de la naissance : ${s.birth_status.status_label.toLowerCase()}.`, link: '/famille/sante', label: 'Suivre' });
+    // Parcours de configuration : le quartier, puis la structure qui suit la grossesse ou l'enfant.
+    const c = this.child();
+    if (c && !c.closed && c.is_owner !== false) {
+      if (!c.quartier) out.push({ level: 'normal', icon: 'pin', text: 'Indiquez votre quartier : nous vous proposerons les CMS, hôpitaux et cliniques proches.', link: '/famille/suivi', label: 'Indiquer' });
+      else if (!c.followed_structure && !c.followed_elsewhere && !c.midwife_name) out.push({ level: 'normal', icon: 'heart', text: c.stage === 'GROSSESSE' ? 'Choisissez la structure qui suit votre grossesse, ou demandez un suivi par une sage-femme.' : 'Indiquez la structure de santé qui suit votre enfant.', link: '/famille/suivi', label: 'Choisir' });
+    }
     if (s.open_referrals) out.push({ level: 'normal', icon: 'send', text: `${s.open_referrals > 1 ? s.open_referrals + ' orientations en cours' : 'Une orientation en cours'} vers un service.`, link: '/famille/orientations', label: 'Voir' });
     return out.sort((a, b) => (a.level === b.level ? 0 : a.level === 'high' ? -1 : 1));
   });

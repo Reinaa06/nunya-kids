@@ -29,8 +29,9 @@ from .sync import Conflict
 from .services import (BIRTH_TRANSITIONS, JOURNEY_TEMPLATE, REQUEST_TRANSITIONS, add_twin, advance_birth, advance_referral,
                        advance_request, build_default_journey, cancel_prenatal_steps, close_followup, create_referral,
                        create_request, log_access, parent_completed_birth, propose_appointment, record_birth,
-                       regularize_step, remind, reopen_followup, schedule_reminder, sync_channels, sync_reminders,
-                       transmit_birth)
+                       regularize_step, remind, reopen_followup, report_move, schedule_reminder, sync_channels,
+                       sync_reminders, transmit_birth)
+from .serializers import ChildMinimalSerializer, clean_place
 
 User = get_user_model()
 
@@ -185,6 +186,29 @@ class ChildViewSet(viewsets.ModelViewSet):
         data = export_child(child, request)
         log_access(request.user, "export", "child", child.code)
         return Response(data)
+
+    @action(detail=True, methods=["post"])
+    def move(self, request, pk=None):
+        """« Signaler un déménagement » : nouvelle adresse du profil ; les structures qui le suivent sont prévenues."""
+        child = self.get_object()
+        d = request.data
+        country = clean_place(d.get("country") or "Togo", "country", required=True)
+        commune = clean_place(d.get("commune"), "commune", required=True)
+        quartier = clean_place(d.get("quartier"), "quartier", required=True)
+        moved_on = None
+        if d.get("moved_on"):
+            try:
+                moved_on = date.fromisoformat(str(d["moved_on"]))
+            except ValueError:
+                raise ValidationError({"moved_on": "Date invalide."})
+            if abs((moved_on - date.today()).days) > 366:
+                raise ValidationError({"moved_on": "Choisissez une date proche d'aujourd'hui."})
+        try:
+            informed = report_move(child, request.user, country=country, commune=commune, quartier=quartier,
+                                   moved_on=moved_on, note=" ".join(str(d.get("note") or "").split())[:200])
+        except ValueError as e:
+            raise ValidationError({"detail": str(e)})
+        return Response({**self.get_serializer(child).data, "informed": informed})
 
     @action(detail=True, methods=["post"])
     @transaction.atomic
@@ -537,6 +561,8 @@ class StructureViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, mixins.
             qs = qs.filter(in_directory=True)
         if p.get("kind"):
             qs = qs.filter(kind__in=p["kind"].split(","))
+        if p.get("commune"):
+            qs = qs.filter(commune__iexact=p["commune"])
         return qs
 
     def get_permissions(self):
@@ -545,6 +571,46 @@ class StructureViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, mixins.
     def perform_create(self, serializer):
         st = serializer.save()
         log_access(self.request.user, "create", "structure", st.pk)
+
+
+class LocalitiesView(APIView):
+    """Communes et quartiers connus, tirés du répertoire des structures : la famille choisit dans la liste
+    (la commune est reconnue à partir du quartier) ou écrit un lieu qui n'y figure pas encore."""
+    def get(self, request):
+        communes = {}
+        for country, commune, area in Structure.objects.exclude(commune="").values_list("country", "commune", "area"):
+            c = communes.setdefault(commune, {"name": commune, "country": country, "quartiers": set()})
+            if area:
+                c["quartiers"].add(area)
+        return Response({
+            "countries": sorted({c["country"] for c in communes.values()} | {"Togo"}),
+            "communes": [{**c, "quartiers": sorted(c["quartiers"])} for c in sorted(communes.values(), key=lambda c: c["name"])],
+        })
+
+
+class PatientsView(APIView):
+    """Les femmes (et les bébés) qu'une sage-femme a pris en charge : la liste se remplit à chaque demande acceptée."""
+    permission_classes = [has_role(Role.SAGE_FEMME)]
+
+    def get(self, request):
+        u, today = request.user, date.today()
+        S = JourneyStep.Status
+        rows = []
+        children = Child.objects.filter(midwife=u, closed_at__isnull=True).select_related("parent").order_by("-midwife_since")
+        for c in children:
+            conv = Conversation.objects.filter(parent=c.parent, structure_id=u.structure_id, child=c).order_by("-updated_at").first()
+            nxt = c.steps.filter(status__in=[S.UPCOMING, S.CONFIRMED], date__gte=today).order_by("date", "time").first()
+            moved = (c.moves or [])[-1] if c.moves else None
+            rows.append({
+                "child": ChildMinimalSerializer(c).data, "child_id": c.id, "mother_name": str(c.parent),
+                "pregnancy_month": c.pregnancy_month, "expected_date": c.expected_date if c.is_pregnancy else None,
+                "commune": c.commune, "quartier": c.quartier, "since": c.midwife_since,
+                "conversation": conv.id if conv else None,
+                "next_appointment": {"title": nxt.title, "date": nxt.date, "time": nxt.time, "place": nxt.place} if nxt else None,
+                "moved_at": moved["at"] if moved and c.midwife_since and moved["at"] > c.midwife_since.isoformat() else None,
+            })
+        log_access(u, "list", "patient", str(len(rows)))
+        return Response(rows)
 
 
 class JourneyTemplateView(APIView):
@@ -665,6 +731,7 @@ REQUEST_TARGETS = {
     ServiceRequest.Kind.SOCIAL: {Structure.Kind.SOCIAL},
     ServiceRequest.Kind.PROTECTION: {Structure.Kind.SOCIAL},
     ServiceRequest.Kind.INSCRIPTION: {Structure.Kind.PRESCOLAIRE, Structure.Kind.CRECHE},
+    ServiceRequest.Kind.SUIVI: {Structure.Kind.MATERNITE},
 }
 
 
@@ -698,6 +765,18 @@ class ServiceRequestViewSet(LoggedListMixin, mixins.RetrieveModelMixin, mixins.C
         st = pick(Structure.objects, request.data.get("to_structure_id"))
         if not st or st.kind not in REQUEST_TARGETS[kind]:
             raise ValidationError({"to_structure_id": "Choisissez un service adapté à cette demande."})
+        if kind == ServiceRequest.Kind.SUIVI:
+            # Demande de suivi par une sage-femme : un profil, une seule demande en cours à la fois
+            child = pick(children_of(u), request.data.get("child"))
+            if not child or child.closed_at:
+                raise ValidationError({"child": "Choisissez le profil à suivre."})
+            if child.service_requests.filter(kind=kind, status__in=["NEW", "RECEIVED", "IN_PROGRESS"]).exists():
+                raise ValidationError({"detail": "Une demande de suivi est déjà en cours pour ce profil."})
+            category = "Suivi de grossesse" if child.is_pregnancy else "Suivi de l'enfant"
+            req = create_request(parent=u, to_structure=st, kind=kind, category=category, child=child,
+                                 message=str(request.data.get("message", "")).strip()[:400],
+                                 contact=str(request.data.get("contact", "")).strip()[:60])
+            return Response(ServiceRequestSerializer(req, context={"request": request}).data, status=201)
         child = None
         if request.data.get("child"):
             child = pick(children_of(u), request.data["child"])

@@ -41,7 +41,9 @@ const NEXT: Record<string, { a: ReqAction; l: string; primary?: boolean; reply?:
           <div class="list-title">{{ r.kind_label }} · {{ r.category }}</div>
           <div class="list-sub">{{ r.reference }}{{ r.parent_name ? ' · ' + r.parent_name : '' }}{{ r.child ? ' · ' + (r.child_first_name ? r.child_first_name + ', ' : '') + r.child.label + ' (' + r.child.age_label + ')' : '' }}</div>
           @if (r.step_info) { <div class="list-sub">Rendez-vous concerné : {{ r.step_info.title }}{{ r.step_info.date ? ' du ' + (r.step_info.date | date: 'd MMM') : '' }} · {{ r.step_info.status_label }}</div> }
+          @if (r.child_place) { <div class="list-sub">Quartier : {{ r.child_place }}</div> }
           @if (r.message) { <div class="list-sub">« {{ r.message }} »</div> }
+          @if (r.handled_by_name) { <div class="list-sub">Pris en charge par {{ r.handled_by_name }}</div> }
           @if (r.contact) { <div class="list-sub">Contact : {{ r.contact }}</div> }
           @if (r.reply) { <div class="list-sub"><b>Votre réponse :</b> {{ r.reply }}</div> }
         </div>
@@ -97,7 +99,11 @@ export class ProRequestsPage {
     this.api.proDashboard().subscribe((d) => this.dash.set(d));
   }
   protected count(s: string) { return this.items().filter((r) => r.status === s).length; }
-  protected next(r: ServiceRequest) { return NEXT[r.status] ?? []; }
+  /** Une demande de suivi acceptée ajoute la patiente à « Mes patientes » et prévient la famille avec le nom de la sage-femme. */
+  protected next(r: ServiceRequest) {
+    const list = NEXT[r.status] ?? [];
+    return r.kind === 'SUIVI' ? list.map((x) => (x.a === 'progress' ? { ...x, l: 'Accepter le suivi' } : x)) : list;
+  }
   protected act(r: ServiceRequest, x: (typeof NEXT)[string][number]) {
     if (x.reply) { this.reply = r.reply; this.error.set(''); this.replying.set({ r, x }); return; }
     this.run(r, x.a);
@@ -106,7 +112,11 @@ export class ProRequestsPage {
     this.busy.set(true);
     this.error.set('');
     this.api.advanceRequest(r.id, a, reply).subscribe({
-      next: (x) => { this.busy.set(false); this.replying.set(null); this.toast.ok(`${x.reference} : ${x.status_label}.`); this.reload(); },
+      next: (x) => {
+        this.busy.set(false); this.replying.set(null);
+        this.toast.ok(r.kind === 'SUIVI' && a === 'progress' ? `${x.reference} : suivi accepté. La famille reçoit un message avec votre nom.` : `${x.reference} : ${x.status_label}.`);
+        this.reload();
+      },
       error: (e) => { this.busy.set(false); this.error.set(errorMessage(e)); if (!this.replying()) this.toast.error(errorMessage(e)); },
     });
   }

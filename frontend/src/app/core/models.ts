@@ -7,6 +7,11 @@ export interface Structure {
   kind_label: string;
   area: string;
   address_hint: string;
+  /** Localisation : commune et pays ; type d'établissement pour les lieux où exercent les sages-femmes. */
+  commune?: string;
+  country?: string;
+  facility?: '' | 'CMS' | 'HOPITAL' | 'CLINIQUE';
+  facility_label?: string;
   in_directory?: boolean;
   age_range?: string;
   services?: string;
@@ -78,6 +83,30 @@ export interface Child {
   closed?: boolean;
   /** Date d'effacement annoncée (fin du parcours). */
   deletion_on?: string | null;
+  /** Où vit l'enfant aujourd'hui, et où il est né (reconnu à la déclaration de naissance). */
+  country?: string;
+  commune?: string;
+  quartier?: string;
+  birth_country?: string;
+  birth_commune?: string;
+  birth_quartier?: string;
+  /** Structure de suivi : choisie dans la liste (ou acceptée par une sage-femme), ou écrite par la famille. */
+  followed_structure?: Structure | null;
+  followed_structure_id?: number | null;
+  followed_elsewhere?: string;
+  midwife_name?: string | null;
+  midwife_since?: string | null;
+  moves?: ChildMove[];
+}
+
+export interface Place { country: string; commune: string; quartier: string; }
+export interface ChildMove { at: string; on: string | null; from: Place; to: Place; note: string; informed: string[]; }
+export interface Localities { countries: string[]; communes: { name: string; country: string; quartiers: string[] }[]; }
+/** Une femme (ou un bébé) suivie par la sage-femme connectée. */
+export interface Patient {
+  child: ChildMinimal; child_id: number; mother_name: string; pregnancy_month: number | null; expected_date: string | null;
+  commune: string; quartier: string; since: string | null; conversation: number | null;
+  next_appointment: { title: string; date: string; time: string | null; place: string } | null; moved_at: string | null;
 }
 
 export interface ChildMinimal {
@@ -164,7 +193,8 @@ export interface CollectAdmin {
   recordings: { id: number; audio: string; sentence: CollectSentence; status: CollectStatus; ok: number; ko: number; speaker: string; training: boolean; created_at: string }[];
   sentences: (CollectSentence & { status: CollectStatus; ok: number; ko: number; author: string; created_at: string })[];
 }
-export interface Video { id: number; title: string; youtube_id: string; category: string; language: string; }
+/** Vidéo YouTube (internet nécessaire) ou fichier vidéo (file_url) que la famille peut garder sur son téléphone. */
+export interface Video { id: number; title: string; youtube_id: string | null; file_url?: string; category: string; language: string; }
 
 export interface Content {
   id: number;
@@ -265,7 +295,7 @@ export interface BirthRecord {
   updated_at: string;
 }
 
-export type RequestKind = 'SOCIAL' | 'PROTECTION' | 'INSCRIPTION' | 'REGULARISATION';
+export type RequestKind = 'SOCIAL' | 'PROTECTION' | 'INSCRIPTION' | 'REGULARISATION' | 'SUIVI';
 export type RequestStatus = 'NEW' | 'RECEIVED' | 'IN_PROGRESS' | 'RESOLVED' | 'CLOSED';
 
 export interface ServiceRequest {
@@ -284,6 +314,10 @@ export interface ServiceRequest {
   status: RequestStatus;
   status_label: string;
   reply: string;
+  /** Personne qui a pris la demande en charge. */
+  handled_by_name?: string | null;
+  /** Quartier et commune du profil (demande de suivi). */
+  child_place?: string | null;
   history: HistoryEntry[];
   step_info: { title: string; date: string | null; status: string; status_label: string } | null;
   created_at: string;

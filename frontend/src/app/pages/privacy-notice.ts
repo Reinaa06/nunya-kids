@@ -31,13 +31,15 @@ const UNKNOWN = 'À préciser avant l’ouverture du site aux familles';
       <li><b>Pour le parent :</b> nom affiché, identifiant, langue, et numéro de téléphone si vous le donnez.</li>
       <li><b>Pour l'enfant :</b> prénom et date de naissance. Pour une grossesse : date prévue.</li>
       <li><b>Pour le suivi :</b> rendez-vous, rappels, orientations, dossier de naissance, demandes et messages.</li>
+      <li><b>Pour la localisation, si vous l'indiquez :</b> pays, commune et quartier où vit l'enfant, lieu de naissance, structure de suivi et déménagements signalés. Jamais d'adresse précise.</li>
       <li><b>Pour la sécurité :</b> type d'appareil connecté et journal des consultations.</li></ul>
       <p>Aucun diagnostic, aucun résultat médical, aucune photo. Mais suivre une grossesse ou demander une aide sociale est une information
         sensible : nous ne l'enregistrons qu'avec votre accord.</p></div></div>
 
     <div class="card"><div class="card-header"><h2 class="card-title">Pourquoi, et qui peut les voir</h2></div><div class="notice">
       <p>Ces informations servent uniquement à organiser le parcours de votre enfant, de la grossesse à 6 ans. Elles ne sont ni vendues, ni utilisées pour de la publicité.</p>
-      <ul><li><b>Centre de santé et sage-femme :</b> le numéro du profil, l'âge et les rendez-vous qu'ils fixent. Pour une naissance : le prénom de l'enfant et votre nom.</li>
+      <ul><li><b>Centre de santé et sage-femme :</b> le numéro du profil, l'âge et les rendez-vous qu'ils fixent. Pour une naissance : le prénom de l'enfant et votre nom. La sage-femme qui accepte votre demande de suivi voit aussi votre nom, votre quartier et votre commune.</li>
+        <li><b>Services qui vous suivent :</b> votre nouveau quartier et votre nouvelle commune, si vous signalez un déménagement.</li>
         <li><b>Mairie :</b> la fiche de naissance transmise par le centre de santé.</li>
         <li><b>Service social, crèche, préscolaire :</b> l'orientation ou la demande qui leur est adressée.</li>
         <li><b>Service à qui vous écrivez :</b> votre nom et vos messages.</li>

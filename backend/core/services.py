@@ -174,6 +174,11 @@ def advance_referral(referral: Referral, action: str, user) -> Referral:
     referral.status = new_status
     setattr(referral, stamp, timezone.now())
     referral.save()
+    if action == "confirm":
+        notify_family(parent=referral.child.parent, structure=referral.to_structure, child=referral.child,
+                      subject="Prise en charge de votre orientation",
+                      body=f"Votre orientation {referral.reference} est prise en charge par {taker(user)}.")
+        remind(referral.child, "Une de vos démarches est prise en charge : consultez NUNYA KIDS.", to=referral.child.parent)
     step = getattr(referral, "step", None)
     if step and new_status in (Referral.Status.CONFIRMED, Referral.Status.CLOSED):
         step.status = JourneyStep.Status.DONE
@@ -209,6 +214,23 @@ def add_history(obj, status, user=None, note="", at=None):
         "status": status, "at": (at or timezone.now()).isoformat(),
         "by": (user.display_name or user.username) if user else "", "note": note[:240],
     }]
+
+
+def taker(user) -> str:
+    """« Nom (structure) » de la personne qui prend une demande en charge."""
+    name = user.display_name or user.username
+    return f"{name}, {user.structure.name}" if user.structure and user.structure.name not in name else name
+
+
+def notify_family(*, parent, structure, child, subject, body):
+    """Message d'information dans la messagerie privée de la famille. Les détails (nom, structure) restent dans
+    l'application : le rappel qui l'accompagne, parfois envoyé par SMS, ne contient jamais ces informations."""
+    conv = (Conversation.objects.filter(parent=parent, structure=structure, child=child).order_by("-updated_at").first()
+            or Conversation.objects.create(parent=parent, structure=structure, child=child, subject=subject[:120]))
+    Message.objects.create(conversation=conv, sender=None, from_family=False, kind=Message.Kind.SYSTEM, body=body[:1000])
+    conv.updated_at = timezone.now()
+    conv.save(update_fields=["updated_at"])
+    return conv
 
 
 def remind(child, message, step=None, on=None, to=None):
@@ -286,6 +308,10 @@ def record_birth(*, child: Child, birth_date, first_name: str, birth_place: str,
     child.stage = Child.Stage.NE
     child.birth_date = birth_date
     child.first_name = child.first_name or first_name
+    place = user.structure
+    if place and place.commune and not child.birth_commune:
+        # Commune et quartier de naissance reconnus : ceux de la structure qui déclare la naissance
+        child.birth_country, child.birth_commune, child.birth_quartier = place.country, place.commune, place.area
     child.save()
     S = JourneyStep.Status
     if was_pregnancy:
@@ -357,6 +383,11 @@ def advance_birth(record: BirthRecord, action: str, user, note=""):
     record.status = new
     add_history(record, new, user, note)
     record.save()
+    if action == "receive":
+        notify_family(parent=record.child.parent, structure=record.mairie, child=record.child,
+                      subject="Enregistrement de la naissance",
+                      body=f"Le dossier de naissance {record.reference} est pris en charge par {taker(user)}. "
+                           "Ce suivi n'est pas un acte officiel d'état civil.")
     step = record.child.steps.filter(category=Category.ETAT_CIVIL).first()
     if step:
         if new == "CONFIRMED":
@@ -404,13 +435,81 @@ def advance_request(req: ServiceRequest, action: str, user, reply=""):
         raise ValueError(f"Action impossible depuis le statut « {req.get_status_display()} ».")
     if reply.strip():
         req.reply = reply.strip()[:400]
+    taken = new in ("IN_PROGRESS", "RESOLVED") and not req.handled_by_id
+    if taken:
+        req.handled_by = user
     req.status = new
     add_history(req, new, user, reply)
     req.save()
+    if taken:
+        take_charge(req, user)
     if req.child and new in ("IN_PROGRESS", "RESOLVED"):
-        remind(req.child, "Une de vos demandes a avancé : consultez NUNYA KIDS.", to=req.parent)
+        remind(req.child, "Une de vos demandes est prise en charge : consultez NUNYA KIDS." if taken
+               else "Une de vos demandes a avancé : consultez NUNYA KIDS.", to=req.parent)
     log_access(user, action, "request", req.reference)
     return req
+
+
+def take_charge(req: ServiceRequest, user):
+    """Première prise en charge d'une demande : la famille reçoit un message avec le nom de la personne.
+    Pour une demande de suivi, la sage-femme devient la référente du profil et la retrouve dans sa liste."""
+    body = f"Votre demande « {req.category} » ({req.reference}) est prise en charge par {taker(user)}."
+    if req.kind == ServiceRequest.Kind.SUIVI and req.child:
+        child = req.child
+        child.midwife, child.midwife_since = user, timezone.now()
+        child.followed_structure, child.followed_elsewhere = req.to_structure, ""
+        child.save(update_fields=["midwife", "midwife_since", "followed_structure", "followed_elsewhere"])
+        body += " Vos rendez-vous vous seront proposés dans cette conversation et ajoutés à votre agenda."
+    notify_family(parent=req.parent, structure=req.to_structure, child=req.child, subject=req.category, body=body)
+
+
+# --------------------------------------------------------------------------- déménagement
+OPEN_REQUESTS = (ServiceRequest.Status.NEW, ServiceRequest.Status.RECEIVED, ServiceRequest.Status.IN_PROGRESS)
+ACTIVE_REFERRALS = (Referral.Status.CREATED, Referral.Status.RECEIVED, Referral.Status.CONFIRMED)
+
+
+def structures_in_charge(child: Child) -> list:
+    """Structures qui suivent le profil : référente, demandes et orientations en cours, rendez-vous à venir, messagerie."""
+    S = JourneyStep.Status
+    ids = {child.followed_structure_id, child.midwife.structure_id if child.midwife else None}
+    ids |= set(child.service_requests.filter(status__in=OPEN_REQUESTS).values_list("to_structure_id", flat=True))
+    for r in child.referrals.filter(status__in=ACTIVE_REFERRALS):
+        ids |= {r.to_structure_id, r.from_structure_id}
+    ids |= set(child.steps.filter(status__in=[S.UPCOMING, S.CONFIRMED, S.TO_PLAN, S.POSTPONED], date__gte=date.today())
+               .exclude(structure=None).values_list("structure_id", flat=True))
+    ids |= set(child.conversations.values_list("structure_id", flat=True))
+    return list(Structure.objects.filter(pk__in=ids - {None}).exclude(kind=Structure.Kind.COMMUNAUTAIRE).order_by("name"))
+
+
+@transaction.atomic
+def report_move(child: Child, user, *, country, commune, quartier, moved_on=None, note="") -> list:
+    """La famille signale un déménagement : l'adresse du profil change et chaque structure qui le suit reçoit un
+    message pour décider de la suite (poursuite du suivi, ou relais vers une structure proche du nouveau domicile)."""
+    if child.closed_at:
+        raise ValueError("Ce suivi est arrêté.")
+    before = {"country": child.country, "commune": child.commune, "quartier": child.quartier}
+    after = {"country": country, "commune": commune, "quartier": quartier}
+    if before == after:
+        raise ValueError("C'est déjà l'adresse enregistrée pour ce profil.")
+    informed = structures_in_charge(child)
+    child.country, child.commune, child.quartier = country, commune, quartier
+    child.moves = list(child.moves or []) + [{
+        "at": timezone.now().isoformat(), "on": moved_on.isoformat() if moved_on else None, "from": before, "to": after,
+        "note": note[:200], "informed": [s.name for s in informed],
+    }]
+    child.save(update_fields=["country", "commune", "quartier", "moves"])
+    when = f", à partir du {moved_on.strftime('%d/%m/%Y')}" if moved_on else ""
+    body = (f"Déménagement signalé par la famille ({child.public_label}) : {quartier}, {commune}, {country}{when}. "
+            + (f"Précision de la famille : {note[:200]}. " if note else "")
+            + "Merci d'indiquer à la famille la suite du suivi : poursuite dans votre structure, "
+              "ou relais vers une structure proche du nouveau domicile.")
+    for st in informed:
+        conv = (Conversation.objects.filter(parent=child.parent, structure=st, child=child).order_by("-updated_at").first()
+                or Conversation.objects.create(parent=child.parent, structure=st, child=child, subject="Déménagement"))
+        Message.objects.create(conversation=conv, sender=user, from_family=True, kind=Message.Kind.SYSTEM, body=body[:1000])
+        conv.updated_at = timezone.now()
+        conv.save(update_fields=["updated_at"])
+    return [s.name for s in informed]
 
 
 # --------------------------------------------------------------------------- régularisation d'un événement

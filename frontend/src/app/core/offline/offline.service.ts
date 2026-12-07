@@ -43,6 +43,7 @@ const QUEUEABLE: [string, RegExp, string][] = [
   ['POST', /^\/api\/conversations\/\d+\/send\/$/, 'Envoyer un message'],
   ['POST', /^\/api\/conversations\/\d+\/propose\/$/, 'Proposer un rendez-vous dans la messagerie'],
   ['POST', /^\/api\/requests\/$/, 'Envoyer une demande à un service'],
+  ['POST', /^\/api\/children\/\d+\/move\/$/, 'Signaler un déménagement'],
   ['POST', /^\/api\/requests\/\d+\/advance\/[a-z_]+\/$/, 'Faire avancer une demande'],
   ['POST', /^\/api\/referrals\/\d+\/(receive|confirm|close)\/$/, 'Mettre à jour une orientation'],
   ['POST', /^\/api\/pro\/appointments\/$/, 'Fixer un rendez-vous'],

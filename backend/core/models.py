@@ -67,9 +67,19 @@ class Structure(models.Model):
         MAIRIE = "MAIRIE", "Mairie / état civil"
         CRECHE = "CRECHE", "Crèche"
 
+    class Facility(models.TextChoices):
+        """Lieu où exercent les sages-femmes : la famille sait dans quel type d'établissement elle est suivie."""
+        CMS = "CMS", "Centre médico-social (CMS)"
+        HOPITAL = "HOPITAL", "Hôpital"
+        CLINIQUE = "CLINIQUE", "Clinique privée"
+
     name = models.CharField(max_length=120)
     kind = models.CharField(max_length=20, choices=Kind.choices)
     area = models.CharField("quartier / localité", max_length=80, blank=True)
+    # Localisation : le répertoire des structures sert aussi de référentiel des communes et quartiers connus.
+    commune = models.CharField(max_length=80, blank=True)
+    country = models.CharField("pays", max_length=60, default="Togo")
+    facility = models.CharField("type d'établissement", max_length=10, choices=Facility.choices, blank=True)
     address_hint = models.CharField("indication pour s'y rendre", max_length=200, blank=True)
     # Répertoire préscolaire (crèches, jardins d'enfants) — données de démonstration
     in_directory = models.BooleanField(default=False)
@@ -203,6 +213,21 @@ class Child(models.Model):
     closed_at = models.DateTimeField(null=True, blank=True)
     closed_steps = models.JSONField("étapes annulées à l'arrêt, pour pouvoir reprendre", default=dict, blank=True)
     deletion_notice_at = models.DateTimeField("famille prévenue de l'effacement", null=True, blank=True)
+    # Où vit l'enfant aujourd'hui (déclaré par la famille ; un changement passe par « Signaler un déménagement »)
+    country = models.CharField("pays", max_length=60, default="Togo")
+    commune = models.CharField(max_length=80, blank=True)
+    quartier = models.CharField(max_length=80, blank=True)
+    # Où l'enfant est né : reconnu à la déclaration de naissance (commune de la structure qui déclare) ou saisi
+    birth_country = models.CharField("pays de naissance", max_length=60, blank=True)
+    birth_commune = models.CharField("commune de naissance", max_length=80, blank=True)
+    birth_quartier = models.CharField("quartier de naissance", max_length=80, blank=True)
+    # Structure de suivi : choisie dans le répertoire (et acceptée par une sage-femme) ou indiquée par la famille
+    followed_structure = models.ForeignKey(Structure, null=True, blank=True, on_delete=models.SET_NULL, related_name="followed_children")
+    followed_elsewhere = models.CharField("structure de suivi hors répertoire", max_length=160, blank=True)
+    midwife = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL,
+                                related_name="midwife_of", verbose_name="sage-femme référente")
+    midwife_since = models.DateTimeField(null=True, blank=True)
+    moves = models.JSONField("déménagements signalés", default=list, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
@@ -412,9 +437,11 @@ class Content(models.Model):
 
 
 class Video(models.Model):
-    """Vidéo éducative pour les enfants, lue par YouTube."""
+    """Vidéo éducative pour les enfants : lue par YouTube (internet nécessaire), ou fichier vidéo hébergé
+    que la famille peut garder sur son téléphone pour la regarder sans internet."""
     title = models.CharField(max_length=80)
-    youtube_id = models.CharField(max_length=11, unique=True)
+    youtube_id = models.CharField(max_length=11, unique=True, null=True, blank=True)
+    file_url = models.CharField("adresse du fichier vidéo (MP4 ou WebM)", max_length=300, blank=True)
     category = models.CharField(max_length=10, default="CHANSON", choices=[
         ("CHANSON", "Chansons"), ("CHIFFRES", "Chiffres"), ("LETTRES", "Lettres"),
         ("COULEURS", "Couleurs"), ("CORPS", "Corps et hygiène")])
@@ -564,6 +591,7 @@ ACCESS_RESOURCE_LABELS = {
     "request": "demande", "conversation": "conversation", "appointment": "rendez-vous", "child": "profil",
     "content": "contenu", "user": "utilisateur", "structure": "structure", "sync": "actions hors connexion",
     "ussd": "service USSD", "task": "tâches", "voice": "voix en langue locale", "collect": "collecte des voix",
+    "patient": "patientes suivies", "move": "déménagement",
 }
 
 
@@ -649,6 +677,7 @@ class ServiceRequest(models.Model):
         PROTECTION = "PROTECTION", "Demande d'orientation (protection)"
         INSCRIPTION = "INSCRIPTION", "Demande d'inscription"
         REGULARISATION = "REGULARISATION", "Événement à régulariser"
+        SUIVI = "SUIVI", "Demande de suivi par une sage-femme"
 
     class Status(models.TextChoices):
         NEW = "NEW", "Nouvelle demande"
@@ -669,6 +698,8 @@ class ServiceRequest(models.Model):
     wants_new_appointment = models.BooleanField(default=False)
     status = models.CharField(max_length=12, choices=Status.choices, default=Status.NEW)
     reply = models.CharField("réponse du service", max_length=400, blank=True)
+    handled_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL,
+                                   related_name="handled_requests", verbose_name="pris en charge par")
     history = models.JSONField(default=list)
     created_at = models.DateTimeField(default=timezone.now)
     updated_at = models.DateTimeField(auto_now=True)

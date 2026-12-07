@@ -306,6 +306,7 @@ export class FamilyNutritionPage extends FamilyServiceBase {
         <div class="list-row"><nk-date [date]="r.created_at" />
           <div class="grow"><div class="list-title">{{ r.category }}</div>
             <div class="list-sub">{{ r.to_structure.name }} · {{ r.reference }}</div>
+            @if (r.handled_by_name) { <div class="list-sub">Prise en charge par {{ r.handled_by_name }}</div> }
             @if (r.reply) { <div class="list-sub"><b>Réponse :</b> {{ r.reply }}</div> }</div>
           <nk-status [status]="r.status" [label]="r.status_label" /></div>
       } @empty { <nk-empty text="Aucune demande envoyée." icon="send" /> }
@@ -422,6 +423,7 @@ export class FamilyProtectionPage {
       <div class="list-row"><nk-date [date]="r.created_at" />
         <div class="grow"><div class="list-title">{{ r.to_structure.name }}</div>
           <div class="list-sub">{{ r.category }}{{ r.child_first_name ? ' · ' + r.child_first_name : '' }}</div>
+          @if (r.handled_by_name) { <div class="list-sub">Prise en charge par {{ r.handled_by_name }}</div> }
           @if (r.reply) { <div class="list-sub"><b>Réponse :</b> {{ r.reply }}</div> }</div>
         <nk-status [status]="r.status" [label]="r.status_label" /></div>
     } @empty { <nk-empty text="Aucune demande d'inscription." icon="send" /> }

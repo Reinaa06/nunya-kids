@@ -30,6 +30,7 @@ export const NAV: Record<Role, { subtitle: string; sections: NavSection[] }> = {
         { label: 'Messages', icon: 'chat', link: '/famille/messages', bottom: true },
       ] },
       { title: 'Services', items: [
+        { label: 'Mon quartier et mon suivi', icon: 'pin', link: '/famille/suivi' },
         { label: 'Santé', icon: 'heart', link: '/famille/sante' },
         { label: 'Vaccination', icon: 'syringe', link: '/famille/vaccination' },
         { label: 'Nutrition', icon: 'leaf', link: '/famille/nutrition' },
@@ -98,6 +99,7 @@ export const NAV: Record<Role, { subtitle: string; sections: NavSection[] }> = {
     sections: [
       { title: 'Mon activité', items: [
         { label: 'Suivi des grossesses', short: 'Grossesses', icon: 'heart', link: '/sagefemme', exact: true },
+        { label: 'Mes patientes', short: 'Patientes', icon: 'users', link: '/sagefemme/patientes' },
         { label: 'Messages', icon: 'chat', link: '/sagefemme/messages' },
         { label: 'Consultations', short: 'Agenda', icon: 'calendar', link: '/sagefemme/rendez-vous' },
         { label: 'Demandes', icon: 'clipboard', link: '/sagefemme/demandes' },
