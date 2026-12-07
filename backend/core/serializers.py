@@ -50,6 +50,19 @@ class StructureSerializer(serializers.ModelSerializer):
         fields = ["id", "name", "kind", "kind_label", "area", "commune", "country", "facility", "facility_label",
                   "address_hint", "in_directory", "age_range", "services", "conditions", "hours"]
 
+    def validate(self, data):
+        """Quartier, commune et pays forment le référentiel des lieux proposé aux familles : ils sont nettoyés ici.
+        Le type d'établissement (CMS, hôpital, clinique) ne concerne que les lieux où exercent des sages-femmes."""
+        for field in ("area", "commune", "country"):
+            if field in data:
+                data[field] = clean_place(data[field], field)
+        if "country" in data and not data["country"]:
+            data["country"] = "Togo"
+        kind = data.get("kind", getattr(self.instance, "kind", ""))
+        if data.get("facility") and kind not in (Structure.Kind.MATERNITE, Structure.Kind.SANTE):
+            raise serializers.ValidationError({"facility": "Le type d'établissement concerne les centres de santé et les maternités."})
+        return data
+
 
 def clean_place(value: str, field: str, required=False) -> str:
     """Pays, commune ou quartier : texte court, sans chiffre isolé ni adresse précise (minimisation)."""

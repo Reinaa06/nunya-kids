@@ -130,3 +130,41 @@ class SuiviTests(APITestCase):
         bad = c.post("/api/videos/", {"title": "X", "youtube_id": "http://exemple.org/a.mp4", "category": "CHANSON"}, format="json")
         self.assertEqual(bad.status_code, 400)  # sans https : refusé
         self.assertEqual(Video.objects.filter(file_url__endswith="comptine.mp4").count(), 1)
+
+    def test_only_a_midwife_accepts_a_follow_up(self):
+        req = ServiceRequest.objects.get(kind="SUIVI", status="NEW")
+        # Un compte « centre de santé » rattaché à la maternité peut accuser réception, pas accepter le suivi
+        other = User.objects.create_user("accueil_maternite", password="x-Demo-1234!", role="SANTE", structure=req.to_structure)
+        self.client.force_authenticate(other)
+        self.assertEqual(self.client.post(f"/api/requests/{req.id}/advance/progress/", {}, format="json").status_code, 403)
+        self.assertEqual(self.client.post(f"/api/requests/{req.id}/advance/receive/", {}, format="json").status_code, 200)
+        self.assertIsNone(Child.objects.get(code="027").midwife)
+
+    def test_midwife_ends_follow_up(self):
+        child = Child.objects.get(code="025")
+        self.assertEqual(self.as_("efua").post(f"/api/patients/{child.id}/end/").status_code, 403)
+        r = self.as_("sagefemme").post(f"/api/patients/{child.id}/end/", {"message": "Relais vers la maternité de Tokoin."}, format="json")
+        self.assertEqual(r.status_code, 200, r.content)
+        child.refresh_from_db()
+        self.assertEqual((child.midwife, child.followed_structure), (None, None))
+        last = self.system_messages(self.u["efua"])[-1]
+        self.assertIn("Le suivi par Sage-femme Mensah (démo)", last)
+        self.assertIn("Relais vers la maternité de Tokoin.", last)
+        self.assertEqual(child.reminders.last().message, "Votre suivi a changé : consultez NUNYA KIDS.")
+        self.assertNotIn("025", [p["child"]["code"] for p in self.as_("sagefemme").get("/api/patients/").json()])
+        # Une seconde fois : ce profil n'est plus suivi par elle
+        self.assertEqual(self.as_("sagefemme").post(f"/api/patients/{child.id}/end/").status_code, 403)
+
+    def test_admin_keeps_the_place_directory(self):
+        st = Structure.objects.get(name="Service social (démo)")
+        self.assertEqual(self.as_("efua").patch(f"/api/structures/{st.id}/", {"commune": "X"}, format="json").status_code, 403)
+        c = self.as_("admin")
+        r = c.patch(f"/api/structures/{st.id}/", {"commune": "  Commune  D  ", "area": "Kodjoviakopé"}, format="json")
+        self.assertEqual((r.status_code, r.json()["commune"], r.json()["area"]), (200, "Commune D", "Kodjoviakopé"))
+        self.assertEqual(c.patch(f"/api/structures/{st.id}/", {"facility": "CLINIQUE"}, format="json").status_code, 400)
+        self.assertEqual(c.patch(f"/api/structures/{st.id}/", {"commune": "<b>"}, format="json").status_code, 400)
+        r = c.post("/api/structures/", {"name": "Clinique test", "kind": "MATERNITE", "area": "Bè", "commune": "Commune C (démo)",
+                                        "facility": "CLINIQUE"}, format="json")
+        self.assertEqual((r.status_code, r.json()["facility_label"], r.json()["country"]), (201, "Clinique privée", "Togo"))
+        communes = {x["name"]: x["quartiers"] for x in c.get("/api/localities/").json()["communes"]}
+        self.assertIn("Kodjoviakopé", communes["Commune D"])

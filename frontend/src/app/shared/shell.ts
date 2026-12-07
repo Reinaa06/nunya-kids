@@ -121,6 +121,7 @@ export const NAV: Record<Role, { subtitle: string; sections: NavSection[] }> = {
     sections: [
       { title: 'Supervision', items: [
         { label: 'Utilisateurs', short: 'Comptes', icon: 'users', link: '/admin', exact: true, bottom: true },
+        { label: 'Structures et lieux', icon: 'pin', link: '/admin/structures' },
         { label: 'Rôles et permissions', icon: 'key', link: '/admin/roles' },
         { label: "Journal d'accès", short: 'Journal', icon: 'eye', link: '/admin/journal', bottom: true },
         { label: "Indicateurs d'impact", short: 'Impact', icon: 'chart', link: '/admin/impact', bottom: true },

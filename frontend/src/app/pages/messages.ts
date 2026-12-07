@@ -33,7 +33,7 @@ import { FamilyStore } from './famille/family.store';
           <span class="grow">
             <span class="list-title">{{ family ? c.structure.name : c.family_name }}</span>
             <span class="list-sub">{{ c.subject }}{{ !family && c.child ? ' · ' + c.child.label + ' · ' + c.child.age_label : '' }}</span>
-            <span class="list-sub ellipsis">{{ c.last_message?.body }}</span>
+            <span class="list-sub clamp2">{{ c.last_message?.body }}</span>
           </span>
           <span class="msg-meta"><small>{{ c.updated_at | date: 'd MMM' }}</small>
             @if (c.unread) { <span class="badge badge-warn">{{ c.unread }}</span> }</span>

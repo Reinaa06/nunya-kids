@@ -40,12 +40,27 @@ import { DateBlock, Empty, Modal, PageHeader, ToastService, todayIso } from '../
             <a class="btn btn-secondary btn-sm" routerLink="/sagefemme/messages" [queryParams]="{ conversation: p.conversation }"><nk-icon name="chat" [size]="14" /> Messages</a>
             <button class="btn btn-primary btn-sm" (click)="open(p)"><nk-icon name="calendar" [size]="14" /> Planifier</button>
           }
+          <button class="btn btn-ghost btn-sm" (click)="ending.set(p); endNote.set('')">Mettre fin au suivi</button>
         </div>
       </div>
     } @empty { <nk-empty [text]="loaded() ? 'Aucune patiente pour le moment : acceptez une demande de suivi dans « Demandes ».' : 'Chargement…'" icon="heart" /> }
   </div>
   <div class="alert alert-info"><nk-icon name="shield" [size]="18" />
     <span>Le rendez-vous s'ajoute à l'agenda de la famille avec un rappel la veille. Pas de diagnostic ni de prescription dans l'application.</span></div>
+
+  @if (ending(); as p) {
+    <nk-modal title="Mettre fin au suivi" (closed)="ending.set(null)">
+      <p>{{ p.mother_name }} · {{ p.child.label }} ne figurera plus dans votre liste. La famille reçoit un message avec votre nom
+        et peut choisir une autre structure de suivi.</p>
+      <div class="form-group mt-3"><label for="e1">Message à la famille (facultatif)</label>
+        <textarea id="e1" [ngModel]="endNote()" (ngModelChange)="endNote.set($event)" maxlength="300"
+          placeholder="Par exemple : relais vers la maternité proche de votre nouveau domicile"></textarea>
+        <small class="muted">Sans information médicale : le détail se donne en consultation.</small></div>
+      @if (error()) { <div class="form-error" role="alert">{{ error() }}</div> }
+      <div foot class="row"><button class="btn btn-secondary" (click)="ending.set(null)">Annuler</button>
+        <button class="btn btn-danger" [disabled]="busy()" (click)="end(p)">Mettre fin au suivi</button></div>
+    </nk-modal>
+  }
 
   @if (planning(); as p) {
     <nk-modal title="Planifier un rendez-vous" (closed)="planning.set(null)">
@@ -71,6 +86,8 @@ export class PatientsPage {
   protected readonly loaded = signal(false);
   protected readonly q = signal('');
   protected readonly planning = signal<Patient | null>(null);
+  protected readonly ending = signal<Patient | null>(null);
+  protected readonly endNote = signal('');
   protected readonly busy = signal(false);
   protected readonly error = signal('');
   protected f = { title: '', date: '', time: '09:00', place: '' };
@@ -84,6 +101,21 @@ export class PatientsPage {
 
   private reload() {
     this.api.patients().subscribe({ next: (p) => { this.patients.set(p); this.loaded.set(true); }, error: () => this.loaded.set(true) });
+  }
+
+  protected end(p: Patient) {
+    this.busy.set(true);
+    this.error.set('');
+    this.api.endFollowUp(p.child_id, this.endNote().trim()).subscribe({
+      next: (r) => {
+        this.busy.set(false);
+        this.ending.set(null);
+        if ((r as { pending?: boolean }).pending) { this.toast.queued('Fin du suivi gardée sur le téléphone : elle partira au retour du réseau.'); return; }
+        this.toast.ok('Suivi terminé : la famille est prévenue.');
+        this.reload();
+      },
+      error: (e) => { this.busy.set(false); this.error.set(errorMessage(e)); },
+    });
   }
 
   protected open(p: Patient) {

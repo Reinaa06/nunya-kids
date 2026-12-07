@@ -44,7 +44,7 @@ Le même frontend tourne en deux modes :
 | Consentement obligatoire avant toute orientation, retirable | Indicateurs d'impact calculés sur données fictives : **pas des résultats** | Pilote dans un district, puis une région |
 | Hors connexion : l'app s'ouvre en mode avion, actions gardées puis envoyées une seule fois | Répertoire de crèches et structures fictifs | Contenus de santé validés et datés par des professionnels |
 | Assistant à phrases fixes, signe d'alerte → centre de santé | Conseils : textes de démonstration | Liste des signes d'alerte validée par des professionnels |
-| Suivi par une sage-femme : demande, acceptation, liste « Mes patientes », rendez-vous | Communes, quartiers, CMS, hôpitaux et cliniques **fictifs** « (démo) » | Référentiel officiel des communes et des structures |
+| Suivi par une sage-femme : demande, acceptation (sages-femmes seulement), liste « Mes patientes », rendez-vous, fin de suivi avec relais | Communes, quartiers, CMS, hôpitaux et cliniques **fictifs** « (démo) » ; l'administration les tient à jour (« Structures et lieux ») | Référentiel officiel des communes et des structures |
 | Message « prise en charge par … » (sage-femme, service social, crèche, préscolaire, mairie) | — | — |
 | Déménagement signalé aux services qui suivent l'enfant | — | Relais organisé entre structures, avec les professionnels |
 | Vidéos gardées sur le téléphone (fichiers .mp4 / .webm) | Les 18 vidéos actuelles sont sur YouTube : elles demandent internet | Fichiers vidéo validés et hébergés par l'équipe |
@@ -104,7 +104,8 @@ Navigateur (Angular 22, PWA)
 | Sujet | Fichiers |
 |---|---|
 | Modèles, règles métier | `backend/core/models.py`, `services.py`, `views.py` |
-| Suivi sage-femme, prise en charge, quartier, déménagement | `backend/core/services.py` (`take_charge`, `report_move`), `views.py` (`PatientsView`, `LocalitiesView`, action `move`), `tests_suivi.py` · `pages/famille/suivi.ts`, `pages/pro/patients.ts` |
+| Suivi sage-femme, prise en charge, quartier, déménagement | `backend/core/services.py` (`take_charge`, `end_follow_up`, `report_move`), `views.py` (`PatientsView`, `PatientEndView`, `LocalitiesView`, action `move`), `tests_suivi.py` · `pages/famille/suivi.ts`, `pages/pro/patients.ts` |
+| Référentiel des structures et des lieux (administration) | `StructureViewSet` et `StructureSerializer.validate` · `pages/admin/structures.ts` |
 | Vidéos hors connexion | `frontend/src/app/shared/videos.ts`, `shared/video-cache.ts` |
 | Synchronisation hors connexion | `backend/core/sync.py` · `frontend/src/app/core/offline/` |
 | Voix éwé/kabyè, collecte publique | `backend/core/voices.py`, `collect.py` · `pages/voice-studio.ts`, `pages/contribute.ts`, `pages/admin/voices.ts`, `pages/admin/collect.ts`, `shared/recorder.ts` |
@@ -161,7 +162,7 @@ npm start                             # http://localhost:4200, parle à http://l
 ## 8. Vérifier avant de pousser
 
 ```bash
-cd backend  && python manage.py test core                # 184 tests, environ 7 minutes
+cd backend  && python manage.py test core                # 187 tests, environ 7 minutes
 cd frontend && npm run test:assistant                    # 31 tests
 cd frontend && npm run check:contrast                    # contrastes WCAG 2.2 AA, 4 thèmes
 cd frontend && npx ng build --configuration demo         # la démo compile
@@ -199,9 +200,9 @@ Les messages « Modèle de langage : OSError / ValueError / KeyError » pendant 
 
 | Lien | Version servie | Remarque |
 |---|---|---|
-| https://nunya-kids.vercel.app | **La plus récente** (commit `38c1bdd`) : suivi par la sage-femme, quartier, déménagement, vidéos hors connexion, « Prêter ma voix » | **Seul lien à donner** ; c'est celui de `NOTES_DEPOT.txt` |
+| https://nunya-kids.vercel.app | **La plus récente** : suivi par la sage-femme, quartier, déménagement, vidéos hors connexion, « Prêter ma voix » | **Seul lien à donner** ; c'est celui de `NOTES_DEPOT.txt` |
 | https://nunya-kids.netlify.app | Plus ancienne (avant la correction du micro) | Ne plus la donner ; mise à jour en attente de l'accès au compte Netlify |
-| Dossier `demo-statique/` du dépôt | Identique à la démo Vercel (commit `38c1bdd`) | Copie hors ligne du site : `npx serve demo-statique` |
+| Dossier `demo-statique/` du dépôt | Identique à la démo Vercel | Copie hors ligne du site : `npx serve demo-statique` |
 
 Après une mise à jour, un téléphone qui avait déjà ouvert le site peut afficher l'ancienne version **une fois** : recharger la page. La version du 7 décembre remet aussi les données de démo à zéro, avec les nouveaux exemples.
 
@@ -274,7 +275,7 @@ Ne pas faire « Signaler un déménagement » avec `efua` avant l'étape 3 : la 
 | Avez-vous des partenaires ? | « Ils sont visés, pas encore acquis : centres de santé, mairies, opérateurs. Aucun accès à un système sans accord formel. Nous commençons par un pilote limité. » |
 | Combien ça coûte, qui paie ? | « Gratuit pour les familles. Les coûts : hébergement, SMS, maintenance. Le financement visé : public et bailleurs, à préciser dans notre document de viabilité. » |
 | Pourquoi pas WhatsApp ou un carnet papier ? | « Nous ne remplaçons pas le carnet : nous relions les services entre eux, avec des rappels, des orientations suivies et une traçabilité que ni le papier ni une messagerie n'offrent. » |
-| Est-ce solide techniquement ? | « Angular et Django, 184 tests automatiques de l'API et 31 de l'assistant, contrastes d'accessibilité vérifiés, réglages de production et Docker. » |
+| Est-ce solide techniquement ? | « Angular et Django, 187 tests automatiques de l'API et 31 de l'assistant, contrastes d'accessibilité vérifiés, réglages de production et Docker. » |
 | Qui valide les contenus de santé ? | « Des professionnels de santé, avant tout pilote. Les contenus actuels sont des textes de démonstration, et l'app le dit. » |
 | Et la mairie, c'est officiel ? | « Non. C'est le suivi de la démarche. L'acte d'état civil reste celui de la mairie. » |
 

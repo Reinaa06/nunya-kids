@@ -29,7 +29,7 @@ from .sync import Conflict
 from .services import (BIRTH_TRANSITIONS, JOURNEY_TEMPLATE, REQUEST_TRANSITIONS, add_twin, advance_birth, advance_referral,
                        advance_request, build_default_journey, cancel_prenatal_steps, close_followup, create_referral,
                        create_request, log_access, parent_completed_birth, propose_appointment, record_birth,
-                       regularize_step, remind, reopen_followup, report_move, schedule_reminder, sync_channels,
+                       regularize_step, remind, reopen_followup, report_move, schedule_reminder, sync_channels, end_follow_up,
                        sync_reminders, transmit_birth)
 from .serializers import ChildMinimalSerializer, clean_place
 
@@ -548,8 +548,9 @@ class TaskViewSet(LoggedListMixin, mixins.UpdateModelMixin, viewsets.GenericView
 
 
 class StructureViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, mixins.CreateModelMixin,
-                       viewsets.GenericViewSet):
-    """Lecture pour tous les comptes connectés ; création réservée à l'administration."""
+                       mixins.UpdateModelMixin, viewsets.GenericViewSet):
+    """Lecture pour tous les comptes connectés ; création et modification réservées à l'administration
+    (c'est elle qui tient le référentiel des lieux : quartier, commune, type d'établissement)."""
     serializer_class = StructureSerializer
 
     def get_queryset(self):
@@ -566,11 +567,15 @@ class StructureViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, mixins.
         return qs
 
     def get_permissions(self):
-        return [IsAdminRole()] if self.action == "create" else [permissions.IsAuthenticated()]
+        return [IsAdminRole()] if self.action in ("create", "update", "partial_update") else [permissions.IsAuthenticated()]
 
     def perform_create(self, serializer):
         st = serializer.save()
         log_access(self.request.user, "create", "structure", st.pk)
+
+    def perform_update(self, serializer):
+        st = serializer.save()
+        log_access(self.request.user, "update", "structure", st.pk)
 
 
 class LocalitiesView(APIView):
@@ -611,6 +616,21 @@ class PatientsView(APIView):
             })
         log_access(u, "list", "patient", str(len(rows)))
         return Response(rows)
+
+
+class PatientEndView(APIView):
+    """La sage-femme met fin à un suivi qu'elle a accepté (relais vers une autre structure, fin du suivi postnatal)."""
+    permission_classes = [has_role(Role.SAGE_FEMME)]
+
+    def post(self, request, child_id):
+        child = Child.objects.filter(pk=child_id, midwife=request.user).first()
+        if not child:
+            raise PermissionDenied("Vous ne suivez pas ce profil.")
+        try:
+            end_follow_up(child, request.user, " ".join(str(request.data.get("message") or "").split())[:300])
+        except ValueError as e:
+            raise ValidationError({"detail": str(e)})
+        return Response({"ended": True, "child": child.code})
 
 
 class JourneyTemplateView(APIView):
@@ -802,6 +822,9 @@ class ServiceRequestViewSet(LoggedListMixin, mixins.RetrieveModelMixin, mixins.C
             raise PermissionDenied("Seul le service destinataire traite cette demande.")
         if step not in REQUEST_TRANSITIONS:
             raise ValidationError({"detail": "Action inconnue."})
+        if req.kind == ServiceRequest.Kind.SUIVI and step in ("progress", "resolve") and request.user.role != Role.SAGE_FEMME:
+            # Accepter un suivi fait de la personne la sage-femme référente : seule une sage-femme le peut.
+            raise PermissionDenied("Seule une sage-femme accepte une demande de suivi.")
         try:
             advance_request(req, step, request.user, reply=str(request.data.get("reply", "")))
         except ValueError as e:

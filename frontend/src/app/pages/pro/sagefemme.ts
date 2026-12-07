@@ -28,7 +28,7 @@ import { DateBlock, Empty, PageHeader, Stat, StatusBadge, todayIso } from '../..
           <span class="tile tile-sm"><nk-icon name="chat" [size]="17" /></span>
           <div class="grow"><div class="list-title">{{ c.family_name }} · {{ c.subject }}</div>
             <div class="list-sub">{{ c.child?.label }} · {{ c.child?.age_label }}</div>
-            <div class="list-sub ellipsis">{{ c.last_message?.body }}</div></div>
+            <div class="list-sub clamp2">{{ c.last_message?.body }}</div></div>
           @if (c.unread) { <span class="badge badge-warn">{{ c.unread }} non lu{{ c.unread > 1 ? 's' : '' }}</span> }
         </a>
       } @empty { <nk-empty text="Aucun message." icon="chat" /> }

@@ -43,6 +43,7 @@ export class ApiService {
   }
   localities() { return this.get<Localities>('localities/'); }
   patients() { return this.get<Patient[]>('patients/'); }
+  endFollowUp(childId: number, message: string) { return this.http.post<{ ended: boolean; child: string }>(`${this.base}/patients/${childId}/end/`, { message }); }
   deleteChild(id: number) { return this.http.delete<void>(`${this.base}/children/${id}/`); }
   /** « Mon bébé est né » : le suivi de grossesse devient le profil de l'enfant. */
   declareBirth(id: number, body: { birth_date: string; first_name?: string; other_babies?: string[] }) {
@@ -188,6 +189,7 @@ export class ApiService {
     return this.http.post<User & { temporary_password: string }>(`${this.base}/admin/users/`, body);
   }
   createStructure(body: Partial<Structure>) { return this.http.post<Structure>(`${this.base}/structures/`, body); }
+  updateStructure(id: number, body: Partial<Structure>) { return this.http.patch<Structure>(`${this.base}/structures/${id}/`, body); }
   toggleUser(id: number) { return this.http.post<User>(`${this.base}/admin/users/${id}/toggle_active/`, {}); }
   resetUserPassword(id: number) { return this.http.post<User & { temporary_password: string }>(`${this.base}/admin/users/${id}/reset_password/`, {}); }
   accessLogs() { return this.get<AccessLog[]>('admin/access-logs/'); }

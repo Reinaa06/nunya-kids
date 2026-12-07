@@ -2,6 +2,10 @@ import { Injectable, signal } from '@angular/core';
 
 /** Cache à part du service worker : ses fichiers ne sont jamais supprimés par une mise à jour de l'application. */
 const CACHE = 'nunya-videos-v1';
+/** Marge laissée libre sur le téléphone, pour l'application et ses données hors connexion. */
+const MARGIN = 50 * 1024 * 1024;
+/** Une vidéo d'éveil courte ne dépasse pas cette taille : au-delà, on ne la garde pas. */
+const MAX_VIDEO = 150 * 1024 * 1024;
 
 /**
  * Vidéos gardées sur le téléphone, à la demande de la famille (une vidéo pèse plusieurs mégaoctets : rien n'est
@@ -14,6 +18,8 @@ export class VideoCache {
   readonly saved = signal<ReadonlySet<string>>(new Set());
   /** Adresse en cours de téléchargement. */
   readonly saving = signal<string | null>(null);
+  /** Place libre estimée pour l'application (octets), si le navigateur la donne. */
+  readonly free = signal<number | null>(null);
 
   constructor() { void this.refresh(); }
 
@@ -25,6 +31,10 @@ export class VideoCache {
       const keys = await (await caches.open(CACHE)).keys();
       this.saved.set(new Set(keys.map((r) => r.url)));
     } catch { /* stockage refusé (navigation privée) : rien de gardé */ }
+    try {
+      const e = await navigator.storage?.estimate?.();
+      if (e?.quota) this.free.set(Math.max(0, e.quota - (e.usage ?? 0)));
+    } catch { /* estimation indisponible */ }
   }
 
   has(url: string | undefined) { return !!url && this.saved().has(this.key(url)); }
@@ -36,6 +46,14 @@ export class VideoCache {
     try {
       const res = await fetch(this.key(url), { mode: 'cors', credentials: 'omit' });
       if (!res.ok) return "La vidéo n'a pas pu être téléchargée. Réessayez avec une meilleure connexion.";
+      // Taille annoncée par le serveur : on vérifie la place avant de télécharger toute la vidéo.
+      const size = Number(res.headers.get('Content-Length') || 0);
+      if (size > MAX_VIDEO) { void res.body?.cancel(); return 'Cette vidéo est trop lourde pour être gardée sur le téléphone.'; }
+      const e = await navigator.storage?.estimate?.().catch(() => null);
+      if (e?.quota && size && e.quota - (e.usage ?? 0) < size + MARGIN) {
+        void res.body?.cancel();
+        return 'Plus assez de place sur le téléphone : retirez une autre vidéo, puis réessayez.';
+      }
       // Demande au navigateur de ne pas effacer ces fichiers quand l'espace manque (sans garantie).
       await navigator.storage?.persist?.().catch(() => false);
       await (await caches.open(CACHE)).put(this.key(url), res);

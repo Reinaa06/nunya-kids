@@ -463,6 +463,27 @@ def take_charge(req: ServiceRequest, user):
     notify_family(parent=req.parent, structure=req.to_structure, child=req.child, subject=req.category, body=body)
 
 
+@transaction.atomic
+def end_follow_up(child: Child, user, message="") -> None:
+    """La sage-femme met fin au suivi (fin du suivi postnatal, relais après un déménagement…). La famille est
+    prévenue avec le nom de la personne, et invitée à choisir une autre structure si elle le souhaite."""
+    if child.midwife_id != user.id:
+        raise ValueError("Vous ne suivez pas ce profil.")
+    structure = user.structure
+    body = f"Le suivi par {taker(user)} est terminé."
+    if message:
+        body += f" Message de la sage-femme : {message[:300]}"
+    body += " Vous pouvez choisir une autre structure de suivi dans « Mon quartier et mon suivi »."
+    child.midwife, child.midwife_since = None, None
+    if child.followed_structure_id == getattr(structure, "id", None):
+        child.followed_structure = None
+    child.save(update_fields=["midwife", "midwife_since", "followed_structure"])
+    if structure:
+        notify_family(parent=child.parent, structure=structure, child=child, subject="Fin du suivi", body=body)
+    remind(child, "Votre suivi a changé : consultez NUNYA KIDS.", to=child.parent)
+    log_access(user, "update", "patient", child.code)
+
+
 # --------------------------------------------------------------------------- déménagement
 OPEN_REQUESTS = (ServiceRequest.Status.NEW, ServiceRequest.Status.RECEIVED, ServiceRequest.Status.IN_PROGRESS)
 ACTIVE_REFERRALS = (Referral.Status.CREATED, Referral.Status.RECEIVED, Referral.Status.CONFIRMED)

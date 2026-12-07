@@ -53,6 +53,9 @@ const PLAYER = 'https://www.youtube-nocookie.com';
     <div class="filters mt-3" role="group" aria-label="Langue">
       @for (l of languages(); track l.v) { <button class="chip" [class.sel]="lang() === l.v" [attr.aria-pressed]="lang() === l.v" (click)="lang.set(l.v)">{{ l.l }}</button> }
     </div>
+    @if (cache.saved().size) {
+      <p class="small muted mt-3"><nk-icon name="download" [size]="13" /> {{ cache.saved().size }} vidéo{{ cache.saved().size > 1 ? 's gardées' : ' gardée' }} sur ce téléphone{{ cache.free() !== null ? ' · environ ' + mb(cache.free()!) + ' encore libres pour l’application' : '' }}.</p>
+    }
     <div class="content-grid mt-4">
       @for (v of visible(); track v.id) {
         <div class="card video-card">
@@ -135,6 +138,8 @@ export class Videos {
   }
 
   protected close() { this.release(); this.playing.set(null); }
+
+  protected mb(bytes: number) { return bytes > 1024 ** 3 ? `${(bytes / 1024 ** 3).toFixed(1).replace('.', ',')} Go` : `${Math.round(bytes / 1024 ** 2)} Mo`; }
 
   private release() {
     const url = this.local();

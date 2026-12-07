@@ -727,6 +727,18 @@ export class DemoDb {
     this.notifyFamily(r.parent_id, r.to_id, r.child_id, r.category, body);
   }
 
+  /** La sage-femme met fin au suivi : la famille est prévenue avec son nom (miroir de services.end_follow_up). */
+  private endFollowUp(c: DChild, u: DUser, message: string) {
+    let body = `Le suivi par ${this.taker(u)} est terminé.`;
+    if (message) body += ` Message de la sage-femme : ${message}`;
+    body += ' Vous pouvez choisir une autre structure de suivi dans « Mon quartier et mon suivi ».';
+    Object.assign(c, { midwife_id: null, midwife_since: null });
+    if (c.followed_id === u.structure_id) c.followed_id = null;
+    if (u.structure_id) this.notifyFamily(c.parent_id, u.structure_id, c.id, 'Fin du suivi', body);
+    this.remind(c, 'Votre suivi a changé : consultez NUNYA KIDS.');
+    this.log(u, 'update', 'patient', c.code);
+  }
+
   /** Structures qui suivent le profil (miroir de services.structures_in_charge). */
   private structuresInCharge(c: DChild): Structure[] {
     const t = today();
@@ -1145,12 +1157,25 @@ export class DemoDb {
         return ok(JOURNEY_TEMPLATE);
 
       case 'structures':
-        if (method === 'POST') {
+        if (method === 'POST' || (method === 'PATCH' && id)) {
           need('ADMIN');
-          if (!b.name?.trim()) err(400, { name: ['Ce champ est obligatoire.'] });
-          if (!KIND_LABEL[b.kind]) err(400, { kind: ['Type de structure invalide.'] });
-          const facility = FACILITY_LABEL[b.facility] ? b.facility : '';
-          const st: Structure = { id: this.id(), name: b.name.trim(), kind: b.kind, kind_label: KIND_LABEL[b.kind], area: b.area ?? '', address_hint: b.address_hint ?? '', commune: cleanPlace(b.commune), country: cleanPlace(b.country) || 'Togo', facility, facility_label: FACILITY_LABEL[facility] ?? '', in_directory: !!b.in_directory, age_range: b.age_range ?? '', services: b.services ?? '', conditions: b.conditions ?? '', hours: b.hours ?? '' };
+          const cur = method === 'PATCH' ? this.s.structures.find((x) => x.id === id) : undefined;
+          if (method === 'PATCH' && !cur) err(404, 'Introuvable.');
+          const v = { ...(cur ?? { kind: b.kind }), ...b };
+          if (!String(v.name ?? '').trim()) err(400, { name: ['Ce champ est obligatoire.'] });
+          if (!KIND_LABEL[v.kind]) err(400, { kind: ['Type de structure invalide.'] });
+          const places: Record<string, string> = {};
+          for (const k of ['area', 'commune', 'country'] as const) {
+            if (!(k in b) && cur) continue;
+            const x = cleanPlace(b[k]);
+            if (x && !PLACE_OK.test(x)) err(400, { [k]: ['Utilisez seulement des lettres, des chiffres et des tirets.'] });
+            places[k] = k === 'country' ? x || 'Togo' : x;
+          }
+          if (b.facility && !['MATERNITE', 'SANTE'].includes(v.kind)) err(400, { facility: ["Le type d'établissement concerne les centres de santé et les maternités."] });
+          const facility = FACILITY_LABEL[v.facility] ? v.facility : '';
+          const fields = { name: String(v.name).trim().slice(0, 150), address_hint: v.address_hint ?? '', hours: v.hours ?? '', in_directory: !!v.in_directory, age_range: v.age_range ?? '', services: v.services ?? '', conditions: v.conditions ?? '', facility, facility_label: FACILITY_LABEL[facility] ?? '', ...places };
+          if (cur) { Object.assign(cur, fields); this.log(u, 'update', 'structure', String(cur.id)); return ok(cur); }
+          const st: Structure = { id: this.id(), kind: v.kind, kind_label: KIND_LABEL[v.kind], area: '', commune: '', country: 'Togo', ...fields };
           this.s.structures.push(st);
           this.log(u, 'create', 'structure', String(st.id));
           return ok(st, 201);
@@ -1173,9 +1198,16 @@ export class DemoDb {
       case 'localities':
         return ok(this.localities());
 
-      case 'patients':
+      case 'patients': {
         need('SAGE_FEMME');
+        if (id && b2 === 'end' && method === 'POST') {
+          const c = this.s.children.find((x) => x.id === id && x.midwife_id === u.id);
+          if (!c) err(403, 'Vous ne suivez pas ce profil.');
+          this.endFollowUp(c!, u, String(b.message ?? '').split(/\s+/).filter(Boolean).join(' ').slice(0, 300));
+          return ok({ ended: true, child: c!.code });
+        }
         return ok(this.patients(u));
+      }
 
       case 'children': {
         need('PARENT');
@@ -1183,7 +1215,13 @@ export class DemoDb {
         if (method === 'POST' && !id) {
           const ci = this.childInput(b);
           if (Object.keys(ci.errors).length) err(400, ci.errors);
-          return ok(this.child(this.addChildFor(u, ci.data)), 201);
+          const places: Partial<DChild> = {};
+          for (const k of ['country', 'commune', 'quartier'] as const) {
+            const x = cleanPlace(b[k]);
+            if (x && !PLACE_OK.test(x)) err(400, { [k]: ['Utilisez seulement des lettres, des chiffres et des tirets.'] });
+            places[k] = k === 'country' ? x || 'Togo' : x;
+          }
+          return ok(this.child(Object.assign(this.addChildFor(u, ci.data), places)), 201);
         }
         const c = [...myChildren(), ...myChildren(true)].find((x) => x.id === id);
         if (!c) err(404, 'Introuvable.');
@@ -1600,6 +1638,7 @@ export class DemoDb {
         if (b2 === 'advance' && method === 'POST') {
           if (u.role === 'PARENT' || r!.to_id !== u.structure_id) err(403, 'Seul le service destinataire traite cette demande.');
           if (!b3 || !REQUEST_TRANSITIONS[b3]) err(400, { detail: 'Action inconnue.' });
+          if (r!.kind === 'SUIVI' && ['progress', 'resolve'].includes(b3) && u.role !== 'SAGE_FEMME') err(403, 'Seule une sage-femme accepte une demande de suivi.');
           rule(() => this.advanceRequest(r!, b3, u, String(b.reply ?? '')));
           return ok(this.request(r!, u));
         }

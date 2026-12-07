@@ -102,7 +102,10 @@ export class ProRequestsPage {
   /** Une demande de suivi acceptée ajoute la patiente à « Mes patientes » et prévient la famille avec le nom de la sage-femme. */
   protected next(r: ServiceRequest) {
     const list = NEXT[r.status] ?? [];
-    return r.kind === 'SUIVI' ? list.map((x) => (x.a === 'progress' ? { ...x, l: 'Accepter le suivi' } : x)) : list;
+    if (r.kind !== 'SUIVI') return list;
+    // Accepter un suivi fait de la personne la sage-femme référente : réservé aux sages-femmes (règle vérifiée par le serveur).
+    if (this.auth.user()?.role !== 'SAGE_FEMME') return list.filter((x) => x.a !== 'progress' && x.a !== 'resolve');
+    return list.map((x) => (x.a === 'progress' ? { ...x, l: 'Accepter le suivi' } : x));
   }
   protected act(r: ServiceRequest, x: (typeof NEXT)[string][number]) {
     if (x.reply) { this.reply = r.reply; this.error.set(''); this.replying.set({ r, x }); return; }

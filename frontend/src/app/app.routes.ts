@@ -107,6 +107,7 @@ export const routes: Routes = [
       { path: 'contenus', title: 'Contenus · NUNYA KIDS', loadComponent: () => import('./pages/admin/admin').then((m) => m.AdminContentsPage) },
       { path: 'voix', title: 'Voix · NUNYA KIDS', loadComponent: () => import('./pages/admin/voices').then((m) => m.AdminVoicesPage) },
       { path: 'collecte', title: 'Collecte des voix · NUNYA KIDS', loadComponent: () => import('./pages/admin/collect').then((m) => m.AdminCollectPage) },
+      { path: 'structures', title: 'Structures et lieux · NUNYA KIDS', loadComponent: () => import('./pages/admin/structures').then((m) => m.AdminStructuresPage) },
       { path: 'videos', title: 'Vidéos · NUNYA KIDS', loadComponent: () => import('./pages/admin/videos').then((m) => m.AdminVideosPage) },
       { path: 'impact', title: "Indicateurs d'impact · NUNYA KIDS", loadComponent: () => import('./pages/admin/impact').then((m) => m.ImpactPage) },
       { path: 'parcours-type', loadComponent: parcoursType },
