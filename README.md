@@ -8,6 +8,8 @@ Projet porté par **NIKA Gnimdou Rène** et **AFOLA Koffi Pénuel**.
 > Prototype de concours : **toutes les données sont fictives**. Aucune donnée réelle d'enfant n'est collectée.
 > NUNYA KIDS n'est pas un outil de diagnostic médical et ne remplace ni les carnets de santé officiels ni les professionnels.
 
+**Nouveau dans l'équipe ou avant le pitch ?** Lisez d'abord [GUIDE_EQUIPE_ET_PITCH.md](GUIDE_EQUIPE_ET_PITCH.md) : architecture en bref, démarrage rapide, vérifications, état exact des liens en ligne, déroulé du pitch et réponses aux questions du jury.
+
 ---
 
 ## 1. Ce que fait le prototype
@@ -65,7 +67,8 @@ Données de démonstration ajoutées : **Efua** (enceinte, 7e mois, conversation
 Préparée pour la finale à partir de la grille d'évaluation et de l'audit du 2 décembre (61 écrans, 10 comptes, mobile et ordinateur). Rien n'a été retiré ; la v3 ajoute ou corrige :
 
 - **Fonctionnement sans internet, de bout en bout** : la démo en ligne est désormais une vraie PWA (service worker actif aussi en mode démo, polices intégrées, plus de Google Fonts). L'application s'ouvre et se parcourt en mode avion. Les actions faites hors connexion (confirmer sa présence, régulariser, écrire un message, faire avancer une orientation ou un dossier…) sont **gardées sur le téléphone** puis **envoyées une seule fois** au retour du réseau (`POST /api/sync/batch/`, identifiant unique `X-Client-Id`, file effacée à la déconnexion). Compteur « À synchroniser » dans l'en-tête, page dédiée, bouton **« Simuler hors connexion »** pour le jury. Si un professionnel a déplacé un rendez-vous entre-temps, sa décision l'emporte (refus 409 avec un message clair).
-- **Assistant en éwé et en kabyè** : 10 **cartes questions** (dont « Mon enfant est malade », qui renvoie toujours au centre de santé) utilisables sans micro, dans tous les navigateurs. En éwé et en kabyè, les réponses sont des **phrases enregistrées par des locuteurs natifs** (33 phrases, `docs/PHRASES_ASSISTANT.csv`) : jamais de traduction automatique ni de voix de synthèse ; les dates restent écrites en grand. L'administration crée un lien (« Voix éwé et kabyè »), une personne qui parle la langue traduit et enregistre avec son téléphone, puis l'administration écoute et publie (`core/voices.py`).
+- **Assistant en éwé et en kabyè** : 10 **cartes questions** (dont « Mon enfant est malade », qui renvoie toujours au centre de santé) utilisables sans micro, dans tous les navigateurs. En éwé et en kabyè, les réponses sont des **phrases enregistrées par des locuteurs natifs** (33 phrases, `docs/PHRASES_ASSISTANT.csv`) : jamais de traduction automatique ni de voix de synthèse ; les dates restent écrites en grand. L'administration crée un lien (« Voix éwé et kabyè »), une personne qui parle la langue traduit et enregistre avec son téléphone, puis l'administration écoute et publie (`core/voices.py`). **Au 7 décembre, aucune phrase n'est encore enregistrée** : l'assistant l'indique, répond en français à l'écrit et propose de prêter sa voix.
+- **« Prêter ma voix »** (`#/preter-ma-voix`, page publique sans compte, 18 ans ou plus) : chacun écrit des phrases en éwé ou en kabyè, lit à voix haute celles des autres et vérifie leurs envois. Un envoi est validé par deux avis favorables d'autres participants. Accord obligatoire pour l'assistant, accord facultatif et retirable pour l'entraînement d'une IA, effacement complet par le participant. L'administration (« Collecte des voix ») suit, retire, propose une voix validée à l'assistant et exporte les envois validés et consentis (`core/collect.py`).
 - **Téléphone simple (*123#)** : simulation USSD pour les familles sans smartphone (prochain rendez-vous, acte de naissance, rappel par un agent communautaire) et aperçu du SMS de rappel. Aucun opérateur connecté.
 - **Vie réelle des familles** : jumeaux et triplés déclarés en une fois, arrêt d'un suivi sans raison à donner (et reprise possible), deuxième parent invité par un code (mode serveur).
 - **Indicateurs d'impact** (administration) : rendez-vous honorés, orientations confirmées et délai moyen, naissances transmises, inclusion. Données de démonstration, jamais nominatives.
@@ -127,6 +130,8 @@ nunya-kids/
 │       ├── tests_assistant.py 2 tests (accord, données envoyées au modèle de langage, réponses acceptées)
 │       ├── voices.py        phrases en éwé et en kabyè : lien d'enregistrement, écoute, publication
 │       ├── tests_voix.py    4 tests (accord, publication, lien expiré)
+│       ├── collect.py       « Prêter ma voix » : collecte publique, validation par les participants, export
+│       ├── tests_collecte.py 3 tests (accords, validation, export, effacement)
 │       ├── tests_robustesse.py 2 tests (requêtes mal formées envoyées à toutes les adresses de l'API)
 │       └── management/commands/ seed_demo (données fictives), send_reminders (rappels SMS), sms_test (SMS d'essai), purge_data (effacement automatique)
 ├── frontend/                Angular 22 (composants autonomes, signaux, PWA)
@@ -172,7 +177,7 @@ pip install -r requirements.txt
 export DATABASE_URL=postgres://nunya:nunya@localhost:5432/nunya   # Windows : set DATABASE_URL=...
 python manage.py migrate
 python manage.py seed_demo            # données fictives (--reset pour recharger)
-python manage.py test core            # 175 tests
+python manage.py test core            # 178 tests
 python manage.py assistant_test       # questions de core/assistant_questions.csv posées à la vraie IA (demande LLM_API_KEY)
 python manage.py runserver 8000
 ```
@@ -251,7 +256,7 @@ Préparer avant : la démo installée sur un téléphone (« Ajouter à l'écran
 1. **Efua** (« Maman enceinte ») : carte « 7e mois », **Assistant** → carte *Rendez-vous de demain* (20 s).
 2. **Centre de santé** → **Naissances** → n° **025** : la naissance est déclarée et transmise à la mairie (30 s).
 3. **Mairie** → dossier reçu → *Confirmer l'enregistrement* ; côté famille, **Santé** affiche l'étape (30 s).
-4. **Akouvi** → **Assistant** → langue **Éwé** → carte *Prochaine étape* : la voix enregistrée répond, la date s'affiche en grand (30 s).
+4. **Akouvi** → **Assistant** → langue **Éwé** : tant qu'aucune voix n'est publiée, l'assistant le dit et propose « Prêtez votre voix » → page de collecte (30 s). Une fois des voix publiées : carte *Prochaine étape*, la voix enregistrée répond et la date s'affiche en grand.
 5. **Mode avion** (ou « Simuler hors connexion ») → **Agenda** → *Je serai présent·e* : l'action attend (compteur 1) ; réseau rétabli → elle part, une seule fois (30 s).
 6. Pour conclure : **Administration** → **Indicateurs d'impact**, puis **Téléphone simple** (*123#) pour les familles sans smartphone.
 
