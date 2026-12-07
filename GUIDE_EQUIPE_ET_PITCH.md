@@ -1,6 +1,6 @@
 # NUNYA KIDS — Guide de l'équipe et kit de pitch
 
-Mis à jour le 7 décembre 2026 (commit `2860a6a` pour le code). Le [README](README.md) reste la référence complète : historique des versions, variables d'environnement, comptes, limites. Ce guide sert à **comprendre vite**, **lancer sans se tromper** et **pitcher sans paniquer**.
+Mis à jour le 7 décembre 2026 (commit `38c1bdd` pour le code). Le [README](README.md) reste la référence complète : historique des versions, variables d'environnement, comptes, limites. Ce guide sert à **comprendre vite**, **lancer sans se tromper** et **pitcher sans paniquer**.
 
 > Toutes les données de la démo sont **fictives**. NUNYA KIDS ne pose aucun diagnostic et ne remplace ni les carnets officiels ni les professionnels.
 
@@ -19,6 +19,8 @@ Mis à jour le 7 décembre 2026 (commit `2860a6a` pour le code). Le [README](REA
 NUNYA KIDS suit l'enfant **de la grossesse à l'entrée au primaire (0–6 ans)**. Une seule application relie la famille et les huit acteurs de la petite enfance :
 
 - les rendez-vous et les rappels discrets ;
+- le suivi par une sage-femme, choisie près de chez soi ; chaque prise en charge est annoncée à la famille avec le nom de la personne ;
+- le quartier et la commune (lieu de vie et de naissance), et le signalement d'un déménagement aux services qui suivent l'enfant ;
 - la déclaration de naissance, du centre de santé jusqu'à la mairie (suivi, pas un acte officiel) ;
 - les orientations vers les services ;
 - un assistant en français, en éwé et en kabyè ;
@@ -42,6 +44,10 @@ Le même frontend tourne en deux modes :
 | Consentement obligatoire avant toute orientation, retirable | Indicateurs d'impact calculés sur données fictives : **pas des résultats** | Pilote dans un district, puis une région |
 | Hors connexion : l'app s'ouvre en mode avion, actions gardées puis envoyées une seule fois | Répertoire de crèches et structures fictifs | Contenus de santé validés et datés par des professionnels |
 | Assistant à phrases fixes, signe d'alerte → centre de santé | Conseils : textes de démonstration | Liste des signes d'alerte validée par des professionnels |
+| Suivi par une sage-femme : demande, acceptation, liste « Mes patientes », rendez-vous | Communes, quartiers, CMS, hôpitaux et cliniques **fictifs** « (démo) » | Référentiel officiel des communes et des structures |
+| Message « prise en charge par … » (sage-femme, service social, crèche, préscolaire, mairie) | — | — |
+| Déménagement signalé aux services qui suivent l'enfant | — | Relais organisé entre structures, avec les professionnels |
+| Vidéos gardées sur le téléphone (fichiers .mp4 / .webm) | Les 18 vidéos actuelles sont sur YouTube : elles demandent internet | Fichiers vidéo validés et hébergés par l'équipe |
 | Mécanisme des voix éwé/kabyè (enregistrer, vérifier, publier) | — | **Les enregistrements eux-mêmes** : aucun n'est encore fait (voir § 5) |
 | Collecte publique « Prêter ma voix » (§ 5) | En démo, les envois restent dans le navigateur | Hébergement du serveur pour une vraie collecte |
 | Copie et effacement des données, durées de conservation | — | Responsable des données et déclaration IPDCP (`docs/DOSSIER_IPDCP.md`) |
@@ -66,12 +72,13 @@ Navigateur (Angular 22, PWA)
 
 1. **Application** : le service worker Angular (`ngsw`) garde la coquille et les fichiers. L'app s'ouvre en mode avion **après une première visite en ligne**, le temps de tout télécharger.
 2. **Lecture** : les données déjà vues restent consultables (cache du service worker en mode API, `localStorage` en démo).
-3. **Écriture** : chaque action autorisée hors ligne (confirmer sa présence, régulariser, écrire un message, envoyer une demande…) va dans la file `nunya.outbox` (`core/offline/offline.service.ts`).
+3. **Écriture** : chaque action autorisée hors ligne (confirmer sa présence, régulariser, écrire un message, envoyer une demande, signaler un déménagement…) va dans la file `nunya.outbox` (`core/offline/offline.service.ts`).
    - Elle porte un identifiant unique, l'en-tête `X-Client-Id`.
    - Au retour du réseau, la file part par `POST /api/sync/batch/` ; le serveur ignore une action déjà reçue.
    - En cas de conflit, la décision du professionnel l'emporte : refus 409 avec un message clair.
    - La file est vidée à la déconnexion.
    - Pour le jury : le bouton **« Simuler hors connexion »** du bandeau de démo.
+4. **Vidéos** : la famille choisit « Garder sans internet » sur une vidéo en fichier (.mp4 ou .webm). Elle est rangée à part (`shared/video-cache.ts`), hors du service worker : une mise à jour de l'application ne l'efface pas, et rien n'est téléchargé sans le demander. YouTube ne peut pas être gardé.
 
 ## 5. Assistant et langues : l'état exact
 
@@ -97,6 +104,8 @@ Navigateur (Angular 22, PWA)
 | Sujet | Fichiers |
 |---|---|
 | Modèles, règles métier | `backend/core/models.py`, `services.py`, `views.py` |
+| Suivi sage-femme, prise en charge, quartier, déménagement | `backend/core/services.py` (`take_charge`, `report_move`), `views.py` (`PatientsView`, `LocalitiesView`, action `move`), `tests_suivi.py` · `pages/famille/suivi.ts`, `pages/pro/patients.ts` |
+| Vidéos hors connexion | `frontend/src/app/shared/videos.ts`, `shared/video-cache.ts` |
 | Synchronisation hors connexion | `backend/core/sync.py` · `frontend/src/app/core/offline/` |
 | Voix éwé/kabyè, collecte publique | `backend/core/voices.py`, `collect.py` · `pages/voice-studio.ts`, `pages/contribute.ts`, `pages/admin/voices.ts`, `pages/admin/collect.ts`, `shared/recorder.ts` |
 | Assistant | `frontend/src/app/core/assistant/` · `backend/core/assistant.py` (Groq) |
@@ -152,7 +161,7 @@ npm start                             # http://localhost:4200, parle à http://l
 ## 8. Vérifier avant de pousser
 
 ```bash
-cd backend  && python manage.py test core                # 178 tests, environ 7 minutes
+cd backend  && python manage.py test core                # 184 tests, environ 7 minutes
 cd frontend && npm run test:assistant                    # 31 tests
 cd frontend && npm run check:contrast                    # contrastes WCAG 2.2 AA, 4 thèmes
 cd frontend && npx ng build --configuration demo         # la démo compile
@@ -190,11 +199,11 @@ Les messages « Modèle de langage : OSError / ValueError / KeyError » pendant 
 
 | Lien | Version servie | Remarque |
 |---|---|---|
-| https://nunya-kids.vercel.app | **La plus récente**, avec « Prêter ma voix » | Lien conseillé pour la démo |
-| https://nunya-kids.netlify.app | Plus ancienne (avant la correction du micro) | Lien indiqué dans `NOTES_DEPOT.txt` ; mise à jour en attente de l'accès au compte Netlify |
+| https://nunya-kids.vercel.app | **La plus récente** (commit `38c1bdd`) : suivi par la sage-femme, quartier, déménagement, vidéos hors connexion, « Prêter ma voix » | **Seul lien à donner** ; c'est celui de `NOTES_DEPOT.txt` |
+| https://nunya-kids.netlify.app | Plus ancienne (avant la correction du micro) | Ne plus la donner ; mise à jour en attente de l'accès au compte Netlify |
 | Dossier `demo-statique/` du dépôt | État du commit `e6da0d3`, sans « Prêter ma voix » | À reconstruire si on veut l'aligner |
 
-Après une mise à jour, un téléphone qui avait déjà ouvert le site peut afficher l'ancienne version **une fois** : recharger la page.
+Après une mise à jour, un téléphone qui avait déjà ouvert le site peut afficher l'ancienne version **une fois** : recharger la page. La version du 7 décembre remet aussi les données de démo à zéro, avec les nouveaux exemples.
 
 ---
 
@@ -228,22 +237,27 @@ Une seule histoire. Se connecter avec `#/connexion?compte=…` et le mot de pass
 1. **Efua, enceinte (20 s)**
    - Action : `efua` → tableau de bord de la grossesse → **Assistant** → carte *Rendez-vous de demain*.
    - À dire : « Efua ne lit pas forcément ; elle touche une image et l'assistant répond. »
-2. **La naissance (30 s)**
+2. **La sage-femme (20 s)**
+   - Action : `sagefemme` → **Demandes** → DEM-004 → **« Accepter le suivi »** → **Mes patientes** → **Planifier**.
+   - À dire : « La maman a choisi une maternité près de chez elle. La sage-femme accepte : la famille reçoit son nom, et la patiente entre dans sa liste. »
+3. **La naissance (30 s)**
    - Action : `sante` → **Naissances** → n° **025** → déclarer et transmettre à la mairie.
    - À dire : « Le même dossier suit l'enfant depuis la grossesse. »
-3. **La mairie (30 s)**
+4. **La mairie (30 s)**
    - Action : `mairie` → dossier reçu → *Confirmer l'enregistrement*.
    - À dire : « La famille voit où en est la démarche. C'est un suivi, pas un acte officiel. »
-4. **Les langues (30 s)**
+5. **Les langues (30 s)**
    - Action : `akouvi` → **Assistant** → langue **Éwé**. Le message « pas encore enregistrées » apparaît : toucher **« Prêtez votre voix »**.
    - À dire : « En éwé et en kabyè, on refuse la voix de synthèse et la traduction automatique. Ce sont des voix humaines, collectées auprès de la communauté et validées par deux personnes. La page de collecte est prête ; les premiers enregistrements sont la prochaine étape. »
-5. **Sans internet (30 s)**
+6. **Sans internet (30 s)**
    - Action : **« Simuler hors connexion »** (ou mode avion) → **Agenda** → *Je serai présent·e* → le compteur affiche 1 → **« Rétablir la connexion »** → l'action part, une seule fois.
-6. **Pour finir (10 s)**
+7. **Pour finir (10 s)**
    - Action : **Téléphone simple (*123#)** chez `akouvi`, ou `admin` → **Indicateurs d'impact**.
    - À dire : « Les indicateurs sont calculés sur des données fictives. »
 
-**Si le temps manque :** supprimer l'étape 3, jamais les étapes 4 et 5.
+**Si le temps manque :** supprimer l'étape 4, puis la 2 ; jamais les étapes 5 et 6.
+
+Ne pas faire « Signaler un déménagement » avec `efua` avant l'étape 3 : la démo reste cohérente, mais l'histoire se complique. Pour le montrer, utiliser `akouvi` (Menu → **Mon quartier et mon suivi**).
 
 ## 14. Questions probables du jury, réponses courtes
 
@@ -254,11 +268,13 @@ Une seule histoire. Se connecter avec `#/connexion?compte=…` et le mot de pass
 | L'IA donne-t-elle des conseils médicaux ? | « Non. L'assistant répond avec des phrases fixes tirées de l'application. Au moindre signe d'alerte, il renvoie au centre de santé. L'IA générative est optionnelle, en mode serveur seulement, et désactivée par défaut. » |
 | Vos voix éwé et kabyè sont-elles prêtes ? | « Le mécanisme oui, les enregistrements pas encore. Nous refusons la traduction automatique : nous collectons des voix humaines, validées par la communauté, puis écoutées par l'équipe avant publication. » |
 | Et les familles sans smartphone ? | « Un service *123#, simulé ici, et les agents communautaires qui relaient les rappels de vive voix. Un service essentiel ne dépend jamais de l'application. » |
+| Comment savoir qui suit l'enfant ? | « La famille choisit sa structure près de son quartier, ou l'indique. Dès qu'une sage-femme ou un service prend la démarche en charge, la famille reçoit un message avec son nom. Si elle déménage, les services sont prévenus et décident du relais. » |
+| Vous localisez les familles ? | « Seulement le quartier et la commune, jamais d'adresse précise, et seuls les services qui suivent l'enfant les voient. Les communes de la démo sont fictives. » |
 | Ça marche vraiment sans internet ? | « Oui : je peux vous le montrer en mode avion. Les actions attendent sur le téléphone et partent une seule fois au retour du réseau. » |
 | Avez-vous des partenaires ? | « Ils sont visés, pas encore acquis : centres de santé, mairies, opérateurs. Aucun accès à un système sans accord formel. Nous commençons par un pilote limité. » |
 | Combien ça coûte, qui paie ? | « Gratuit pour les familles. Les coûts : hébergement, SMS, maintenance. Le financement visé : public et bailleurs, à préciser dans notre document de viabilité. » |
 | Pourquoi pas WhatsApp ou un carnet papier ? | « Nous ne remplaçons pas le carnet : nous relions les services entre eux, avec des rappels, des orientations suivies et une traçabilité que ni le papier ni une messagerie n'offrent. » |
-| Est-ce solide techniquement ? | « Angular et Django, 178 tests automatiques de l'API et 31 de l'assistant, contrastes d'accessibilité vérifiés, réglages de production et Docker. » |
+| Est-ce solide techniquement ? | « Angular et Django, 184 tests automatiques de l'API et 31 de l'assistant, contrastes d'accessibilité vérifiés, réglages de production et Docker. » |
 | Qui valide les contenus de santé ? | « Des professionnels de santé, avant tout pilote. Les contenus actuels sont des textes de démonstration, et l'app le dit. » |
 | Et la mairie, c'est officiel ? | « Non. C'est le suivi de la démarche. L'acte d'état civil reste celui de la mairie. » |
 
@@ -290,4 +306,4 @@ Une seule histoire. Se connecter avec `#/connexion?compte=…` et le mot de pass
 
 ## 17. Antisèche d'une ligne
 
-**Problème** dispersé → **un parcours relié de 0 à 6 ans** → **démo : Efua, naissance, mairie, éwé, mode avion** → **fictif, sans diagnostic, partenariats visés** → « le bon service, au bon moment, pour chaque enfant ».
+**Problème** dispersé → **un parcours relié de 0 à 6 ans** → **démo : Efua, sage-femme, naissance, mairie, éwé, mode avion** → **fictif, sans diagnostic, partenariats visés** → « le bon service, au bon moment, pour chaque enfant ».

@@ -177,7 +177,7 @@ pip install -r requirements.txt
 export DATABASE_URL=postgres://nunya:nunya@localhost:5432/nunya   # Windows : set DATABASE_URL=...
 python manage.py migrate
 python manage.py seed_demo            # données fictives (--reset pour recharger)
-python manage.py test core            # 178 tests
+python manage.py test core            # 184 tests
 python manage.py assistant_test       # questions de core/assistant_questions.csv posées à la vraie IA (demande LLM_API_KEY)
 python manage.py runserver 8000
 ```
