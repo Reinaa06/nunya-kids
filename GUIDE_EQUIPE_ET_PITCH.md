@@ -201,7 +201,7 @@ Les messages « Modèle de langage : OSError / ValueError / KeyError » pendant 
 |---|---|---|
 | https://nunya-kids.vercel.app | **La plus récente** (commit `38c1bdd`) : suivi par la sage-femme, quartier, déménagement, vidéos hors connexion, « Prêter ma voix » | **Seul lien à donner** ; c'est celui de `NOTES_DEPOT.txt` |
 | https://nunya-kids.netlify.app | Plus ancienne (avant la correction du micro) | Ne plus la donner ; mise à jour en attente de l'accès au compte Netlify |
-| Dossier `demo-statique/` du dépôt | État du commit `e6da0d3`, sans « Prêter ma voix » | À reconstruire si on veut l'aligner |
+| Dossier `demo-statique/` du dépôt | Identique à la démo Vercel (commit `38c1bdd`) | Copie hors ligne du site : `npx serve demo-statique` |
 
 Après une mise à jour, un téléphone qui avait déjà ouvert le site peut afficher l'ancienne version **une fois** : recharger la page. La version du 7 décembre remet aussi les données de démo à zéro, avec les nouveaux exemples.
 
