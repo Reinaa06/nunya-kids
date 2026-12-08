@@ -285,7 +285,23 @@ Le déroulé minuté, le fil de démo de 10 minutes, la répartition des questio
 | 16:00–19:00 | Viabilité : coûts par poste, financements visés, étapes, réplication, pérennité ([docs/VIABILITE.md](docs/VIABILITE.md)) | D |
 | 19:00–20:00 | Conclusion et demande d'accompagnement | E |
 
-Préparer avant : la démo installée sur un téléphone (« Ajouter à l'écran d'accueil »), ouverte une fois en ligne, la vidéo des girafes gardée (Univers d'éveil → « Garder sans internet »), le micro autorisé pour le site (un essai de don de voix), puis « Réinitialiser la démo ».
+### Préparer les téléphones de la démo
+
+La veille au soir ou le matin, **en ligne**, environ 10 minutes par téléphone, **dans cet ordre**. Le détail et les contrôles de dernière minute sont dans [GUIDE_EQUIPE_ET_PITCH.md](GUIDE_EQUIPE_ET_PITCH.md), § 12.
+
+| # | Étape | Pourquoi |
+|---|---|---|
+| 1 | Android avec Chrome, chargé ; **jamais en navigation privée** | La navigation privée refuse de garder la vidéo et les données ; la lecture de la vidéo WebM n'a pas été vérifiée sur iPhone |
+| 2 | Ouvrir https://nunya-kids.vercel.app → « Ajouter à l'écran d'accueil » → ouvrir l'app et la laisser **en ligne 30 secondes** | L'application se télécharge pour marcher sans internet |
+| 3 | `efua` : le menu montre « Établissements de santé » et « Vidéos grossesse » | Vérifie que la dernière version est chargée ; sinon fermer et rouvrir l'app en ligne |
+| 4 | `akouvi` → Assistant → Éwé → accord → **autoriser le micro** → enregistrer 2 secondes | Le navigateur ne redemandera pas l'autorisation devant le jury |
+| 5 | `akouvi` → Univers d'éveil → « Les girafes au zoo » → **« Garder sans internet »** → badge « Sans internet » | Seule vidéo en fichier (5,5 Mo) ; les autres sont sur YouTube |
+| 6 | Mode avion → fermer puis rouvrir l'app → la vidéo des girafes se lit → réseau rétabli | Essai réel du hors connexion |
+| 7 | Menu → **« Réinitialiser la démo »** | Efface les essais : DEM-004 et NAI-003 redeviennent anonymes ; la vidéo gardée reste |
+| 8 | `akouvi` → Mon quartier et mon suivi → Lomé / Tokoin → Enregistrer → « Mon enfant y est déjà suivi » (Maternité du centre de santé) | Fait apparaître « Signaler un déménagement » pour la démo |
+| 9 | Déconnexion, puis connexion avec `efua` | Point de départ du fil de démo |
+
+Ensuite, plus aucune répétition sur ce téléphone. Après une répétition, il faut refaire les étapes 7 à 9. L'ordinateur de secours se prépare de la même façon (étapes 2 à 9), sans installation.
 
 ### Scénario v2 détaillé (environ 6 minutes)
 
