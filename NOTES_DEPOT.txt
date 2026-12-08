@@ -35,21 +35,24 @@ NOUVEAUTÉS DE LA FINALE
 - Nouvelle interface : lisible sur téléphone et sur ordinateur, contrastes vérifiés, texte agrandi jusqu'à 150 %, thème sombre ou contrasté.
 - Parcours 0-6 ans, export des données du profil (droit d'accès), réglages de production (HTTPS, Docker).
 
-À TESTER (environ 7 min) – mot de passe : demo1234
-1. « efua » (maman enceinte) : Assistant → carte « Rendez-vous de demain ».
-2. « sagefemme » : Demandes → « Accepter le suivi » (DEM-004) → Mes patientes → « Planifier ».
-3. « sante » : Naissances → n° 025 → la fiche part à la mairie. « mairie » : confirmer l'enregistrement.
-4. « akouvi » : Mon quartier et mon suivi → quartier « Tokoin » (commune reconnue) → structures proches.
-5. Mode avion (ou « Simuler hors connexion ») → Agenda → « Je serai présent·e » : l'action attend, puis part au retour du réseau.
-6. « akouvi » : Assistant → « Éwé » → accepter de donner sa voix → le micro apparaît → enregistrer, réécouter, envoyer.
-7. « admin » : Voix éwé et kabyè → Dons des familles (écouter). Indicateurs d'impact. « akouvi » : Téléphone simple (*123#).
-Choisir un rôle remplit l'identifiant ; le lien #/connexion?compte=kafui ouvre directement un compte.
+À TESTER (environ 10 min) – mot de passe : demo1234
+1. « efua » (maman enceinte) : Mon quartier et mon suivi (ville, quartier, sage-femme qui la suit) → Établissements de santé → filtrer Lomé / Bè → « Lire ou donner un avis » (auteur jamais nommé).
+2. « efua » : Vidéos grossesse (sage-femme, source, thème ; ne remplacent pas une consultation) → Assistant → carte « Rendez-vous de demain ».
+3. « sagefemme » : « Nouvelles demandes de suivi » → DEM-004, sans nom → « Accepter le suivi » : l'identité apparaît.
+4. « sagefemme » : Mes patientes → « Planifier » : créneaux libres proposés → ajouter. Replanifier 30 min après : refusé, avec le prochain créneau libre.
+5. « sante » : Naissances → n° 025 → la fiche part à la mairie. « mairie » : le dossier n'affiche que sa référence → « Accepter le dossier » → « En cours de traitement » → confirmer l'enregistrement (NAI-003 est aussi prêt à accepter).
+6. « akouvi » : Mon quartier et mon suivi → Signaler un déménagement → ville Lomé, quartier Bè (commune reconnue).
+7. « akouvi » : Assistant → « Éwé » → accepter de donner sa voix → le micro apparaît → enregistrer, réécouter, envoyer.
+8. Mode avion (ou « Simuler hors connexion ») → Agenda → « Je serai présent·e » : l'action attend, puis part au retour du réseau. Puis Téléphone simple (*123#).
+9. « admin » : Indicateurs d'impact (5 dimensions) ; Voix éwé et kabyè → Dons des familles.
+Choisir un rôle remplit l'identifiant ; le lien #/connexion?compte=kafui ouvre directement un compte. « Réinitialiser la démo » (menu) remet tout à zéro : DEM-004 et NAI-003 redeviennent anonymes.
 
 GARANTIES
 - Accès par rôle vérifié côté serveur ; un professionnel voit « Enfant n° 014 · 14 mois », jamais le dossier complet.
 - Consentement du parent obligatoire avant toute orientation, retirable ; export et suppression du profil.
 - SMS discrets : ni prénom, ni motif, ni lieu. Aucune date médicale inventée ; actions des professionnels journalisées.
-- Localisation limitée au quartier et à la commune, jamais d'adresse précise.
+- Localisation limitée à la ville, au quartier et à la commune, jamais d'adresse précise.
+- Demande de suivi anonyme jusqu'à l'acceptation par une sage-femme ; dossier de naissance minimal pour la mairie jusqu'à l'acceptation par un agent.
 - Aucune voix enregistrée sans accord explicite ; le nom de la famille n'est jamais montré ; chaque don peut être retiré et il est effacé avec le compte.
 - Le suivi de la mairie n'est pas un acte officiel ; la demande « Protection » n'est pas un signalement officiel.
 
