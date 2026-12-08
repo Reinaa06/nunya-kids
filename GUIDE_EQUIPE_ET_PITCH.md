@@ -53,7 +53,7 @@ Le même frontend tourne en deux modes :
 | Établissements filtrés par ville, quartier, commune ; notes et avis modérés par l'administration | Avis **fictifs** | Référentiel officiel des établissements |
 | Vidéos grossesse : 3 vidéos YouTube de sages-femmes, avec intervenante ou source et thème | Vidéos tournées en France ; YouTube demande internet | Vidéos produites ou validées avec des sages-femmes du Togo |
 | Déménagement signalé aux services qui suivent l'enfant | — | Relais organisé entre structures, avec les professionnels |
-| Vidéos gardées sur le téléphone (fichiers .mp4 / .webm) | Les 18 vidéos actuelles sont sur YouTube : elles demandent internet | Fichiers vidéo validés et hébergés par l'équipe |
+| Vidéos gardées sur le téléphone (fichiers .mp4 / .webm) | Les 15 vidéos d'éveil de la démo sont sur YouTube : elles demandent internet, et aucune ne peut être gardée | Fichiers vidéo validés et hébergés par l'équipe |
 | Mécanisme des voix éwé/kabyè (enregistrer, vérifier, publier) | — | **Les enregistrements eux-mêmes** : aucun n'est encore fait (voir § 5) |
 | Collecte publique « Prêter ma voix » (§ 5) | En démo, les envois restent dans le navigateur | Hébergement du serveur pour une vraie collecte |
 | Don de voix depuis l'assistant (§ 5) : proposé au choix de l'éwé ou du kabyè, micro seulement après accord, gardé sur le téléphone, envoyé au retour du réseau, écouté par l'administration | En démo, la voix reste dans le navigateur | Écoute de chaque don par une personne qui parle la langue, avant publication |
@@ -247,7 +247,7 @@ Après une mise à jour, un téléphone qui avait déjà ouvert le site peut aff
 - [ ] Version du 8 décembre au soir chargée : le menu de `efua` montre **« Établissements de santé »** et **« Vidéos grossesse »**. Sinon, recharger la page (ou réinstaller l'app).
 - [ ] Menu → **« Réinitialiser la démo »** juste avant de passer (DEM-004 et NAI-003 redeviennent anonymes).
 - [ ] **Micro autorisé** pour le site sur le téléphone : faire un essai de don de voix une fois, puis réinitialiser la démo. Préparer la phrase à dire en éwé (ou en kabyè) avec une personne qui parle la langue.
-- [ ] Une vidéo gardée sur le téléphone (Univers d'éveil → « Garder sans internet »), pour la montrer en mode avion.
+- [ ] **Pas de vidéo à garder** : toutes les vidéos de la démo sont sur YouTube, le bouton « Garder sans internet » n'apparaît sur aucune. En mode avion, on montre le message « a besoin d'internet » (§ 14, étape 9).
 - [ ] Le même lien ouvert sur l'ordinateur de secours, en navigation normale (pas privée), et sur une tablette si possible.
 - [ ] Vidéo de secours de la démo sur le téléphone **et** sur une clé USB.
 - [ ] Slides prêtes (une par partie du § 13), chronomètre visible par l'orateur.
@@ -282,8 +282,8 @@ Se connecter avec `#/connexion?compte=…` et le mot de passe `demo1234`. Chaque
 | 5 | La naissance, puis la mairie accepte le dossier | `sante`, `mairie` | 1 min 30 | A, B |
 | 6 | Protection : l'orientation suivie | `sante`, `social`, `akouvi` | 1 min | A |
 | 7 | Les langues : donner sa voix | `akouvi` | 1 min 30 | B |
-| 8 | Déménagement : ville, quartier, commune | `akouvi` | 30 s | A |
-| 9 | Sans internet et sans smartphone | `akouvi` | 1 min 30 | B, C |
+| 8 | Déménagement : ville, quartier, commune | `akouvi` | 45 s | A |
+| 9 | Sans internet et sans smartphone | `akouvi` | 1 min 15 | B, C |
 | 10 | L'impact, par dimension | `admin` | 15 s | A |
 
 1. **Où Efua est suivie, et comment elle choisit (1 min 15 · A)**
@@ -293,7 +293,7 @@ Se connecter avec `#/connexion?compte=…` et le mot de passe `demo1234`. Chaque
    - Action : `efua` → Menu → **« Vidéos grossesse »** : l'avertissement en haut, puis les 3 vidéos avec la sage-femme ou la source et le thème (filtrer par thème). Lancer quelques secondes seulement si le réseau est bon. Puis **Assistant** → carte *Rendez-vous de demain*.
    - À dire : « Des sages-femmes expliquent le suivi de grossesse. C'est de l'information générale : la page le rappelle, cela ne remplace pas une consultation. Ces vidéos viennent de France ; des vidéos tournées au Togo sont visées. Et sans savoir lire, Efua touche une image : l'assistant répond, sans jamais poser de diagnostic. »
 3. **La sage-femme reçoit une demande anonyme (45 s · A)**
-   - Action : `sagefemme` (Marie Mensah, fictive) → carte **« Nouvelles demandes de suivi »** : « Un parent a envoyé une demande de suivi… » → **Voir les demandes** → DEM-004 : **aucun nom** → **« Accepter le suivi »** : le nom, le lieu et le message apparaissent.
+   - Action : `sagefemme` (Marie Mensah, fictive) → carte **« Nouvelles demandes de suivi »** : « Un parent a envoyé une demande de suivi… » → **Voir les demandes** → DEM-004 : **aucun nom** → **« Accepter le suivi »** → **Valider** (confirmation) : le nom, le lieu et le message apparaissent.
    - À dire : « Tant qu'aucune sage-femme n'a accepté, la demande reste anonyme : personne ne voit qui demande un suivi. Dès l'acceptation, elle voit la patiente, et la famille reçoit un message avec le nom de sa sage-femme. »
 4. **Les créneaux, sans chevauchement (1 min · C)**
    - Action : **Mes patientes** → la nouvelle patiente (grossesse n° 027) → **Planifier** : « Prochains créneaux libres » s'affiche et le premier est pré-rempli → **« Ajouter à l'agenda de la famille »**. Puis **Planifier** à nouveau : « Déjà pris » montre ce rendez-vous → garder la même date, taper une heure **30 minutes après son début** → « Ajouter » : refus, avec le prochain créneau libre.
@@ -308,12 +308,14 @@ Se connecter avec `#/connexion?compte=…` et le mot de passe `demo1234`. Chaque
    - Action : `akouvi` → **Assistant** → toucher **Éwé** → le panneau « Vous parlez éwé ? Donnez votre voix » s'ouvre : **pas encore de micro**. Cocher les deux cases obligatoires → **« Oui, je donne ma voix »** → le micro apparaît → dire la phrase en éwé (3 à 5 secondes) → réécouter → **« Envoyer ma voix »**.
    - À dire : « Pas de voix de synthèse ni de traduction automatique : ce sont les familles elles-mêmes qui donnent leur voix. Rien n'est enregistré sans leur accord, et chaque voix est écoutée avant d'être publiée. Les premiers enregistrements sont la prochaine étape. »
    - Pour aller plus loin (si une question le demande) : `admin` → **Voix éwé et kabyè** → « Dons des familles » → écouter → « Préparer pour publication ». Aucun nom de famille n'apparaît.
-8. **Déménagement (30 s · A)**
-   - Action : `akouvi` → Menu → **Mon quartier et mon suivi** → **Signaler un déménagement** → 1. Ville **Lomé** → 2. Quartier **Bè** : la commune est reconnue toute seule → envoyer.
+8. **Déménagement (45 s · A)**
+   - Action : `akouvi` → Menu → **Mon quartier et mon suivi**. Après « Réinitialiser la démo », Ama n'a pas de lieu : d'abord **1. Ville Lomé → 2. Quartier Tokoin → Enregistrer**, puis **« Mon enfant y est déjà suivi »** sur la *Maternité du centre de santé (démo)*. Le bouton **Signaler un déménagement** apparaît alors → 1. Ville **Lomé** → 2. Quartier **Bè** : la commune est reconnue toute seule → envoyer → l'historique indique « Prévenus : Maternité du centre de santé (démo) ».
+   - Pour gagner 20 secondes : faire l'enregistrement du lieu et de la structure juste après « Réinitialiser la démo », avant de monter.
    - À dire : « Ville, puis quartier : l'application trouve la commune. Les services qui suivent l'enfant sont prévenus et décident du relais. »
-9. **Sans internet et sans smartphone (1 min 30 · B, C)**
-   - Action : **mode avion** (ou « Simuler hors connexion ») → **Agenda** → *Je serai présent·e* → le compteur affiche 1 → **Univers d'éveil** : la vidéo gardée se lit → réseau rétabli → l'action part, une seule fois. Puis **Téléphone simple (*123#)**.
-   - À dire : « Les actions attendent sur le téléphone et partent une seule fois au retour du réseau ; c'est vrai aussi pour un avis ou un don de voix. Les vidéos en fichier se gardent ; YouTube, lui, demande internet, et l'application le dit. *123# et SMS sont simulés : aucun opérateur n'est branché. »
+9. **Sans internet et sans smartphone (1 min 15 · B, C)**
+   - Action : **mode avion** (ou « Simuler hors connexion ») → **Agenda** → *Je serai présent·e* → le compteur affiche 1 → **Univers d'éveil** : les vidéos portent « Demande internet » ; en ouvrir une affiche « Cette vidéo YouTube a besoin d'internet… » → réseau rétabli → l'action part, une seule fois. Puis **Téléphone simple (*123#)**.
+   - À dire : « Les actions attendent sur le téléphone et partent une seule fois au retour du réseau ; c'est vrai aussi pour un avis ou un don de voix. Une vidéo en fichier peut être gardée sur le téléphone : le mécanisme est prêt, mais nos vidéos actuelles sont sur YouTube, qui demande internet, et l'application le dit. *123# et SMS sont simulés : aucun opérateur n'est branché. »
+   - Ne pas promettre une vidéo qui se lit en mode avion : aucune vidéo de la démo ne peut être gardée.
 10. **L'impact, par dimension (15 s · A)**
     - Action : `admin` → **Indicateurs d'impact** → « Les 5 dimensions de la petite enfance ».
     - À dire : « Ce sont les indicateurs du pilote, calculés ici sur des données fictives : pas des résultats. »
@@ -322,6 +324,7 @@ Se connecter avec `#/connexion?compte=…` et le mot de passe `demo1234`. Chaque
 
 **À éviter :**
 - « Signaler un déménagement » avec `efua` : l'histoire se complique. Le montrer avec `akouvi`.
+- Envoyer une demande de suivi à une autre structure que la *Maternité du centre de santé (démo)* : c'est la seule qui a un compte sage-femme dans la démo, une demande envoyée ailleurs n'arrive chez personne. Pour montrer une demande faite par un parent, utiliser `kafui` (`akouvi` n'a que « Mon enfant y est déjà suivi »).
 - Accepter DEM-004 ou NAI-003 pendant les répétitions sans « Réinitialiser la démo » ensuite : la démonstration de l'anonymat ne marche qu'une fois.
 - Une démo après 16 h : les créneaux du jour sont pleins, l'application propose le lendemain. C'est normal, le dire.
 
@@ -384,6 +387,7 @@ Se connecter avec `#/connexion?compte=…` et le mot de passe `demo1234`. Chaque
 | Le micro ne répond pas | Utiliser les **cartes questions** : « C'est fait pour ça, elles marchent partout. » |
 | Micro bloqué pendant le don de voix | Le message « Le micro est bloqué » s'affiche : « Rien n'est enregistré sans micro autorisé. » Montrer « Choisir un audio du téléphone », ou passer à l'étape suivante. |
 | « Créneaux indisponibles pour le moment » | Taper la date et l'heure à la main : « Le serveur vérifie quand même qu'il n'y a pas de chevauchement. » |
+| Pas de bouton « Signaler un déménagement » | Le lieu d'Ama n'est pas enregistré : Lomé / Tokoin → Enregistrer, puis « Mon enfant y est déjà suivi » (étape 8). |
 | DEM-004 ou NAI-003 déjà accepté (nom visible) | Une répétition a été faite sans réinitialiser : Menu → « Réinitialiser la démo », ou le raconter et passer. |
 | Une vidéo grossesse ne se lit pas | « YouTube demande internet, et l'application le dit. » Montrer la fiche (sage-femme, source, thème) et passer. |
 | Projecteur ou téléphone en panne | Lancer la vidéo de secours, commenter en direct. |

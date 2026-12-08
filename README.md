@@ -285,7 +285,7 @@ Le déroulé minuté, le fil de démo de 10 minutes, la répartition des questio
 | 16:00–19:00 | Viabilité : coûts par poste, financements visés, étapes, réplication, pérennité ([docs/VIABILITE.md](docs/VIABILITE.md)) | D |
 | 19:00–20:00 | Conclusion et demande d'accompagnement | E |
 
-Préparer avant : la démo installée sur un téléphone (« Ajouter à l'écran d'accueil »), ouverte une fois en ligne, une vidéo gardée sur le téléphone, le micro autorisé pour le site (un essai de don de voix), puis « Réinitialiser la démo ».
+Préparer avant : la démo installée sur un téléphone (« Ajouter à l'écran d'accueil »), ouverte une fois en ligne, le micro autorisé pour le site (un essai de don de voix), puis « Réinitialiser la démo ».
 
 ### Scénario v2 détaillé (environ 6 minutes)
 
