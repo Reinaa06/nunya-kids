@@ -5,8 +5,10 @@
 > **État au 8 décembre — finale le mercredi 9 décembre 2026 à partir de 9 h** (20 minutes de présentation
 > + 10 minutes de questions, notation sur 100 points).
 > Code : tout le lot v3 est livré, plus les ajouts de la section 9 (suivi par une sage-femme, localisation,
-> 5 dimensions, don de voix en éwé et kabyè…). 193 tests de l'API, 31 tests de l'assistant, contrastes AA,
-> démo en ligne à jour : https://nunya-kids.vercel.app (mot de passe demo1234).
+> 5 dimensions, don de voix en éwé et kabyè, puis villes, établissements et avis, vidéos grossesse, créneaux,
+> demandes anonymes jusqu'à l'acceptation). 204 tests de l'API, 36 tests côté application, contrastes AA.
+> Démo en ligne : https://nunya-kids.vercel.app (mot de passe demo1234) ; elle ne contient pas encore les
+> ajouts du 8 décembre au soir (section 9) : reconstruire `demo-statique` et redéployer.
 > Hors code : document de viabilité fait (`docs/VIABILITE.md`), déroulé de 20 minutes et questions prêts
 > (GUIDE_EQUIPE_ET_PITCH.md, Partie C). Restent les tâches humaines de la section 10.
 >
@@ -318,8 +320,8 @@ Les critères A (30 points) et D (20 points) se jouent surtout ici. Ces tâches 
 
 Le 7 décembre, on ne dépose que si toutes les cases sont cochées.
 
-- [x] `python manage.py test core` passe (193 tests au 8 décembre).
-- [x] `npm run test:assistant` (31 tests) et `npm run check:contrast` passent.
+- [x] `python manage.py test core` passe (204 tests au 8 décembre au soir).
+- [x] `npm run test:assistant` (36 tests) et `npm run check:contrast` passent.
 - [x] `ng build --configuration demo` réussit, et `demo-statique` est mis à jour (identique à Vercel).
 - [ ] **Test en mode avion sur un téléphone Android réel.** Ouvrir l'app installée, parcourir les 8 rôles, confirmer un rendez-vous, écrire un message, puis réactiver le réseau : l'action part une seule fois.
 - [ ] Les 10 comptes se connectent, par lien direct et par saisie de l'identifiant.
@@ -345,8 +347,18 @@ Tous testés (API et démo), reproduits dans `demo-db.ts` et en ligne sur Vercel
 - **Don de voix en éwé et kabyè depuis l'assistant** : proposé au choix de la langue ; micro affiché seulement après un accord explicite ; son gardé sur le téléphone (IndexedDB) puis envoyé au retour du réseau, sans doublon ; écoute par l'administration puis essai à publier ; copie et effacement avec le compte (critères A, B et C).
 - **Viabilité** : `docs/VIABILITE.md` (critère D). **Présentation** : guide au format 20 + 10 minutes (critère E).
 
+Ajouts du 8 décembre au soir : testés (API, démo, parcours automatisé dans la démo compilée), reproduits dans `demo-db.ts`, **pas encore en ligne**.
+
+- **Ville → Quartier → Commune** : choix guidé du lieu de vie, du lieu de naissance, du déménagement et du nouveau profil ; la ville est portée par les profils, les demandes et les structures (critère A).
+- **Établissements de santé** : hôpitaux, cliniques, CMS filtrés par ville, quartier, commune et type ; notes et avis des parents (un par parent, auteur jamais nommé, numéros et e-mails refusés, envoi au retour du réseau, modération par l'administration) (critères A et C).
+- **Vidéos grossesse** : 3 vidéos YouTube de sages-femmes, vérifiées le 8 décembre, avec intervenante ou source et thème ; information générale, jamais une consultation (critère A).
+- **Demande de suivi anonyme jusqu'à l'acceptation** : notification sans nom ; identité visible par la seule sage-femme qui accepte ; message à la famille avec son nom (critère A).
+- **Créneaux automatiques** : 07:00–17:00, 15 minutes de battement, dimanche fermé ; chevauchement refusé par le serveur avec le prochain créneau libre (`core/scheduling.py`, `shared/scheduling.ts`) (critère C).
+- **Mairie** : dossier minimal jusqu'à l'acceptation par un agent ; la famille lit son nom et « En cours de traitement » ; rappel que ce n'est pas un acte officiel (critère A).
+
 ## 10. À faire par l'équipe avant le 9 décembre, 9 h
 
+- [ ] Reconstruire `demo-statique`, redéployer sur Vercel et rejouer le fil de démo du guide sur le site (ajouts du 8 décembre au soir).
 - [ ] Se répartir les rôles (Personne 1 : problème, impact, viabilité ; Personne 2 : démo, technique) et répéter **trois fois au chronomètre**.
 - [ ] Préparer les **slides** (une par partie du déroulé) et la **vidéo de secours** de la démo.
 - [ ] Enregistrer au moins quelques phrases en éwé ou en kabyè avec une personne qui parle la langue (don de voix ou « Prêter ma voix »), puis les écouter et les publier.

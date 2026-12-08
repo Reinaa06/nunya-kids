@@ -1,6 +1,6 @@
 # NUNYA KIDS — Guide de l'équipe et kit de pitch
 
-Mis à jour le 8 décembre 2026 (commit `91f6fd0` pour le code). Le [README](README.md) reste la référence complète : historique des versions, variables d'environnement, comptes, limites. Ce guide sert à **comprendre vite**, **lancer sans se tromper** et **présenter la finale sans paniquer**.
+Mis à jour le 8 décembre 2026 au soir (villes, établissements et avis, vidéos grossesse, créneaux, demandes anonymes jusqu'à l'acceptation). **Attention : la démo Vercel ne contient pas encore ces ajouts** (§ 10) ; les étapes 2 et 4 du fil de démo (§ 14) décrivent la nouvelle version. Le [README](README.md) reste la référence complète : historique des versions, variables d'environnement, comptes, limites. Ce guide sert à **comprendre vite**, **lancer sans se tromper** et **présenter la finale sans paniquer**.
 
 > Toutes les données de la démo sont **fictives**. NUNYA KIDS ne pose aucun diagnostic et ne remplace ni les carnets officiels ni les professionnels.
 
@@ -19,9 +19,11 @@ Mis à jour le 8 décembre 2026 (commit `91f6fd0` pour le code). Le [README](REA
 NUNYA KIDS suit l'enfant **de la grossesse à l'entrée au primaire (0–6 ans)**. Une seule application relie la famille et les huit acteurs de la petite enfance :
 
 - les rendez-vous et les rappels discrets ;
-- le suivi par une sage-femme, choisie près de chez soi ; chaque prise en charge est annoncée à la famille avec le nom de la personne ;
-- le quartier et la commune (lieu de vie et de naissance), et le signalement d'un déménagement aux services qui suivent l'enfant ;
-- la déclaration de naissance, du centre de santé jusqu'à la mairie (suivi, pas un acte officiel) ;
+- le suivi par une sage-femme, choisie près de chez soi ; la demande reste anonyme jusqu'à ce qu'une sage-femme l'accepte, puis la famille reçoit son nom ; les créneaux de rendez-vous sont proposés automatiquement, sans chevauchement ;
+- la ville, le quartier et la commune (lieu de vie et de naissance), et le signalement d'un déménagement aux services qui suivent l'enfant ;
+- les établissements de santé (hôpitaux, cliniques, CMS) filtrés par lieu, avec les notes et avis des parents ;
+- des vidéos de sages-femmes sur la grossesse (information générale, pas une consultation) ;
+- la déclaration de naissance, du centre de santé jusqu'à la mairie : dossier minimal jusqu'à ce qu'un agent l'accepte (suivi, pas un acte officiel) ;
 - les orientations vers les services ;
 - un assistant en français, en éwé et en kabyè ;
 - un usage sans internet et une simulation pour téléphone simple (*123#).
@@ -46,6 +48,10 @@ Le même frontend tourne en deux modes :
 | Assistant à phrases fixes, signe d'alerte → centre de santé | Conseils : textes de démonstration | Liste des signes d'alerte validée par des professionnels |
 | Suivi par une sage-femme : demande, acceptation (sages-femmes seulement), liste « Mes patientes », rendez-vous, fin de suivi avec relais | Communes, quartiers, CMS, hôpitaux et cliniques **fictifs** « (démo) » ; l'administration les tient à jour (« Structures et lieux ») | Référentiel officiel des communes et des structures |
 | Message « prise en charge par … » (sage-femme, service social, crèche, préscolaire, mairie) | — | — |
+| Demande de suivi anonyme jusqu'à l'acceptation ; dossier de mairie minimal jusqu'à l'acceptation par un agent | Marie Mensah et M. Koffi sont des noms **fictifs** | — |
+| Créneaux proposés (07:00–17:00, 15 min de battement, dimanche fermé), chevauchement refusé par le serveur | — | Horaires réglables pour chaque sage-femme |
+| Établissements filtrés par ville, quartier, commune ; notes et avis modérés par l'administration | Avis **fictifs** | Référentiel officiel des établissements |
+| Vidéos grossesse : 3 vidéos YouTube de sages-femmes, avec intervenante ou source et thème | Vidéos tournées en France ; YouTube demande internet | Vidéos produites ou validées avec des sages-femmes du Togo |
 | Déménagement signalé aux services qui suivent l'enfant | — | Relais organisé entre structures, avec les professionnels |
 | Vidéos gardées sur le téléphone (fichiers .mp4 / .webm) | Les 18 vidéos actuelles sont sur YouTube : elles demandent internet | Fichiers vidéo validés et hébergés par l'équipe |
 | Mécanisme des voix éwé/kabyè (enregistrer, vérifier, publier) | — | **Les enregistrements eux-mêmes** : aucun n'est encore fait (voir § 5) |
@@ -112,7 +118,11 @@ Navigateur (Angular 22, PWA)
 | Modèles, règles métier | `backend/core/models.py`, `services.py`, `views.py` |
 | Suivi sage-femme, prise en charge, quartier, déménagement | `backend/core/services.py` (`take_charge`, `end_follow_up`, `report_move`), `views.py` (`PatientsView`, `PatientEndView`, `LocalitiesView`, action `move`), `tests_suivi.py` · `pages/famille/suivi.ts`, `pages/pro/patients.ts` |
 | Référentiel des structures et des lieux (administration) | `StructureViewSet` et `StructureSerializer.validate` · `pages/admin/structures.ts` |
-| Vidéos hors connexion | `frontend/src/app/shared/videos.ts`, `shared/video-cache.ts` |
+| Choix Ville → Quartier → Commune | `LocalitiesView` (`villes`) · `frontend/src/app/shared/place-picker.ts` |
+| Établissements de santé, notes et avis | `StructureReview`, action `reviews` de `StructureViewSet`, `AdminReviewsView`, `tests_creneaux_avis.py` · `pages/famille/etablissements.ts` |
+| Créneaux de rendez-vous | `backend/core/scheduling.py`, `PatientSlotsView`, contrôle dans `propose` · `shared/scheduling.ts`, `pages/pro/patients.ts` (Planifier) |
+| Demande anonyme, dossier de mairie minimal | `ServiceRequestSerializer` (`identity_hidden`), `BirthRecordSerializer` (`details_hidden`), action `accept` de `services.advance_birth` · `pages/pro/requests.ts`, `pages/pro/births.ts` |
+| Vidéos hors connexion, vidéos grossesse | `frontend/src/app/shared/videos.ts`, `shared/video-cache.ts`, `pages/famille/pregnancy-videos.ts` · migration `0015_videos_grossesse.py` |
 | Synchronisation hors connexion | `backend/core/sync.py` · `frontend/src/app/core/offline/` |
 | Voix éwé/kabyè, collecte publique | `backend/core/voices.py`, `collect.py` · `pages/voice-studio.ts`, `pages/contribute.ts`, `pages/admin/voices.ts`, `pages/admin/collect.ts`, `shared/recorder.ts` |
 | Don de voix depuis l'assistant | `backend/core/voices.py` (`VoiceGift…View`), `tests_don_voix.py` · `pages/famille/voice-gift.ts`, `core/assistant/voice-gift.service.ts` (IndexedDB, envoi au retour du réseau) |
@@ -169,8 +179,8 @@ npm start                             # http://localhost:4200, parle à http://l
 ## 8. Vérifier avant de pousser
 
 ```bash
-cd backend  && python manage.py test core                # 193 tests, environ 7 minutes
-cd frontend && npm run test:assistant                    # 31 tests
+cd backend  && python manage.py test core                # 204 tests, environ 7 minutes
+cd frontend && npm run test:assistant                    # 36 tests
 cd frontend && npm run check:contrast                    # contrastes WCAG 2.2 AA, 4 thèmes
 cd frontend && npx ng build --configuration demo         # la démo compile
 cd frontend && npx ng build                              # la version serveur compile
@@ -207,9 +217,11 @@ Les messages « Modèle de langage : OSError / ValueError / KeyError » pendant 
 
 | Lien | Version servie | Remarque |
 |---|---|---|
-| https://nunya-kids.vercel.app | **La plus récente** : don de voix en éwé et kabyè, 5 dimensions, suivi par la sage-femme, quartier, déménagement, vidéos hors connexion, « Prêter ma voix » | **Seul lien à donner** ; c'est celui de `NOTES_DEPOT.txt` |
+| https://nunya-kids.vercel.app | Version du 8 décembre (matin) : don de voix en éwé et kabyè, 5 dimensions, suivi par la sage-femme, quartier, déménagement, vidéos hors connexion, « Prêter ma voix ». **Pas encore** : villes, établissements et avis, vidéos grossesse, créneaux, demandes anonymes jusqu'à l'acceptation | **Seul lien à donner** ; c'est celui de `NOTES_DEPOT.txt`. À redéployer pour montrer les ajouts du soir |
 | https://nunya-kids.netlify.app | Plus ancienne (avant la correction du micro) | Ne plus la donner ; mise à jour en attente de l'accès au compte Netlify |
 | Dossier `demo-statique/` du dépôt | Identique à la démo Vercel | Copie hors ligne du site : `npx serve demo-statique` |
+
+Pour mettre en ligne les ajouts du soir : reconstruire `demo-statique` (`npx ng build --configuration demo`, puis copier `dist/nunya-kids/browser`), puis `npx vercel deploy demo-statique --prod`, et rejouer le fil de démo sur le site.
 
 Après une mise à jour, un téléphone qui avait déjà ouvert le site peut afficher l'ancienne version **une fois** : recharger la page. La version du 7 décembre remet aussi les données de démo à zéro, avec les nouveaux exemples.
 
@@ -225,7 +237,7 @@ Après une mise à jour, un téléphone qui avait déjà ouvert le site peut aff
 |---|---|---|---|
 | **A. Impact** | 30 | partie 2 ; démo 1, 2, 4, 5, 7, 9 | Les 5 dimensions et les domaines du développement (accueil, section « Les 5 dimensions ») ; choix de la structure (CMS, hôpital, clinique) ; prise en charge annoncée avec le nom ; déménagement ; indicateurs par dimension |
 | **B. Innovation** | 20 | démo 3, 4, 6, 8 | Voix humaines en éwé et kabyè (jamais de traduction automatique), données par les familles depuis l'assistant ; *123# et SMS simulés ; même profil de la grossesse à la mairie ; mode avion |
-| **C. Faisabilité** | 20 | partie 4 ; démo 8 | Architecture simple, 193 + 31 tests, réglages de production, téléphone / tablette / ordinateur, faible connexion |
+| **C. Faisabilité** | 20 | partie 4 ; démo 2, 8 | Architecture simple, 204 + 36 tests, créneaux sans chevauchement, réglages de production, téléphone / tablette / ordinateur, faible connexion |
 | **D. Viabilité** | 20 | partie 5 | `docs/VIABILITE.md` : coûts par poste, financements **visés**, étapes, réplication, intégration, pérennité |
 | **E. Présentation** | 10 | toute la présentation | Une seule histoire, minutage tenu, réponses courtes et honnêtes |
 
@@ -250,7 +262,7 @@ Deux orateurs : **Personne 1** (problème, impact, viabilité) et **Personne 2**
 | 0:00–1:30 | **1. Accroche et problème** | P1 | « Au Togo, un enfant peut manquer une consultation, une activité d'éveil ou un accompagnement simplement parce que l'information est dispersée. » Les chiffres de l'accueil, **avec leur source** (UNICEF Data, profil Togo) : 23 % de retard de croissance chez les moins de cinq ans ; 20 % des enfants de 36 à 59 mois dans un programme d'éducation de la petite enfance ; 19 % des enfants de 24 à 59 mois avec au moins quatre activités de stimulation précoce. |
 | 1:30–3:30 | **2. La solution et les 5 dimensions** | P1 | « *Nunya*, c'est “savoir” en éwé. Une seule application relie la famille et 8 acteurs, de la grossesse à 6 ans. » Montrer la section **« Les 5 dimensions »** de l'accueil : santé, nutrition, éducation préscolaire, protection, éveil, chacune reliée aux domaines du développement (physique, cognitif, langage, socio-émotionnel), selon le cadre « Nurturing Care » (OMS, UNICEF, Banque mondiale). « L'application ne mesure pas le développement : elle fait que l'enfant ne manque aucun service. » |
 | 3:30–13:30 | **3. Démo** (§ 14) | P2 (P1 commente l'impact) | Une seule histoire : la famille d'Efua, puis Akouvi. |
-| 13:30–16:00 | **4. Faisabilité** | P2 | Architecture en une phrase : « Angular installable sur le téléphone, API Django, PostgreSQL, Docker. » Hors connexion en trois couches. 193 tests de l'API, 31 de l'assistant, contrastes vérifiés. Même application sur téléphone, tablette et ordinateur (montrer l'ordinateur puis le téléphone). Sécurité : accès par rôle vérifié par le serveur, journal des accès, double authentification par SMS quand un fournisseur est branché. |
+| 13:30–16:00 | **4. Faisabilité** | P2 | Architecture en une phrase : « Angular installable sur le téléphone, API Django, PostgreSQL, Docker. » Hors connexion en trois couches. 204 tests de l'API, 36 côté application, contrastes vérifiés. Même application sur téléphone, tablette et ordinateur (montrer l'ordinateur puis le téléphone). Sécurité : accès par rôle vérifié par le serveur, journal des accès, double authentification par SMS quand un fournisseur est branché. |
 | 16:00–19:00 | **5. Viabilité et passage à l'échelle** | P1 | Gratuit pour les familles. Coûts **par poste** (hébergement, SMS, USSD, maintenance, contenus, formation), réduits par le code (SMS seulement sur demande, logiciels libres, pas de magasin d'applications). Financements **visés** : bailleurs de la petite enfance, ministères, collectivités, tarif social des opérateurs. Étapes : valider sur le terrain → pilote dans un district → évaluer avec les indicateurs déjà codés → région. Réplication sans code : structures, lieux, contenus, voix, vidéos se gèrent dans l'administration. « Rien n'est acquis : tout est à valider. » |
 | 19:00–20:00 | **6. Conclusion et demande** | P1 | « NUNYA KIDS ne remplace personne : il relie ceux qui existent déjà. Ce que nous demandons : un accompagnement pour valider sur le terrain et préparer un pilote dans un district. Le bon service, au bon moment, pour chaque enfant. Merci. » |
 
@@ -261,17 +273,17 @@ Les chiffres sont affichés avec leurs sources sur la page d'accueil de l'applic
 Se connecter avec `#/connexion?compte=…` et le mot de passe `demo1234`. Chaque étape dit quel critère elle sert.
 
 1. **Où Efua est suivie (1 min 30 · A)**
-   - Action : `efua` → tableau de bord de la grossesse → Menu → **« Mon quartier et mon suivi »** : son quartier, sa structure de suivi et la sage-femme qui la suit, puis la liste des maternités proches (CMS, hôpital, clinique).
-   - À dire : « La famille voit qui la suit. Une maman sans suivi choisit ici une structure près de chez elle, ou indique celle qui la suit déjà. Seulement le quartier et la commune, jamais d'adresse. »
-2. **La sage-femme accepte une nouvelle maman (1 min 30 · A)**
-   - Action : `sagefemme` → **Demandes** → DEM-004 (une autre maman fictive, enfant n° 027, qui a choisi cette maternité) → **« Accepter le suivi »** → **Mes patientes** : la nouvelle patiente apparaît → **Planifier** une consultation prénatale.
-   - À dire : « Seule une sage-femme peut accepter un suivi. La famille reçoit aussitôt un message avec son nom, et le rendez-vous arrive dans son agenda avec un rappel discret. »
+   - Action : `efua` → tableau de bord de la grossesse → Menu → **« Mon quartier et mon suivi »** : sa ville, son quartier, sa structure de suivi et la sage-femme qui la suit, puis la liste des maternités proches (CMS, hôpital, clinique) avec leur note. Si le temps le permet : Menu → **Établissements de santé** → filtrer par ville et quartier → ouvrir les avis.
+   - À dire : « La famille voit qui la suit. Une maman sans suivi choisit ici une structure près de chez elle, ou indique celle qui la suit déjà. Ville, quartier et commune, jamais d'adresse. Les avis sont ceux d'autres parents, sans leur nom. »
+2. **La sage-femme accepte une nouvelle maman (1 min 30 · A, C)**
+   - Action : `sagefemme` (Marie Mensah, fictive) → carte **« Nouvelles demandes de suivi »** → **Voir les demandes** → DEM-004 : **aucun nom affiché** → **« Accepter le suivi »** : le nom, le lieu et le message apparaissent → **Mes patientes** → **Planifier** : l'application propose les prochains créneaux libres et pré-remplit le premier.
+   - À dire : « Tant qu'aucune sage-femme n'a accepté, la demande reste anonyme. Dès l'acceptation, la famille reçoit un message avec son nom. Les créneaux laissent 15 minutes entre deux rendez-vous, et le serveur refuse un rendez-vous qui en chevauche un autre. »
 3. **L'assistant, sans savoir lire (30 s · B)**
    - Action : `efua` → **Assistant** → carte *Rendez-vous de demain*.
    - À dire : « Elle touche une image, l'assistant répond. Au moindre signe d'alerte, il renvoie au centre de santé : aucun diagnostic. »
 4. **La naissance, puis la mairie (1 min 30 · A, B)**
-   - Action : `sante` → **Naissances** → n° **025** → déclarer et transmettre. Puis `mairie` → dossier reçu → *Confirmer l'enregistrement*.
-   - À dire : « Le même dossier suit l'enfant depuis la grossesse. La famille voit où en est la démarche. C'est un suivi, pas un acte officiel. »
+   - Action : `sante` → **Naissances** → n° **025** → déclarer et transmettre. Puis `mairie` (M. Koffi, fictif) → carte « Nouvelles demandes » → le dossier n'affiche que sa référence → **« Accepter le dossier »** : les détails apparaissent → *Confirmer l'enregistrement*. (Le dossier **NAI-003** est déjà prêt à accepter, si on saute la déclaration.)
+   - À dire : « Le même dossier suit l'enfant depuis la grossesse. La mairie ne voit les détails qu'une fois le dossier accepté ; la famille lit le nom de l'agent et “En cours de traitement”. C'est un suivi, pas un acte officiel. »
 5. **Protection et préscolaire : l'orientation suivie (1 min 30 · A)**
    - Action : `sante` → orientation de l'enfant **014** vers le *Service social* (consentement du parent vérifié) → `social` → *Accuser réception* → *Confirmer la prise en charge*. Retour `akouvi` → **Orientations** ou **Messages** : « … est prise en charge par … » avec le nom.
    - À dire : « Le professionnel voit “Enfant n° 014 · 14 mois”, jamais le dossier. Ce n'est pas un signalement officiel. »
@@ -319,9 +331,12 @@ Ne pas faire « Signaler un déménagement » avec `efua` : l'histoire se compli
 | Comment passer à l'échelle ? | « Valider sur le terrain, un district pilote, évaluer avec les indicateurs déjà codés, puis une région. Structures, lieux, contenus, voix et vidéos se gèrent sans toucher au code. » |
 | Qui maintiendra l'outil après le concours ? | « Code ouvert, documenté, testé, déployable en une commande. Le plan prévoit une reprise par une équipe désignée avec le porteur institutionnel, à organiser. » |
 | Pourquoi pas WhatsApp ou un carnet papier ? | « Nous ne remplaçons pas le carnet : nous relions les services entre eux, avec des rappels, des orientations suivies et une traçabilité que ni le papier ni une messagerie n'offrent. » |
-| Est-ce solide techniquement ? | « Angular et Django, 193 tests automatiques de l'API et 31 de l'assistant, contrastes d'accessibilité vérifiés, réglages de production et Docker. » |
+| Comment évitez-vous deux rendez-vous en même temps ? | « L'application calcule les créneaux libres de la sage-femme et de la patiente, avec 15 minutes de battement, et le serveur refuse tout chevauchement en proposant le prochain créneau libre. » |
+| Les avis ne risquent-ils pas d'exposer des personnes ? | « L'auteur n'est jamais nommé, les numéros et adresses e-mail sont refusés, et l'administration peut masquer un avis. » |
+| Vos vidéos grossesse remplacent-elles la sage-femme ? | « Non. Ce sont des informations générales de sages-femmes, et la page le dit. Elles viennent de France pour l'instant : des vidéos tournées au Togo sont visées. » |
+| Est-ce solide techniquement ? | « Angular et Django, 204 tests automatiques de l'API et 36 côté application, contrastes d'accessibilité vérifiés, réglages de production et Docker. » |
 | Qui valide les contenus de santé ? | « Des professionnels de santé, avant tout pilote. Les contenus actuels sont des textes de démonstration, et l'app le dit. » |
-| Et la mairie, c'est officiel ? | « Non. C'est le suivi de la démarche. L'acte d'état civil reste celui de la mairie. » |
+| Et la mairie, c'est officiel ? | « Non. C'est le suivi de la démarche. La mairie ne voit les détails qu'après avoir accepté le dossier. L'acte d'état civil reste celui de la mairie. » |
 
 **Question inconnue ?** « Bonne question. Ce point sera précisé pendant la validation sur le terrain, avec les professionnels concernés. » Ne jamais inventer un chiffre, une date ou un partenaire.
 
@@ -356,4 +371,4 @@ Ne pas faire « Signaler un déménagement » avec `efua` : l'histoire se compli
 
 ## 18. Antisèche d'une ligne
 
-**Problème** dispersé → **5 dimensions, un parcours relié de la grossesse à 6 ans** → **démo : Efua choisit sa structure, la sage-femme accepte, naissance, mairie, orientation suivie, don de voix en éwé, déménagement, mode avion, *123#, impact par dimension** → **technique testée** → **viabilité par étapes, partenaires visés** → « le bon service, au bon moment, pour chaque enfant ».
+**Problème** dispersé → **5 dimensions, un parcours relié de la grossesse à 6 ans** → **démo : Efua choisit sa structure, la sage-femme accepte une demande anonyme et reçoit les créneaux libres, naissance, mairie qui accepte le dossier, orientation suivie, don de voix en éwé, déménagement, mode avion, *123#, impact par dimension** → **technique testée** → **viabilité par étapes, partenaires visés** → « le bon service, au bon moment, pour chaque enfant ».

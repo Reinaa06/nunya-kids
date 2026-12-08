@@ -6,7 +6,7 @@ NUNYA KIDS coordonne le parcours de l'enfant de la grossesse à l'entrée au pri
 DÉMO : https://nunya-kids.vercel.app (mot de passe : demo1234)
 
 DÉPOSÉ
-- Code source (.zip) : Angular 22 (PWA hors connexion, mobile d'abord) + API Django 5.2 / Django REST Framework / PostgreSQL. 193 tests automatisés de l'API, 31 tests de l'assistant, contrôle automatique des contrastes (WCAG 2.2 AA).
+- Code source (.zip) : Angular 22 (PWA hors connexion, mobile d'abord) + API Django 5.2 / Django REST Framework / PostgreSQL. 204 tests automatisés de l'API, 36 tests de l'assistant et des créneaux, contrôle automatique des contrastes (WCAG 2.2 AA).
 - Démo en ligne (lien ci-dessus), sans serveur, avec les mêmes règles que l'API ; installable et utilisable en mode avion.
 - README et GUIDE_EQUIPE_ET_PITCH.md : installation, comptes de test, déroulé de la finale (20 minutes + 10 minutes de questions), limites. Dossier docs : viabilité et passage à l'échelle (VIABILITE.md), plan de travail, phrases de l'assistant à traduire.
 
@@ -25,6 +25,13 @@ NOUVEAUTÉS DE LA FINALE
 - Téléphone simple (*123#, simulé) : prochain rendez-vous, état de l'acte de naissance, rappel par un agent communautaire.
 - Les 5 dimensions de la petite enfance (santé, nutrition, éducation préscolaire, protection, éveil), reliées aux domaines du développement (physique, cognitif, langage, socio-émotionnel), présentées sur l'accueil et suivies dans les indicateurs d'impact. L'application ne mesure pas le développement d'un enfant.
 - Indicateurs d'impact pour l'administration (données de démonstration, jamais nominatives).
+- Ajouts du 8 décembre au soir (dans le code et testés ; la démo en ligne sera mise à jour) :
+  · Ville, quartier, commune : choix guidé, la ville filtre les quartiers.
+  · Établissements de santé (hôpitaux, cliniques, CMS) filtrés par lieu, avec les notes et avis des parents : auteur jamais nommé, numéros et e-mails refusés, avis masquables par l'administration. Avis de démonstration, fictifs.
+  · Vidéos grossesse : 3 vidéos YouTube de sages-femmes (titre, intervenante ou source, thème). Information générale, elles ne remplacent pas une consultation ; internet nécessaire.
+  · Demande de suivi anonyme jusqu'à ce qu'une sage-femme l'accepte ; la famille reçoit alors son nom.
+  · Créneaux proposés automatiquement à la sage-femme : 15 minutes entre deux rendez-vous, aucun chevauchement accepté par le serveur.
+  · Mairie : dossier minimal jusqu'à ce qu'un agent l'accepte ; la famille lit son nom et « En cours de traitement ». Ce n'est pas un acte officiel.
 - Nouvelle interface : lisible sur téléphone et sur ordinateur, contrastes vérifiés, texte agrandi jusqu'à 150 %, thème sombre ou contrasté.
 - Parcours 0-6 ans, export des données du profil (droit d'accès), réglages de production (HTTPS, Docker).
 
@@ -47,4 +54,4 @@ GARANTIES
 - Le suivi de la mairie n'est pas un acte officiel ; la demande « Protection » n'est pas un signalement officiel.
 
 LIMITES
-Contenus, traductions et signes d'alerte de démonstration, à valider par des professionnels et des locuteurs natifs. Voix éwé et kabyè encore à enregistrer. SMS et USSD simulés (opérateur à associer). Communes, quartiers et structures fictifs : le vrai référentiel viendra des autorités. Partenariats et intégrations institutionnelles visés, non acquis : aucun accès à un système sans accord formel. La dictée vocale dépend du navigateur (Chrome, Edge, Safari) ; les cartes questions marchent partout.
+Vidéos grossesse tournées en France, à compléter par des vidéos du Togo. Horaires des créneaux fixes (07:00–17:00), pas encore réglables pour chaque sage-femme. Contenus, traductions et signes d'alerte de démonstration, à valider par des professionnels et des locuteurs natifs. Voix éwé et kabyè encore à enregistrer. SMS et USSD simulés (opérateur à associer). Communes, quartiers et structures fictifs : le vrai référentiel viendra des autorités. Partenariats et intégrations institutionnelles visés, non acquis : aucun accès à un système sans accord formel. La dictée vocale dépend du navigateur (Chrome, Edge, Safari) ; les cartes questions marchent partout.

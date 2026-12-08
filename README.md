@@ -81,6 +81,21 @@ Préparée pour la finale à partir de la grille d'évaluation et de l'audit du 
 - **Corrections de l'audit** : plus aucune affirmation « contenus validés » sur les contenus de démonstration ; « d'Ama » et accords des pluriels ; données fictives cohérentes (aucun rendez-vous un dimanche, dossier de naissance d'Ama daté autour de sa naissance, grossesse de Kossi déclarée avant sa naissance, prénoms fictifs) ; journal d'accès en français et étalé sur la semaine ; tous les comptes de démo se connectent (rôle déduit de l'identifiant) ; tableaux des professionnels en cartes sur téléphone ; message d'alerte adapté (grossesse ou enfant) ; icône Vaccination ; page d'accueil mise à jour (8 acteurs, 3 langues, sources des chiffres).
 - **Production** : réglages HTTPS/HSTS quand `DJANGO_DEBUG=0`, `Dockerfile` et `docker-compose.yml` (API + PostgreSQL).
 
+### Ajouts du 8 décembre (soir) : villes, établissements, créneaux, mairie
+
+> Ces ajouts sont dans le code et testés (API et démo). **La démo en ligne et le dossier `demo-statique/` ne les contiennent pas encore** : il faut reconstruire `demo-statique` puis redéployer sur Vercel (section 5).
+
+| Fonctionnalité | Ce qu'elle apporte |
+|---|---|
+| **Ville → Quartier → Commune** | Choix guidé du lieu de vie, du lieu de naissance, du déménagement et du lieu d'un nouveau profil (`shared/place-picker.ts`) : la ville filtre les quartiers ; un quartier situé dans une seule commune la donne directement. Les profils, les demandes et les structures portent la ville. Jamais d'adresse précise. |
+| **Établissements de santé** (espace Parent) | Hôpitaux, cliniques, CMS et maternités, filtrés par ville, quartier, commune et type. Note moyenne et avis des parents : un avis par parent et par structure, note de 1 à 5, commentaire de 500 caractères au plus, refusé s'il contient un téléphone ou une adresse e-mail. Hors connexion, l'avis part au retour du réseau. L'auteur n'est jamais nommé (« Un parent ») et l'administration peut masquer un avis. |
+| **Vidéos grossesse** (espace Parent) | 3 vidéos YouTube de sages-femmes, avec le titre, l'intervenante ou la source et le thème, filtrables par thème. Information générale : elles ne remplacent pas une consultation (signes d'urgence rappelés sur la page). Vidéos tournées en France, signalé sur la page. Sans réseau, un message l'explique. L'administration choisit le public de chaque vidéo (enfant ou grossesse). |
+| **Demande de suivi anonyme jusqu'à l'acceptation** | La maternité reçoit une notification sans nom. Le nom, le contact, le message et le lieu ne s'affichent qu'à la sage-femme qui accepte. La famille reçoit alors un message avec son nom. |
+| **Créneaux proposés automatiquement** | Quand la sage-femme planifie, l'application propose les prochains créneaux libres et pré-remplit le premier. Journée de 07:00 à 17:00, durée de 30 à 90 minutes, 15 minutes de battement entre deux rendez-vous, dimanche fermé. Un rendez-vous qui en chevauche un autre est refusé par le serveur, avec le prochain créneau libre (`core/scheduling.py`, même calcul dans `shared/scheduling.ts`). |
+| **Mairie : dossier minimal jusqu'à l'acceptation** | La mairie reçoit une notification et ne voit que la référence. Les détails s'affichent quand un agent **accepte le dossier**. La famille lit « M. Koffi, état civil (démo) est en charge de votre dossier », statut « En cours de traitement », avec le rappel que ce suivi n'est pas un acte officiel d'état civil. |
+
+Données de démonstration ajoutées : la sage-femme **Marie Mensah** et l'agent d'état civil **M. Koffi** (comptes `sagefemme` et `mairie`, noms fictifs), une maternité fictive à Kara, le dossier de naissance **NAI-003** (Yawo) à accepter, 4 avis fictifs. Les données de démo déjà gardées dans un navigateur sont remises à zéro à la première ouverture de cette version.
+
 ### Le parcours démontré de bout en bout
 
 1. Le **centre de santé** crée une fiche d'orientation minimale pour l'enfant n° 014. L'application **vérifie le consentement du parent** ; sans lui, elle refuse.
@@ -136,6 +151,8 @@ nunya-kids/
 │       ├── tests_voix.py    4 tests (accord, publication, lien expiré)
 │       ├── tests_don_voix.py 6 tests (accord explicite, rejeu sans doublon, accès par rôle, écoute par l'administration, copie et effacement)
 │       ├── tests_suivi.py   9 tests (suivi par une sage-femme, fin de suivi, localisation, déménagement, structures et lieux)
+│       ├── scheduling.py    créneaux libres avec battement, sans chevauchement (planification de la sage-femme)
+│       ├── tests_creneaux_avis.py 11 tests (créneaux, demande anonyme jusqu'à l'acceptation, dossier de mairie minimal, villes, avis, vidéos grossesse)
 │       ├── collect.py       « Prêter ma voix » : collecte publique, validation par les participants, export
 │       ├── tests_collecte.py 3 tests (accords, validation, export, effacement)
 │       ├── tests_robustesse.py 2 tests (requêtes mal formées envoyées à toutes les adresses de l'API)
@@ -151,7 +168,7 @@ nunya-kids/
 │                            régularisation, éveil, assistant), messagerie, santé, sage-femme,
 │                            naissances/mairie, demandes, préscolaire, social, agent, administration
 │   ├── public/audio/        voix enregistrées éwé (ee) et kabyè (kbp) + textes.json
-│   ├── tests/               31 tests de l'assistant et des voix locales (node --test)
+│   ├── tests/               36 tests de l'assistant, des voix locales et des créneaux (node --test)
 │   └── scripts/             vérification des contrastes WCAG
 ├── demo-statique/           build prêt à héberger (mode démo, sans serveur, PWA hors connexion)
 ├── docs/                    plan de la finale, viabilité (VIABILITE.md), phrases de l'assistant à traduire, dossier IPDCP
@@ -183,7 +200,7 @@ pip install -r requirements.txt
 export DATABASE_URL=postgres://nunya:nunya@localhost:5432/nunya   # Windows : set DATABASE_URL=...
 python manage.py migrate
 python manage.py seed_demo            # données fictives (--reset pour recharger)
-python manage.py test core            # 193 tests
+python manage.py test core            # 204 tests
 python manage.py assistant_test       # questions de core/assistant_questions.csv posées à la vraie IA (demande LLM_API_KEY)
 python manage.py runserver 8000
 ```
@@ -198,7 +215,7 @@ npm start                                  # http://localhost:4200, branché sur
 npx ng serve --configuration demo          # variante : mode démo, sans API
 npx ng build --configuration demo          # build statique de démonstration → dist/nunya-kids/browser
 npx ng build                               # build de production (API servie sous /api)
-npm run test:assistant                     # 31 tests (assistant et voix éwé/kabyè)
+npm run test:assistant                     # 36 tests (assistant, voix éwé/kabyè, créneaux)
 npm run check:contrast                     # contrastes WCAG 2.2 AA des 4 thèmes
 ```
 
@@ -236,18 +253,18 @@ Aucune clé d'API externe n'est nécessaire : l'assistant vocal utilise la recon
 
 | Rôle | Identifiant | Ce qu'on peut tester |
 |---|---|---|
-| Parent | `akouvi` | Parcours d'Ama (14 mois), événement à régulariser, agenda, services, univers d'éveil, assistant, **don de voix** (Assistant → Éwé ou Kabyè) |
-| Maman enceinte | `efua` | Suivi de grossesse (7e mois), messages avec la maternité, « Mon bébé est né » |
+| Parent | `akouvi` | Parcours d'Ama (14 mois), événement à régulariser, agenda, services, univers d'éveil, assistant, **don de voix** (Assistant → Éwé ou Kabyè), **établissements de santé** (filtres, avis) |
+| Maman enceinte | `efua` | Suivi de grossesse (7e mois), messages avec la maternité, « Mon bébé est né », **vidéos grossesse** |
 | Parent (nouveau-né) | `kafui` | Kossi (20 jours), démarche de naissance en attente d'un complément |
-| Sage-femme | `sagefemme` | Messages des mamans, fixer un rendez-vous prénatal (n° **025**), demandes |
+| Sage-femme | `sagefemme` | Marie Mensah (fictive) : messages des mamans, fixer un rendez-vous prénatal (n° **025**), demande anonyme **DEM-004** à accepter, créneaux proposés dans « Mes patientes » → Planifier |
 | Centre de santé | `sante` | Orientations (n° **014**), rendez-vous (n° **007**), **naissances** (n° **025**), demandes, messages |
-| Mairie | `mairie` | Dossiers de naissance : accuser réception, demander un complément, confirmer, clôturer |
+| Mairie | `mairie` | M. Koffi (fictif) : dossiers de naissance ; **NAI-003** à accepter (détails masqués avant), demander un complément, confirmer, clôturer |
 | Service de nutrition | `nutrition` (rôle Centre de santé) | Demandes de nouveau rendez-vous (régularisation d'Akouvi) |
 | Agent communautaire | `agent` | Tâches du jour, rappels à relayer, contenus audio |
 | Structure préscolaire | `prescolaire` | Confirmer l'accueil des enfants orientés |
 | Crèche | `creche` (rôle Préscolaire) | Demandes d'inscription |
 | Service social | `social` | Orientations, demandes des familles, messages, règles de partage |
-| Administration | `admin` | Utilisateurs, rôles, journal d'accès, validation des contenus, **indicateurs d'impact**, voix éwé et kabyè (dons des familles) |
+| Administration | `admin` | Utilisateurs, rôles, journal d'accès, validation des contenus, **indicateurs d'impact**, voix éwé et kabyè (dons des familles), structures et lieux (avec la ville), modération des avis, public des vidéos |
 
 L'écran de connexion remplit automatiquement l'identifiant quand on choisit un rôle (« Parent », « Maman enceinte », « Nouveau-né », « Sage-femme », « Mairie », « Crèche »…). Le lien `#/connexion?compte=efua` présélectionne un compte (tous les identifiants ci-dessus fonctionnent). Le rôle est déduit du compte.
 
@@ -277,7 +294,7 @@ Préparer avant : la démo installée sur un téléphone (« Ajouter à l'écran
 3. **Efua** → **Assistant NUNYA** → « Quel est mon rendez-vous de demain ? » → *Oui, je confirme* : l'agenda affiche « Présence confirmée ».
 4. **Centre de santé** → **Naissances** → n° **025**, date du jour, prénom, mairie → la fiche est transmise.
 5. **Efua** : le profil est devenu celui de l'enfant ; **Santé** montre l'avancement de la démarche.
-6. **Mairie** : *Accuser réception*, *Demander un complément* ; pour Kossi (NAI-002) : *Reprendre le traitement* puis *Confirmer l'enregistrement*.
+6. **Mairie** : le nouveau dossier n'affiche que sa référence → *Accepter le dossier* (les détails s'affichent, la famille voit le nom de l'agent et « En cours de traitement ») → *Demander un complément* ou *Confirmer l'enregistrement* ; pour Kossi (NAI-002) : *Reprendre le traitement* puis *Confirmer l'enregistrement*.
 7. **Parent** (`akouvi`) : alerte « rendez-vous non confirmé » → **À régulariser** → *Je veux un nouveau rendez-vous* ; **Vaccination**, **Préscolaire** (demande d'inscription), **Univers d'éveil** (histoire lue à voix haute).
 8. **Service de nutrition** (`nutrition`) → **Demandes** : la demande de nouveau rendez-vous est arrivée.
 
@@ -332,6 +349,10 @@ Le fichier `_headers` (Netlify) empêche la mise en cache de `ngsw-worker.js` et
 - La **messagerie** n'envoie pas de notification push : la famille voit un rappel discret dans l'application.
 - Le **calendrier vaccinal** n'est pas codé dans l'application : les dates sont saisies par le centre de santé selon le calendrier officiel.
 - Le **don de voix** demande un navigateur qui autorise le micro (site en HTTPS). Dans la démo, la voix reste dans le navigateur. Chaque don doit être écouté par une personne qui parle la langue avant publication ; aucun fichier d'entraînement d'IA n'est préparé à partir de ces dons.
+- Les **vidéos** : seuls les fichiers vidéo (.mp4, .webm) peuvent être gardés sur le téléphone, dans la limite de place du navigateur. Les vidéos YouTube, dont les vidéos grossesse, demandent toujours internet. Les 3 vidéos grossesse ont été tournées en France ; ce sont des informations générales, pas des conseils personnalisés.
+- Les **créneaux** utilisent des horaires fixes (07:00–17:00, 15 minutes de battement, dimanche fermé), pas encore réglables pour chaque sage-femme. En mode serveur, la liste des créneaux demande le réseau ; un rendez-vous fixé hors connexion est revérifié à l'envoi.
+- Les **avis** sur les établissements sont fictifs dans la démo. Le refus des téléphones et adresses e-mail dans les commentaires est un contrôle simple : l'administration garde la modération.
+- Les **villes, quartiers, communes et établissements** de la démo sont fictifs, sauf les noms de villes.
 
 ## 7. Pistes pour la suite (pilote)
 
