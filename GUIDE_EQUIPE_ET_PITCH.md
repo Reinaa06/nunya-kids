@@ -241,14 +241,37 @@ Après une mise à jour, un téléphone qui avait déjà ouvert le site peut aff
 | **D. Viabilité** | 20 | partie 5 | `docs/VIABILITE.md` : coûts par poste, financements **visés**, étapes, réplication, intégration, pérennité |
 | **E. Présentation** | 10 | toute la présentation | Une seule histoire, minutage tenu, réponses courtes et honnêtes |
 
-## 12. Avant de monter (30 minutes avant)
+## 12. Préparer les téléphones, puis avant de monter
 
-- [ ] Téléphone chargé, **app installée** depuis https://nunya-kids.vercel.app (« Ajouter à l'écran d'accueil »), ouverte une fois **en ligne** pendant au moins 30 secondes.
-- [ ] Version du 8 décembre au soir chargée : le menu de `efua` montre **« Établissements de santé »** et **« Vidéos grossesse »**. Sinon, recharger la page (ou réinstaller l'app).
-- [ ] Menu → **« Réinitialiser la démo »** juste avant de passer (DEM-004 et NAI-003 redeviennent anonymes).
-- [ ] **Micro autorisé** pour le site sur le téléphone : faire un essai de don de voix une fois, puis réinitialiser la démo. Préparer la phrase à dire en éwé (ou en kabyè) avec une personne qui parle la langue.
-- [ ] **La vidéo des girafes gardée sur le téléphone** : `akouvi` → Univers d'éveil → « Les girafes au zoo » → **« Garder sans internet »** → badge « Sans internet ». C'est la seule vidéo en fichier ; les autres sont sur YouTube. À refaire sur chaque téléphone ; « Réinitialiser la démo » ne l'efface pas.
-- [ ] Le même lien ouvert sur l'ordinateur de secours, en navigation normale (pas privée), et sur une tablette si possible.
+### 12.1 Préparer chaque téléphone (la veille au soir ou le matin, en ligne, 10 minutes)
+
+À faire sur **chaque** téléphone de la démo, **dans cet ordre** : la réinitialisation (étape 7) efface les essais, mais pas la vidéo gardée.
+
+1. **Le bon téléphone** : un Android avec Chrome, chargé, connecté à internet. Éviter l'iPhone : la lecture de la vidéo des girafes (format WebM) n'y a pas été vérifiée.
+2. **Installer l'app** : ouvrir https://nunya-kids.vercel.app dans Chrome, **jamais en navigation privée** (elle refuse de garder la vidéo et les données). Menu de Chrome → « Ajouter à l'écran d'accueil » (ou « Installer l'application »). Ouvrir l'app depuis son icône et la laisser ouverte **en ligne au moins 30 secondes** : elle se télécharge pour marcher sans internet.
+3. **Vérifier la version** : se connecter avec `efua`. Le menu doit montrer **« Établissements de santé »** et **« Vidéos grossesse »**. Sinon : fermer l'app, la rouvrir en ligne (ou recharger la page), puis vérifier à nouveau.
+4. **Autoriser le micro** : `akouvi` → Assistant → **Éwé** → cocher les deux cases → « Oui, je donne ma voix » → **autoriser le micro** quand le téléphone le demande → enregistrer 2 secondes → réécouter. L'envoi n'est pas nécessaire.
+5. **Garder la vidéo** : `akouvi` → Univers d'éveil → « Les girafes au zoo » → **« Garder sans internet »** → attendre le badge **« Sans internet »** (5,5 Mo).
+6. **Essai en mode avion** (1 minute) : activer le mode avion → fermer complètement l'app → la rouvrir : elle s'ouvre → Univers d'éveil → la vidéo des girafes **se lit** → désactiver le mode avion.
+7. **Réinitialiser** : Menu → **« Réinitialiser la démo »**. Les essais sont effacés, DEM-004 et NAI-003 redeviennent anonymes ; la vidéo gardée reste.
+8. **Préparer le déménagement** (étape 8 du fil) : se reconnecter avec `akouvi` si besoin → Mon quartier et mon suivi → Ville **Lomé** → Quartier **Tokoin** → Enregistrer → **« Mon enfant y est déjà suivi »** sur la *Maternité du centre de santé (démo)*. Le bouton « Signaler un déménagement » apparaît.
+9. **Se placer au départ** : Menu → Déconnexion, puis se connecter avec `efua` (première étape du fil de démo).
+10. **Ne plus faire de répétition sur ce téléphone.** Sinon DEM-004 et NAI-003 seront déjà acceptés : il faudrait refaire les étapes 7 à 9.
+
+**Ordinateur de secours** : les étapes 2 à 9 dans Chrome ou Edge, en fenêtre normale (pas d'installation nécessaire).
+
+### 12.2 Trente minutes avant de monter
+
+- [ ] Téléphone chargé, **en ligne**, app ouverte 30 secondes (elle prend la dernière version).
+- [ ] Contrôle en 1 minute, sans rien accepter :
+  - `akouvi` → Univers d'éveil : badge **« Sans internet »** sur les girafes ;
+  - Mon quartier et mon suivi : le bouton **« Signaler un déménagement »** est là ;
+  - `sagefemme` → Demandes : DEM-004 est **sans nom**.
+
+  Si un point manque, refaire les étapes 5, 7, 8 ou 9 du § 12.1.
+- [ ] Connecté avec `efua`. « Simuler hors connexion » désactivé. Mode **Ne pas déranger** activé. Luminosité au maximum.
+- [ ] Phrase à dire en éwé (ou en kabyè) préparée avec une personne qui parle la langue.
+- [ ] Le même lien ouvert sur l'ordinateur de secours, préparé comme au § 12.1, et sur une tablette si possible.
 - [ ] Vidéo de secours de la démo sur le téléphone **et** sur une clé USB.
 - [ ] Slides prêtes (une par partie du § 13), chronomètre visible par l'orateur.
 - [ ] Ce guide imprimé, ouvert au § 13 ; `docs/VIABILITE.md` imprimé pour les questions.
@@ -309,13 +332,13 @@ Se connecter avec `#/connexion?compte=…` et le mot de passe `demo1234`. Chaque
    - À dire : « Pas de voix de synthèse ni de traduction automatique : ce sont les familles elles-mêmes qui donnent leur voix. Rien n'est enregistré sans leur accord, et chaque voix est écoutée avant d'être publiée. Les premiers enregistrements sont la prochaine étape. »
    - Pour aller plus loin (si une question le demande) : `admin` → **Voix éwé et kabyè** → « Dons des familles » → écouter → « Préparer pour publication ». Aucun nom de famille n'apparaît.
 8. **Déménagement (45 s · A)**
-   - Action : `akouvi` → Menu → **Mon quartier et mon suivi**. Après « Réinitialiser la démo », Ama n'a pas de lieu : d'abord **1. Ville Lomé → 2. Quartier Tokoin → Enregistrer**, puis **« Mon enfant y est déjà suivi »** sur la *Maternité du centre de santé (démo)*. Le bouton **Signaler un déménagement** apparaît alors → 1. Ville **Lomé** → 2. Quartier **Bè** : la commune est reconnue toute seule → envoyer → l'historique indique « Prévenus : Maternité du centre de santé (démo) ».
-   - Pour gagner 20 secondes : faire l'enregistrement du lieu et de la structure juste après « Réinitialiser la démo », avant de monter.
+   - Action : `akouvi` → Menu → **Mon quartier et mon suivi** → **Signaler un déménagement** (lieu et structure de suivi préparés au § 12.1, étape 8) → 1. Ville **Lomé** → 2. Quartier **Bè** : la commune est reconnue toute seule → envoyer → l'historique indique « Prévenus : Maternité du centre de santé (démo) ».
+   - Si le bouton manque (préparation non faite) : d'abord **Lomé → Tokoin → Enregistrer**, puis **« Mon enfant y est déjà suivi »** sur la *Maternité du centre de santé (démo)* (20 secondes de plus).
    - À dire : « Ville, puis quartier : l'application trouve la commune. Les services qui suivent l'enfant sont prévenus et décident du relais. »
 9. **Sans internet et sans smartphone (1 min 15 · B, C)**
    - Action : **mode avion** (ou « Simuler hors connexion ») → **Agenda** → *Je serai présent·e* → le compteur affiche 1 → **Univers d'éveil** : « Les girafes au zoo » (badge « Sans internet ») **se lit en mode avion** ; les vidéos YouTube portent « Demande internet » → réseau rétabli → l'action part, une seule fois. Puis **Téléphone simple (*123#)**.
    - À dire : « Les actions attendent sur le téléphone et partent une seule fois au retour du réseau ; c'est vrai aussi pour un avis ou un don de voix. Une vidéo en fichier se garde sur le téléphone et se regarde sans réseau ; une vidéo YouTube demande internet, et l'application le dit. *123# et SMS sont simulés : aucun opérateur n'est branché. »
-   - Si la vidéo n'a pas été gardée avant (§ 12) : ne pas la promettre, montrer le message « Demande internet » et passer.
+   - Si la vidéo n'a pas été gardée avant (§ 12.1, étape 5) : ne pas la promettre, montrer le message « Demande internet » et passer.
 10. **L'impact, par dimension (15 s · A)**
     - Action : `admin` → **Indicateurs d'impact** → « Les 5 dimensions de la petite enfance ».
     - À dire : « Ce sont les indicateurs du pilote, calculés ici sur des données fictives : pas des résultats. »
@@ -382,13 +405,13 @@ Se connecter avec `#/connexion?compte=…` et le mot de passe `demo1234`. Chaque
 | Pas de réseau dans la salle | Parfait : « Justement, l'application marche sans internet. » Continuer sur l'app installée. |
 | Un écran charge mal | Recharger une fois. Sinon : « Je vous montre la suite » et passer à l'étape suivante. |
 | Mauvais compte connecté | Menu → Déconnexion → `#/connexion?compte=…`. Garder le sourire, ça prend 10 secondes. |
-| Données incohérentes après des essais | Menu → **« Réinitialiser la démo »**. |
+| Données incohérentes après des essais | Menu → **« Réinitialiser la démo »**, puis § 12.1, étapes 8 et 9 (la vidéo gardée reste). |
 | L'ancienne version s'affiche | Recharger la page (une mise à jour attend). |
 | Le micro ne répond pas | Utiliser les **cartes questions** : « C'est fait pour ça, elles marchent partout. » |
 | Micro bloqué pendant le don de voix | Le message « Le micro est bloqué » s'affiche : « Rien n'est enregistré sans micro autorisé. » Montrer « Choisir un audio du téléphone », ou passer à l'étape suivante. |
 | « Créneaux indisponibles pour le moment » | Taper la date et l'heure à la main : « Le serveur vérifie quand même qu'il n'y a pas de chevauchement. » |
 | Pas de bouton « Signaler un déménagement » | Le lieu d'Ama n'est pas enregistré : Lomé / Tokoin → Enregistrer, puis « Mon enfant y est déjà suivi » (étape 8). |
-| DEM-004 ou NAI-003 déjà accepté (nom visible) | Une répétition a été faite sans réinitialiser : Menu → « Réinitialiser la démo », ou le raconter et passer. |
+| DEM-004 ou NAI-003 déjà accepté (nom visible) | Une répétition a été faite après la préparation : Menu → « Réinitialiser la démo », puis § 12.1, étapes 8 et 9 (1 minute) ; ou le raconter et passer. |
 | Une vidéo grossesse ne se lit pas | « YouTube demande internet, et l'application le dit. » Montrer la fiche (sage-femme, source, thème) et passer. |
 | Projecteur ou téléphone en panne | Lancer la vidéo de secours, commenter en direct. |
 | En retard sur le minutage | Appliquer la règle « Si le temps manque » du § 14 ; ne jamais rogner la viabilité (§ 13, partie 5). |
