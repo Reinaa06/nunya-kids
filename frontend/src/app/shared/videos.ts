@@ -9,7 +9,7 @@ import { VideoCache } from './video-cache';
 
 export const VIDEO_CATEGORIES = [
   { v: 'CHANSON', l: 'Chansons' }, { v: 'CHIFFRES', l: 'Chiffres' }, { v: 'LETTRES', l: 'Lettres' },
-  { v: 'COULEURS', l: 'Couleurs' }, { v: 'CORPS', l: 'Corps et hygiène' },
+  { v: 'COULEURS', l: 'Couleurs' }, { v: 'CORPS', l: 'Corps et hygiène' }, { v: 'ANIMAUX', l: 'Animaux' },
 ] as const;
 export const VIDEO_LANGUAGES = [{ v: 'FR', l: 'Français' }, { v: 'EWE', l: 'Éwé' }, { v: 'KBP', l: 'Kabyè' }, { v: 'GEJ', l: 'Mina' }] as const;
 

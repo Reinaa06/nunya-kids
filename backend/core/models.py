@@ -450,7 +450,7 @@ class Video(models.Model):
     file_url = models.CharField("adresse du fichier vidéo (MP4 ou WebM)", max_length=300, blank=True)
     category = models.CharField(max_length=10, default="CHANSON", choices=[
         ("CHANSON", "Chansons"), ("CHIFFRES", "Chiffres"), ("LETTRES", "Lettres"),
-        ("COULEURS", "Couleurs"), ("CORPS", "Corps et hygiène"), ("GROSSESSE", "Grossesse")])
+        ("COULEURS", "Couleurs"), ("CORPS", "Corps et hygiène"), ("ANIMAUX", "Animaux"), ("GROSSESSE", "Grossesse")])
     language = models.CharField(max_length=3, choices=[*LANGUAGES, ("GEJ", "Mina")], default="FR")
     # Public : vidéos pour les enfants, ou conseils pour les femmes enceintes donnés par des médecins ou des
     # sages-femmes (information générale : ne remplace jamais une consultation).

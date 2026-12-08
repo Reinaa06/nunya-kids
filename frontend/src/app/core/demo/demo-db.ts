@@ -66,6 +66,8 @@ interface State {
   reminders: DReminder[];
   contents: DContent[];
   videos?: Video[];
+  /** Vidéo d'éveil en fichier déjà ajoutée (une seule fois, même si la démo existait avant elle). */
+  fileVideo?: boolean;
   voices?: (VoicePhrase & { language: string })[];
   gifts?: DGift[];
   reviews?: DReview[];
@@ -1595,6 +1597,12 @@ export class DemoDb {
           ...VIDEOS.map(([title, youtube_id, category, language], i): Video => ({ id: i + 1, title, youtube_id, file_url: '', category, language, audience: 'ENFANT', speaker: '', source: '', theme: '' })),
           ...PREGNANCY_VIDEOS.map(([title, youtube_id, speaker, source, theme], i): Video => ({ id: VIDEOS.length + i + 1, title, youtube_id, file_url: '', category: 'GROSSESSE', language: 'FR', audience: 'GROSSESSE', speaker, source, theme })),
         ]);
+        if (!this.s.fileVideo) {
+          // Ajoutée une fois ; si l'administration la retire ensuite, elle ne revient pas.
+          this.s.fileVideo = true;
+          if (!list.some((v) => v.file_url === FILE_VIDEO.file_url)) list.push({ ...FILE_VIDEO, id: Math.max(0, ...list.map((v) => v.id)) + 1 });
+          this.save();
+        }
         if (method === 'GET') {
           const aud = q.get('audience');
           return ok(aud === 'ENFANT' || aud === 'GROSSESSE' ? list.filter((v) => (v.audience ?? 'ENFANT') === aud) : list);
@@ -2499,6 +2507,17 @@ const PREGNANCY_VIDEOS: [string, string, string, string, string][] = [
   ['Le suivi par la sage-femme, pendant et après la grossesse', 'dVDUuACbopI', '', 'CPAM du Val-de-Marne, Assurance maladie (France)', 'Rôle de la sage-femme'],
   ['Grossesse : exercices et conseils', 'RdT93olNiwc', 'Céline Rumi, sage-femme', 'Doctoome (France)', 'Exercices et bien-être'],
 ];
+/**
+ * Première vidéo d'éveil en fichier, que la famille peut garder sur son téléphone pour la regarder sans internet.
+ * « Giraffes at Artis » (52 s, sans paroles), par Uusijani, Wikimedia Commons, licence CC0, vérifiée le 8 décembre 2026 :
+ * https://commons.wikimedia.org/wiki/File:Giraffes_at_Artis.ogv — version 480p servie par Wikimedia (lecture autorisée
+ * depuis un autre site). Même vidéo dans backend/core/migrations/0016_video_eveil_fichier.py.
+ */
+const FILE_VIDEO: Omit<Video, 'id'> = {
+  title: 'Les girafes au zoo (sans paroles)', youtube_id: null,
+  file_url: 'https://upload.wikimedia.org/wikipedia/commons/transcoded/e/ec/Giraffes_at_Artis.ogv/Giraffes_at_Artis.ogv.480p.vp9.webm',
+  category: 'ANIMAUX', language: 'FR', audience: 'ENFANT', speaker: '', source: 'Uusijani, Wikimedia Commons (CC0)', theme: '',
+};
 const VIDEOS = [
   ['Bingo', 'x5gan1pR_co', 'CHANSON', 'FR'],
   ['La Rumba 1, 2, 3', '5cGpPs05W8A', 'CHIFFRES', 'FR'],

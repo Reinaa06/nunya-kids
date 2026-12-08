@@ -213,4 +213,8 @@ class FlowTests(APITestCase):
         self.assertIn(r.json()["id"], [v["id"] for v in listed])
         # Vidéos de départ : toujours une source, et un thème ; jamais dans la liste des enfants
         self.assertTrue(all((v["speaker"] or v["source"]) and v["theme"] for v in listed))
-        self.assertNotIn(r.json()["id"], [v["id"] for v in self.as_("efua").get("/api/videos/?audience=ENFANT").json()])
+        children = self.as_("efua").get("/api/videos/?audience=ENFANT").json()
+        self.assertNotIn(r.json()["id"], [v["id"] for v in children])
+        # Au moins une vidéo d'éveil en fichier, à garder sans internet, avec sa licence
+        self.assertTrue(any(v["file_url"].endswith((".mp4", ".webm")) and v["category"] == "ANIMAUX" and "CC0" in v["source"]
+                            for v in children))
