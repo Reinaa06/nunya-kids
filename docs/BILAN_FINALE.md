@@ -1,14 +1,20 @@
 # NUNYA KIDS — Bilan complet, guide de tests et trame du document final
 
-État au 8 décembre 2026 au soir · commit `b88fce9` · démo : https://nunya-kids.vercel.app (mot de passe `demo1234`).
+**État final au 8 décembre 2026 au soir** · dernier changement de code et de démo : commit `016e4b4` (branches `backend-bloc1-corrections` et `main`) · démo : https://nunya-kids.vercel.app (mot de passe `demo1234`), identique au dossier `demo-statique/`.
 
 **Comment ce bilan a été établi :**
 - lecture du code ;
-- historique Git : 23 commits du 3 au 8 décembre ;
-- tests automatisés relancés ;
+- historique Git : 27 commits du 3 au 8 décembre ;
+- tests automatisés relancés après la dernière modification du code :
+  - 204 tests API OK ;
+  - 36 tests frontend OK ;
+  - contrastes AA ;
+  - builds démo et production ;
+  - aucune migration oubliée ;
 - parcours automatisés rejoués **sur le site en ligne** :
   - les 6 étapes des nouveautés ;
   - la demande de suivi d'un parent jusqu'à la sage-femme ;
+  - la vidéo gardée puis lue en mode avion ;
   - 17 écrans à 390 px.
 
 Rien n'est cité ici sans exister dans le code.
@@ -23,22 +29,27 @@ Rien n'est cité ici sans exister dans le code.
 
 ---
 
-## 0. À corriger ou à savoir avant la démo (trouvé pendant ce bilan)
+## 0. Écarts trouvés pendant le bilan, et leur état final
 
-| # | Écart constaté | Effet pendant la démo | Correction possible |
-|---|---|---|---|
-| 1 | **Aucune vidéo d'éveil n'est un fichier** : les 15 vidéos de la démo sont sur YouTube. Le bouton « Garder sans internet » n'apparaît donc sur aucune (vérifié en ligne). | Le guide (§ 12 et étape 9) demande de montrer une vidéo gardée en mode avion : **impossible tel quel**. | (a) Ajouter aux données de démo une vidéo en fichier .mp4 libre de droits, hébergée sur un site qui autorise la lecture depuis un autre domaine (CORS). (b) Ou retirer ce geste du fil et dire : « le mécanisme est prêt ; nos vidéos actuelles sont sur YouTube, qui demande internet ». Une vidéo ajoutée à la main par l'admin disparaît avec « Réinitialiser la démo ». |
-| 2 | **Ama (`akouvi`) n'a pas de lieu de vie** après « Réinitialiser la démo ». Le bouton « Signaler un déménagement » n'apparaît qu'une fois le lieu enregistré (vérifié en ligne). | Étape 8 du guide et étape 6 de NOTES_DEPOT : le bouton manque. | Enregistrer d'abord Lomé / Tokoin (15 s), ou donner un lieu à Ama dans les données de démo. Pour que des services soient **prévenus**, il faut aussi une structure de suivi (« Mon enfant y est déjà suivi »). |
-| 3 | « Accepter le suivi » ouvre une **confirmation « Valider »**. | Le guide et NOTES_DEPOT ne la mentionnent pas. | Ajouter « → Valider » au texte. |
-| 4 | Dans la démo, **seule la « Maternité du centre de santé (démo) » a un compte sage-femme**. | Une demande de suivi envoyée à une autre structure (clinique Espoir, CMS de Kara…) n'arrive chez personne. | En démo, toujours viser cette maternité. |
-| 5 | `akouvi` n'a que « Mon enfant y est déjà suivi », jamais « Demander un suivi ». | Pour tester une demande de suivi, utiliser `kafui` (vérifié en ligne). | — |
-| 6 | Le guide (§ 2) parle de « 18 vidéos » : la démo en compte 15. | Aucun. | Corriger le chiffre. |
+Tous les écarts qui pouvaient gêner la démo sont traités.
 
-**Corrigé le 8 décembre au soir** dans le guide, NOTES_DEPOT.txt, le README et le plan de la finale :
-- Écarts 2 à 6 : le guide et les notes décrivent maintenant le bon geste.
-- Écart 1 : le fil de démo ne promet plus de vidéo lue en mode avion ; il montre le message « demande internet ».
+| # | Écart trouvé | État final |
+|---|---|---|
+| 1 | Aucune vidéo d'éveil n'était un fichier : « Garder sans internet » n'apparaissait sur aucune, alors que le guide demandait d'en montrer une en mode avion. | **Résolu dans le code.** La démo contient « Les girafes au zoo » (52 s, sans paroles ; Uusijani, Wikimedia Commons, licence CC0), catégorie « Animaux », version 480p WebM de 5,5 Mo. Vérifié en ligne : gardée, puis lue en mode avion. Les 15 autres vidéos restent sur YouTube. |
+| 2 | Après « Réinitialiser la démo », Ama (`akouvi`) n'a pas de lieu : le bouton « Signaler un déménagement » n'apparaît pas. | **Contourné dans les docs** (guide, étape 8 ; NOTES_DEPOT, étape 6 ; plan) : enregistrer Lomé / Tokoin et « Mon enfant y est déjà suivi », puis signaler. Les données de démo n'ont pas changé. |
+| 3 | « Accepter le suivi » ouvre une confirmation « Valider » non mentionnée. | **Corrigé dans les docs.** |
+| 4 | Seule la « Maternité du centre de santé (démo) » a un compte sage-femme : une demande envoyée ailleurs n'arrive chez personne. | **Signalé dans les docs** (« À éviter »). Comportement normal : chaque structure a ses comptes. |
+| 5 | `akouvi` n'a jamais « Demander un suivi ». | **Signalé dans les docs** : utiliser `kafui`. |
+| 6 | Le guide annonçait 18 vidéos ; la démo en a 15 (16 avec les girafes). | **Corrigé dans les docs.** |
 
-**Écart 1 résolu** (8 décembre au soir) : la démo contient maintenant une vidéo d'éveil en fichier, « Les girafes au zoo » (52 s, sans paroles ; Uusijani, Wikimedia Commons, licence CC0). Vérifié en ligne : « Garder sans internet », puis lecture en mode avion. Le guide et les notes montrent de nouveau ce geste.
+**Ce qui reste à faire, hors code (équipe) :**
+- test en mode avion sur un vrai téléphone Android ;
+- lecture de la vidéo WebM sur iPhone à vérifier (faire la démo sur Android) ;
+- sur chaque téléphone de la finale : charger la nouvelle version, « Garder sans internet » sur les girafes, puis « Réinitialiser la démo » ;
+- audit Lighthouse ;
+- slides, répétitions chronométrées, vidéo de secours ;
+- premières voix éwé et kabyè ;
+- Netlify reste sur une ancienne version : ne pas donner ce lien.
 
 ---
 
@@ -62,7 +73,7 @@ Rien n'est cité ici sans exister dans le code.
 | Agenda et rappels | Rendez-vous avec heure, lieu, importance ; « Je serai présent·e », « Demander un report » ; rappel discret la veille (sans prénom ni motif) ; événements « à régulariser » (jamais « manqué ») | Vérifié ; SMS simulés |
 | **Ville → Quartier → Commune** | Sélecteur guidé (`shared/place-picker.ts`) : la ville filtre les quartiers, et un quartier situé dans une seule commune la donne directement. Il sert pour le lieu de vie, le lieu de naissance, le déménagement et un nouveau profil. Ville portée par les profils, les demandes et les structures. Jamais d'adresse. | Vérifié |
 | Lieu de naissance | Commune de naissance, reconnue à partir de la structure qui déclare la naissance, ou indiquée par le parent | Vérifié |
-| **Signalement de déménagement** | Nouveau lieu → les services qui suivent l'enfant sont **prévenus** (historique « Prévenus : … ») et décident du relais | Vérifié (voir écart 2) |
+| **Signalement de déménagement** | Nouveau lieu → les services qui suivent l'enfant sont **prévenus** (historique « Prévenus : … ») et décident du relais | Vérifié ; en démo, enregistrer d'abord le lieu d'Ama (écart 2) |
 | **Hôpitaux, cliniques, CMS** | Page « Établissements de santé » : filtres ville / quartier / commune / type ; dans « Mon quartier et mon suivi », groupes « Dans votre quartier / commune / ville / Ailleurs » | Vérifié ; établissements **fictifs** |
 | Choix de la structure de suivi | « Demander un suivi » (structures avec sage-femme) ou « J'y suis déjà suivie / Mon enfant y est déjà suivi » ; « Ma structure n'est pas dans la liste » | Vérifié |
 | **Notes et avis** | Un avis par parent et par structure, note de 1 à 5, commentaire de 500 caractères au plus, numéros et e-mails refusés, auteur affiché « Un parent », envoi au retour du réseau, masquage par l'administration, inclus dans l'export des données | Vérifié ; avis **fictifs** ; détection des données personnelles = contrôle simple |
@@ -95,7 +106,7 @@ Rien n'est cité ici sans exister dans le code.
 | Élément | Ce qui existe dans le code | Statut |
 |---|---|---|
 | Frontend | Angular 22 : composants autonomes, signaux, PWA installable | Vérifié |
-| Backend | Django 5.2 + DRF ; modules `accounts`, `sessions`, `sms`, `reminders`, `ussd`, `assistant`, `privacy`, `family`, `impact`, `voices`, `collect`, `sync`, `scheduling` ; 15 migrations | Vérifié |
+| Backend | Django 5.2 + DRF ; modules `accounts`, `sessions`, `sms`, `reminders`, `ussd`, `assistant`, `privacy`, `family`, `impact`, `voices`, `collect`, `sync`, `scheduling` ; 16 migrations | Vérifié |
 | Deux modes | Mode API (Django + PostgreSQL ou SQLite) et mode démo sans serveur (`demo-db.ts`, mêmes règles) | Vérifié ; parité maintenue |
 | Service worker | Application ouverte en mode avion après une visite en ligne ; données déjà vues lisibles | Vérifié en navigateur automatisé ; **pas sur un vrai téléphone Android** |
 | File d'attente hors ligne | `nunya.outbox`, en-tête `X-Client-Id`, `POST /api/sync/batch/`, rejeu sans doublon, conflit 409 (la décision du professionnel l'emporte), compteur, page « À synchroniser », bouton « Simuler hors connexion » | Vérifié |
@@ -293,7 +304,8 @@ Reprendre `docs/VIABILITE.md` :
 - **Vidéos** :
   - YouTube demande internet ;
   - les vidéos grossesse viennent de France ;
-  - une seule vidéo d'éveil en fichier (les girafes) ; les autres sont sur YouTube.
+  - une seule vidéo d'éveil en fichier (les girafes) ; les autres sont sur YouTube ;
+  - format WebM : lecture sur iPhone non vérifiée.
 - **Créneaux** : horaires fixes, pas réglables par sage-femme ; liste des créneaux en ligne seulement en mode serveur.
 - **Autres institutions** : nom et « En cours » oui, masquage des détails avant acceptation non.
 - **Simulé ou non essayé** :
