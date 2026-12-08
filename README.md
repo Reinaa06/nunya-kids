@@ -68,10 +68,12 @@ Préparée pour la finale à partir de la grille d'évaluation et de l'audit du 
 
 - **Fonctionnement sans internet, de bout en bout** : la démo en ligne est désormais une vraie PWA (service worker actif aussi en mode démo, polices intégrées, plus de Google Fonts). L'application s'ouvre et se parcourt en mode avion. Les actions faites hors connexion (confirmer sa présence, régulariser, écrire un message, faire avancer une orientation ou un dossier…) sont **gardées sur le téléphone** puis **envoyées une seule fois** au retour du réseau (`POST /api/sync/batch/`, identifiant unique `X-Client-Id`, file effacée à la déconnexion). Compteur « À synchroniser » dans l'en-tête, page dédiée, bouton **« Simuler hors connexion »** pour le jury. Si un professionnel a déplacé un rendez-vous entre-temps, sa décision l'emporte (refus 409 avec un message clair).
 - **Assistant en éwé et en kabyè** : 10 **cartes questions** (dont « Mon enfant est malade », qui renvoie toujours au centre de santé) utilisables sans micro, dans tous les navigateurs. En éwé et en kabyè, les réponses sont des **phrases enregistrées par des locuteurs natifs** (33 phrases, `docs/PHRASES_ASSISTANT.csv`) : jamais de traduction automatique ni de voix de synthèse ; les dates restent écrites en grand. L'administration crée un lien (« Voix éwé et kabyè »), une personne qui parle la langue traduit et enregistre avec son téléphone, puis l'administration écoute et publie (`core/voices.py`). **Au 7 décembre, aucune phrase n'est encore enregistrée** : l'assistant l'indique, répond en français à l'écrit et propose de prêter sa voix.
+- **Don de voix depuis l'assistant** : quand la famille choisit l'éwé ou le kabyè, l'assistant propose de donner sa voix. Le micro ne s'affiche qu'après un accord explicite (18 ans ou plus, usage dans l'assistant ; entraînement d'une IA facultatif). Le son est gardé sur le téléphone (IndexedDB), envoyé dès que le réseau est là, une seule fois (identifiant d'envoi), puis écouté par l'administration avant de devenir un essai à publier (`VoiceGift`, `core/voices.py`).
 - **« Prêter ma voix »** (`#/preter-ma-voix`, page publique sans compte, 18 ans ou plus) : chacun écrit des phrases en éwé ou en kabyè, lit à voix haute celles des autres et vérifie leurs envois. Un envoi est validé par deux avis favorables d'autres participants. Accord obligatoire pour l'assistant, accord facultatif et retirable pour l'entraînement d'une IA, effacement complet par le participant. L'administration (« Collecte des voix ») suit, retire, propose une voix validée à l'assistant et exporte les envois validés et consentis (`core/collect.py`).
 - **Téléphone simple (*123#)** : simulation USSD pour les familles sans smartphone (prochain rendez-vous, acte de naissance, rappel par un agent communautaire) et aperçu du SMS de rappel. Aucun opérateur connecté.
 - **Vie réelle des familles** : jumeaux et triplés déclarés en une fois, arrêt d'un suivi sans raison à donner (et reprise possible), deuxième parent invité par un code (mode serveur).
-- **Indicateurs d'impact** (administration) : rendez-vous honorés, orientations confirmées et délai moyen, naissances transmises, inclusion. Données de démonstration, jamais nominatives.
+- **Indicateurs d'impact** (administration) : couverture des **5 dimensions de la petite enfance** (santé, nutrition, éducation préscolaire, protection, éveil), rendez-vous honorés, orientations confirmées et délai moyen, naissances transmises, inclusion. Données de démonstration, jamais nominatives.
+- **Les 5 dimensions** (page d'accueil, `shared/dimensions.ts`) : chaque dimension est reliée aux domaines du développement qu'elle soutient (physique, cognitif, langage, socio-émotionnel), selon le cadre « Nurturing Care » (OMS, UNICEF, Banque mondiale, 2018). C'est un principe de conception : l'application ne mesure pas le développement d'un enfant.
 - **Tranche 0–6 ans** : parcours type en 6 phases, étape « Préparer l'entrée au primaire ».
 - **Droits du parent** : téléchargement de toutes les données d'un profil (export JSON), en plus de la suppression.
 - **Corrections de l'audit** : plus aucune affirmation « contenus validés » sur les contenus de démonstration ; « d'Ama » et accords des pluriels ; données fictives cohérentes (aucun rendez-vous un dimanche, dossier de naissance d'Ama daté autour de sa naissance, grossesse de Kossi déclarée avant sa naissance, prénoms fictifs) ; journal d'accès en français et étalé sur la semaine ; tous les comptes de démo se connectent (rôle déduit de l'identifiant) ; tableaux des professionnels en cartes sur téléphone ; message d'alerte adapté (grossesse ou enfant) ; icône Vaccination ; page d'accueil mise à jour (8 acteurs, 3 langues, sources des chiffres).
@@ -177,7 +179,7 @@ pip install -r requirements.txt
 export DATABASE_URL=postgres://nunya:nunya@localhost:5432/nunya   # Windows : set DATABASE_URL=...
 python manage.py migrate
 python manage.py seed_demo            # données fictives (--reset pour recharger)
-python manage.py test core            # 187 tests
+python manage.py test core            # 193 tests
 python manage.py assistant_test       # questions de core/assistant_questions.csv posées à la vraie IA (demande LLM_API_KEY)
 python manage.py runserver 8000
 ```
@@ -249,16 +251,20 @@ L'écran de connexion remplit automatiquement l'identifiant quand on choisit un 
 
 ## 4. Scénario de démonstration
 
-### Scénario de la finale (5 minutes, démo comprise : 2 min 30 de démo)
+### Scénario de la finale (mercredi 9 décembre 2026 : 20 minutes de présentation + 10 minutes de questions)
 
-Préparer avant : la démo installée sur un téléphone (« Ajouter à l'écran d'accueil »), ouverte une fois en ligne, puis « Réinitialiser la démo ».
+Le déroulé minuté, le fil de démo de 10 minutes, la répartition des questions et les réponses courtes sont dans [GUIDE_EQUIPE_ET_PITCH.md](GUIDE_EQUIPE_ET_PITCH.md) (Partie C). En résumé :
 
-1. **Efua** (« Maman enceinte ») : carte « 7e mois », **Assistant** → carte *Rendez-vous de demain* (20 s).
-2. **Centre de santé** → **Naissances** → n° **025** : la naissance est déclarée et transmise à la mairie (30 s).
-3. **Mairie** → dossier reçu → *Confirmer l'enregistrement* ; côté famille, **Santé** affiche l'étape (30 s).
-4. **Akouvi** → **Assistant** → langue **Éwé** : tant qu'aucune voix n'est publiée, l'assistant le dit et propose « Prêtez votre voix » → page de collecte (30 s). Une fois des voix publiées : carte *Prochaine étape*, la voix enregistrée répond et la date s'affiche en grand.
-5. **Mode avion** (ou « Simuler hors connexion ») → **Agenda** → *Je serai présent·e* : l'action attend (compteur 1) ; réseau rétabli → elle part, une seule fois (30 s).
-6. Pour conclure : **Administration** → **Indicateurs d'impact**, puis **Téléphone simple** (*123#) pour les familles sans smartphone.
+| Temps | Partie | Critère surtout visé |
+|---|---|---|
+| 0:00–1:30 | Problème, chiffres sourcés de l'accueil | A |
+| 1:30–3:30 | Solution et **5 dimensions** (santé, nutrition, préscolaire, protection, éveil) reliées aux domaines du développement | A |
+| 3:30–13:30 | Démo : structure de suivi et sage-femme, assistant, naissance et mairie, orientation suivie, éwé, déménagement, mode avion et *123#, impact par dimension | A, B |
+| 13:30–16:00 | Faisabilité : architecture, tests, hors connexion, téléphone / tablette / ordinateur | C |
+| 16:00–19:00 | Viabilité : coûts par poste, financements visés, étapes, réplication, pérennité ([docs/VIABILITE.md](docs/VIABILITE.md)) | D |
+| 19:00–20:00 | Conclusion et demande d'accompagnement | E |
+
+Préparer avant : la démo installée sur un téléphone (« Ajouter à l'écran d'accueil »), ouverte une fois en ligne, une vidéo gardée sur le téléphone, puis « Réinitialiser la démo ».
 
 ### Scénario v2 détaillé (environ 6 minutes)
 
@@ -323,5 +329,7 @@ Le fichier `_headers` (Netlify) empêche la mise en cache de `ngsw-worker.js` et
 - Le **calendrier vaccinal** n'est pas codé dans l'application : les dates sont saisies par le centre de santé selon le calendrier officiel.
 
 ## 7. Pistes pour la suite (pilote)
+
+Viabilité, coûts par poste, financements visés, déploiement par étapes, réplication et pérennité : [docs/VIABILITE.md](docs/VIABILITE.md).
 
 Envoi SMS et service USSD réels via un opérateur (accord à conclure), export anonymisé et agrégé des indicateurs par district (dossier § 4.2), fiches de conseils traduites et enregistrées en éwé, kabyè, mina et tem, reconnaissance vocale des langues locales à évaluer sur le terrain, tests utilisateurs avec un petit groupe volontaire.

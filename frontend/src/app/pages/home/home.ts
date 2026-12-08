@@ -3,6 +3,7 @@ import { ChangeDetectionStrategy, Component } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { environment } from '../../../environments/environment';
 import { Icon, Logo } from '../../shared/icon';
+import { DIMENSIONS, DOMAINS } from '../../shared/dimensions';
 import { addDaysIso, DateBlock } from '../../shared/ui';
 
 const demo = environment.demo;
@@ -22,9 +23,12 @@ export class HomePage {
   protected readonly example = addDaysIso(new Date(addDaysIso(6)).getDay() === 0 ? 7 : 6);
   protected readonly start = demo ? { role: 'PARENT' } : { tab: 'inscription' };
   protected readonly links = [
-    { id: 'probleme', label: 'Le problème' }, { id: 'solution', label: 'La solution' }, { id: 'acteurs', label: 'Les acteurs' },
+    { id: 'probleme', label: 'Le problème' }, { id: 'solution', label: 'La solution' }, { id: 'dimensions', label: 'Les 5 dimensions' }, { id: 'acteurs', label: 'Les acteurs' },
     ...(demo ? [{ id: 'mise-en-oeuvre', label: 'Mise en œuvre' }] : []), { id: 'garanties', label: 'Garanties' },
   ];
+
+  protected readonly dimensions = DIMENSIONS;
+  protected readonly domains = DOMAINS;
 
   protected readonly stages = [
     { when: 'Grossesse', title: 'Les consultations', text: 'La sage-femme fixe les rendez-vous, la maman reçoit un rappel discret.' },

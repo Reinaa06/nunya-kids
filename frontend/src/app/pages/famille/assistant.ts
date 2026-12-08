@@ -15,6 +15,10 @@ import { Icon } from '../../shared/icon';
 import { PageHeader, ToastService, todayIso } from '../../shared/ui';
 import { FamilyStore } from './family.store';
 import { de } from '../../shared/text';
+import { VoiceGiftPanel } from './voice-gift';
+
+/** Langues pour lesquelles la famille a répondu « Non merci » au don de voix, pendant cette visite. */
+const DECLINED_KEY = 'nunya.voicegift.declined';
 
 interface Turn { id: number; question: string; answer: AssistantAnswer; viaVoice: boolean; thinking?: boolean; local?: LocalReply & { lang: LocalLang; card: string | null }; }
 
@@ -47,7 +51,7 @@ const SUGGESTIONS_GROSSESSE = [
  */
 @Component({
   selector: 'nk-assistant',
-  imports: [FormsModule, RouterLink, Icon, PageHeader, DatePipe],
+  imports: [FormsModule, RouterLink, Icon, PageHeader, DatePipe, VoiceGiftPanel],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styles: [`
     .asst{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:20px;align-items:start}
@@ -86,18 +90,26 @@ const SUGGESTIONS_GROSSESSE = [
         <div class="card-pad">
           <div class="langs" role="radiogroup" aria-label="Langue de l'assistant">
             @for (l of languages; track l.code) {
-              <button type="button" class="lang" role="radio" [attr.aria-checked]="lang() === l.code" (click)="lang.set(l.code)">
+              <button type="button" class="lang" role="radio" [attr.aria-checked]="lang() === l.code" (click)="pick(l.code)">
                 <span>{{ l.label }}</span><small>{{ langState(l.code) }}</small></button>
             }
           </div>
           <p class="soon">{{ later }} : en préparation.</p>
         </div>
         @if (local(); as l) {
-          @if (voice.ready(l) === false) {
-            <div class="alert alert-warn inset" role="status"><nk-icon name="audio" [size]="16" />
-              <span>Les phrases en {{ localLabel() }} ne sont pas encore enregistrées. Elles le seront par des locuteurs natifs, sans traduction automatique.
-                En attendant, NUNYA répond en français, à l'écrit.
-                Vous parlez {{ localLabel().toLowerCase() }} ? <a routerLink="/preter-ma-voix" [queryParams]="{ langue: l === 'ee' ? 'ewe' : 'kabye' }">Prêtez votre voix</a>.</span></div>
+          @if (gift() === l) {
+            <!-- Un panneau neuf par langue : l'accord donné pour l'éwé ne vaut pas pour le kabyè. -->
+            @for (x of [l]; track x) { <nk-voice-gift [lang]="x" (closed)="closeGift(x, $event)" /> }
+          } @else {
+            @if (voice.ready(l) === false) {
+              <div class="alert alert-warn inset" role="status"><nk-icon name="audio" [size]="16" />
+                <span>Les phrases en {{ localLabel() }} ne sont pas encore enregistrées. Elles le seront par des locuteurs natifs, sans traduction automatique.
+                  En attendant, NUNYA répond en français, à l'écrit.</span></div>
+            }
+            <div class="card-pad line-top row">
+              <span class="grow small">Vous parlez {{ localLabel().toLowerCase() }} ? Aidez l'assistant à parler votre langue.</span>
+              <button type="button" class="btn btn-secondary btn-sm" (click)="gift.set(l)"><nk-icon name="mic" [size]="14" /> Donner ma voix</button>
+            </div>
           }
         }
         @if (!local()) {
@@ -257,6 +269,8 @@ export class AssistantPage implements OnDestroy {
     return (this.child()?.stage === 'GROSSESSE' ? SUGGESTIONS_GROSSESSE : SUGGESTIONS).filter((q) => !onCards.has(q));
   });
   protected readonly lang = signal('fr-FR');
+  /** Langue pour laquelle la proposition de don de voix est ouverte. */
+  protected readonly gift = signal<LocalLang | null>(null);
   /** Langue locale choisie (éwé, kabyè), sinon null pour le français. */
   protected readonly local = computed<LocalLang | null>(() => (this.lang() === 'ee' || this.lang() === 'kbp' ? this.lang() as LocalLang : null));
   protected readonly localLabel = computed(() => (this.local() ? LOCAL_LANGS[this.local()!].label.toLowerCase() : ''));
@@ -298,6 +312,24 @@ export class AssistantPage implements OnDestroy {
         error: () => {},
       });
     });
+  }
+
+  /** Choix de la langue : en éwé ou en kabyè, l'assistant propose de donner sa voix (sauf « Non merci » pendant cette visite). */
+  protected pick(code: string) {
+    this.lang.set(code);
+    const l = code === 'ee' || code === 'kbp' ? (code as LocalLang) : null;
+    this.gift.set(l && !this.declined().includes(l) ? l : null);
+  }
+
+  private declined(): string[] {
+    try { return JSON.parse(sessionStorage.getItem(DECLINED_KEY) ?? '[]'); } catch { return []; }
+  }
+
+  protected closeGift(l: LocalLang, why: 'declined' | 'done') {
+    if (why === 'declined') {
+      try { sessionStorage.setItem(DECLINED_KEY, JSON.stringify([...new Set([...this.declined(), l])])); } catch { /* ignore */ }
+    }
+    this.gift.set(null);
   }
 
   protected async toggleListen() {

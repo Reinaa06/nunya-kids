@@ -19,15 +19,22 @@ export function insertLetter(box: HTMLTextAreaElement | HTMLInputElement, letter
   return box.value;
 }
 
-/** Enregistre la voix au micro (30 secondes au plus) ou lit un audio choisi sur le téléphone ; rend une « data URL ». */
+/**
+ * Enregistre la voix au micro (30 secondes au plus) ou lit un audio choisi sur le téléphone ; rend une « data URL »,
+ * le son lui-même (Blob) et sa durée en millisecondes (0 si inconnue, pour un fichier choisi).
+ */
 export class SoundRecorder {
   static readonly supported = typeof MediaRecorder !== 'undefined' && !!navigator.mediaDevices?.getUserMedia;
   readonly recording = signal(false);
+  /** Secondes écoulées pendant l'enregistrement. */
+  readonly seconds = signal(0);
   private recorder: MediaRecorder | null = null;
   private timer = 0;
+  private ticker = 0;
+  private started = 0;
   private closed = false;
 
-  constructor(private readonly done: (sound: string) => void) {}
+  constructor(private readonly done: (sound: string, blob: Blob, durationMs: number) => void) {}
 
   /** Démarre ou arrête. Rend un message d'erreur, ou une chaîne vide. */
   async toggle(): Promise<string> {
@@ -41,13 +48,17 @@ export class SoundRecorder {
     recorder.ondataavailable = (e) => parts.push(e.data);
     recorder.onstop = () => {
       clearTimeout(this.timer);
+      clearInterval(this.ticker);
       stopMic();
       this.recorder = null;
       this.recording.set(false);
-      if (!this.closed) this.read(new Blob(parts, { type: recorder.mimeType }));
+      if (!this.closed) this.read(new Blob(parts, { type: recorder.mimeType }), Date.now() - this.started);
     };
     this.recorder = recorder;
     recorder.start();
+    this.started = Date.now();
+    this.seconds.set(0);
+    this.ticker = window.setInterval(() => this.seconds.set(Math.floor((Date.now() - this.started) / 1000)), 250);
     this.recording.set(true);
     this.timer = window.setTimeout(() => recorder.stop(), MAX_SECONDS * 1000);
     return '';
@@ -63,9 +74,9 @@ export class SoundRecorder {
     this.read(new Blob([file], { type }));
   }
 
-  private read(sound: Blob) {
+  private read(sound: Blob, durationMs = 0) {
     const reader = new FileReader();
-    reader.onload = () => { if (!this.closed) this.done(reader.result as string); };
+    reader.onload = () => { if (!this.closed) this.done(reader.result as string, sound, durationMs); };
     reader.readAsDataURL(sound);
   }
 

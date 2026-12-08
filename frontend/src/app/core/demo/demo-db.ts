@@ -9,7 +9,7 @@
 import {
   AccessLog, ImpactStats, BirthRecord, BirthStatusCode, Category, Child, CommunityTask, Content, Conversation, HistoryEntry,
   ChildMove, JourneyPhase, Message, Patient, Place, Referral, ReferralStatus, Reminder, RequestKind, RequestStatus, Role, ServiceRequest, Stage,
-  Step, StepStatus, Structure, User, Video, VoicePhrase,
+  Step, StepStatus, Structure, User, Video, VoiceGift, VoicePhrase,
 } from '../models';
 import { PHRASES } from '../assistant/local-voice';
 
@@ -38,6 +38,8 @@ interface DReminder { id: number; child_id: number; step_id: number | null; remi
 interface DContent extends Omit<Content, 'category_label' | 'status_label' | 'validated_by_name'> { validated_by_id: number | null; }
 interface DReferral { id: number; reference: string; child_id: number; from_id: number; to_id: number; reason: string; status: ReferralStatus; consent_recorded: boolean; created_by_id: number; created_at: string; received_at: string | null; confirmed_at: string | null; closed_at: string | null; }
 interface DTask extends Omit<CommunityTask, 'status_label' | 'kind_label'> { agent_id: number; }
+/** Don de voix : en démonstration, le son reste dans IndexedDB (VoiceGiftService), jamais dans localStorage. */
+interface DGift extends Omit<VoiceGift, 'status_label' | 'audio'> { user_id: number; }
 interface DLog { id: number; user_id: number; action: string; resource: string; object_ref: string; created_at: string; }
 
 interface DCollect {
@@ -61,6 +63,7 @@ interface State {
   contents: DContent[];
   videos?: Video[];
   voices?: (VoicePhrase & { language: string })[];
+  gifts?: DGift[];
   referrals: DReferral[];
   tasks: DTask[];
   logs: DLog[];
@@ -151,6 +154,7 @@ const ACTION_LABEL: Record<string, string> = {
   resolve: 'Demande traitée', toggle_active: 'Activation / désactivation', export: 'Export des données', sync: 'Synchronisation hors connexion',
   ussd: 'Simulation USSD',
 };
+const GIFT_LABEL: Record<VoiceGift['status'], string> = { NEW: 'À écouter', KEPT: 'Retenue', REJECTED: 'Écartée' };
 const RESOURCE_LABEL: Record<string, string> = {
   session: 'session', account: 'compte', referral: 'orientation', birth: 'dossier de naissance', request: 'demande',
   conversation: 'conversation', appointment: 'rendez-vous', child: 'profil', content: 'contenu', user: 'utilisateur',
@@ -1425,6 +1429,7 @@ export class DemoDb {
       }
 
       case 'voices':
+        if (b1 === 'gifts') return this.gifts(method, b2, b, u, err);
         return ok((this.s.voices ?? []).filter((v) => v.language === b1 && v.published).map(({ key, text, audio }) => ({ key, text, audio })));
 
       case 'videos': {
@@ -1744,6 +1749,7 @@ export class DemoDb {
           return ok(null, 204);
         }
         if (b1 === 'collect') { const r = this.collectAdmin(b2, method, q, b, u); this.save(); return r; }
+        if (b1 === 'voice-gifts') return this.giftsAdmin(method, b2, b3, q, b, u, err);
         if (b1 === 'impact' && method === 'GET') return ok(this.impact());
         if (b1 === 'access-logs' && method === 'GET') {
           return ok(this.s.logs.slice(0, 100).map((l): AccessLog => {
@@ -1753,6 +1759,74 @@ export class DemoDb {
         }
         break;
       }
+    }
+    return err(404, 'Point d’accès inconnu dans la démo.');
+  }
+
+  /** Miroir de VoiceGiftsView (core/voices.py) : dons de voix des familles, accord explicite, rejeu sans doublon. */
+  private gifts(method: string, idPart: string | undefined, b: any, u: DUser, err: (s: number, d: unknown) => never) {
+    if (u.role !== 'PARENT') err(403, "Le don de voix depuis l'assistant est réservé aux familles.");
+    const all = (this.s.gifts ??= []);
+    const out = (g: DGift): VoiceGift => { const { user_id, ...rest } = g; return { ...rest, status_label: GIFT_LABEL[g.status] }; };
+    if (method === 'GET') return { status: 200, body: all.filter((g) => g.user_id === u.id).map(out) };
+    if (method === 'DELETE') {
+      const before = all.length;
+      this.s.gifts = all.filter((g) => !(g.id === Number(idPart) && g.user_id === u.id));
+      if (this.s.gifts.length === before) err(404, 'Introuvable.');
+      return { status: 204, body: null };
+    }
+    if (method !== 'POST') err(405, 'Méthode non autorisée.');
+    if (typeof b.client_id !== 'string' || !/^[A-Za-z0-9_-]{8,64}$/.test(b.client_id)) err(400, { client_id: ["Identifiant d'envoi invalide."] });
+    const found = all.find((g) => g.user_id === u.id && g.client_id === b.client_id);
+    if (found) return { status: 200, body: out(found) };
+    if (b.adult !== true) err(400, { adult: ['Le don de voix est réservé aux personnes de 18 ans ou plus.'] });
+    if (b.consent !== true) err(400, { consent: ['Votre accord est nécessaire pour donner votre voix.'] });
+    if (!['EWE', 'KBP'].includes(b.language)) err(400, { language: ['Langue inconnue.'] });
+    if (!(b.key in PHRASES)) err(400, { key: ['Phrase inconnue.'] });
+    if (typeof (b.text ?? '') !== 'string' || (b.text ?? '').length > 400) err(400, { text: ['Texte trop long.'] });
+    if (typeof b.audio !== 'string' || !/^data:audio\/[a-z0-9.+-]+(;[^,;]+)*;base64,./.test(b.audio)) err(400, { audio: ["Ce son n'est pas accepté. Il doit être court (30 secondes au plus)."] });
+    const now = nowIso();
+    const g: DGift = {
+      id: this.id(), client_id: b.client_id, user_id: u.id, language: b.language, key: b.key, text: String(b.text ?? '').trim().replace(/\s+/g, ' '),
+      duration_ms: Number.isInteger(b.duration_ms) && b.duration_ms > 0 ? b.duration_ms : null, status: 'NEW',
+      training: b.training === true, recorded_at: typeof b.recorded_at === 'string' && b.recorded_at < now ? b.recorded_at : now, created_at: now,
+    };
+    all.unshift(g);
+    this.log(u, 'create', 'voice', `don ${g.language} ${g.key}`);
+    return { status: 201, body: out(g) };
+  }
+
+  /** Miroir de AdminVoiceGiftsView : « local:… » = le son est dans IndexedDB de ce navigateur. */
+  private giftsAdmin(method: string, idPart: string | undefined, action: string | undefined, q: URLSearchParams, b: any, u: DUser, err: (s: number, d: unknown) => never) {
+    const all = (this.s.gifts ??= []);
+    const out = (g: DGift): VoiceGift => { const { user_id, ...rest } = g; return { ...rest, status_label: GIFT_LABEL[g.status], audio: `local:${g.client_id}` }; };
+    if (method === 'GET') {
+      const language = q.get('language') ?? '';
+      if (!['EWE', 'KBP'].includes(language)) err(400, { language: ['Langue inconnue.'] });
+      this.log(u, 'list', 'voice', `dons ${language}`);
+      return { status: 200, body: all.filter((g) => g.language === language).slice(0, 100).map(out) };
+    }
+    const g = all.find((x) => x.id === Number(idPart));
+    if (!g) err(404, 'Introuvable.');
+    if (action === 'delete') {
+      this.s.gifts = all.filter((x) => x !== g);
+      this.log(u, 'delete', 'voice', `don ${g!.id}`);
+      return { status: 204, body: null };
+    }
+    if (action === 'keep' || action === 'reject') {
+      g!.status = action === 'keep' ? 'KEPT' : 'REJECTED';
+      this.log(u, 'update', 'voice', `don ${g!.id}`);
+      return { status: 200, body: out(g!) };
+    }
+    if (action === 'use') {
+      if (g!.status === 'REJECTED') err(400, { detail: 'Ce don a été écarté.' });
+      if (typeof b.audio !== 'string' || !b.audio.startsWith('data:audio/')) err(400, { detail: "Le son de ce don n'est pas sur ce navigateur." });
+      const voices = (this.s.voices ??= []);
+      this.s.voices = voices.filter((v) => !(v.language === g!.language && v.key === g!.key && !v.published));
+      this.s.voices.push({ language: g!.language, key: g!.key, text: g!.text, audio: b.audio, speaker: "Don d'une famille", published: false, version: String(Date.now()) });
+      g!.status = 'KEPT';
+      this.log(u, 'update', 'voice', `${g!.language} ${g!.key}`);
+      return { status: 200, body: { key: g!.key } };
     }
     return err(404, 'Point d’accès inconnu dans la démo.');
   }
@@ -2019,7 +2093,30 @@ export class DemoDb {
         rappels_relayes_termines: relay.filter((x) => x.status === 'DONE').length, demandes_des_familles: this.s.requests.length,
         parents_langue_locale: this.s.users.filter((x) => x.role === 'PARENT' && (x.preferred_language === 'EWE' || x.preferred_language === 'KBP')).length,
       },
+      dimensions: this.dimensions(),
     };
+  }
+
+  /** Miroir de _dimensions (impact.py) : une étape compte par sa catégorie, une orientation par la structure qui la reçoit. */
+  private dimensions(): ImpactStats['dimensions'] {
+    const dims: [string, string, string[], string[]][] = [
+      ['SANTE', 'Santé', ['CONSULTATION', 'VACCINATION', 'PRENATAL', 'NAISSANCE'], ['SANTE', 'MATERNITE']],
+      ['NUTRITION', 'Nutrition', ['NUTRITION'], ['NUTRITION']],
+      ['PRESCOLAIRE', 'Éducation préscolaire', ['PRESCOLAIRE'], ['PRESCOLAIRE', 'CRECHE']],
+      ['PROTECTION', 'Protection', ['ETAT_CIVIL', 'SOCIAL'], ['SOCIAL', 'MAIRIE']],
+      ['EVEIL', 'Éveil', ['EVEIL'], ['EVEIL']],
+    ];
+    const kindOf = (s: DStep) => {
+      const r = s.referral_id ? this.s.referrals.find((x) => x.id === s.referral_id) : undefined;
+      return r ? this.s.structures.find((x) => x.id === r.to_id)?.kind : undefined;
+    };
+    const dimOf = (s: DStep) => { const k = kindOf(s) ?? ''; return dims.find(([, , cats, kinds]) => cats.includes(s.category) || kinds.includes(k))?.[0]; };
+    const total = this.s.children.length;
+    return dims.map(([code, label]) => {
+      const steps = this.s.steps.filter((s) => s.status !== 'CANCELLED' && dimOf(s) === code);
+      const kids = new Set(steps.map((s) => s.child_id)).size;
+      return { code, label, etapes: steps.length, faites: steps.filter((s) => s.status === 'DONE').length, profils_concernes_pct: total ? Math.round((100 * kids) / total) : null };
+    });
   }
 
   /** Miroir de UssdSimulateView : *123# simulé, aucun opérateur connecté, uniquement le numéro du parent connecté. */

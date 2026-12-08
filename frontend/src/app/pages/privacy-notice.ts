@@ -69,7 +69,12 @@ const UNKNOWN = 'À préciser avant l’ouverture du site aux familles';
       <li><b>Accord obligatoire :</b> vos envois sont écoutés par d'autres participants et par l'équipe ; ceux qui sont validés peuvent servir à l'assistant des familles.</li>
       <li><b>Accord facultatif :</b> servir plus tard à entraîner une intelligence artificielle. Seuls les envois validés, sans votre surnom, entrent dans les fichiers préparés pour cela.
         Vous pouvez retirer cet accord à tout moment : vos envois sortent alors de tout prochain fichier. Une intelligence artificielle déjà entraînée ne peut pas oublier ce qu'elle a appris.</li>
-      <li><b>Tout effacer :</b> bouton « Effacer tous mes envois » sur la page, depuis le même téléphone.</li></ul></div></div>
+      <li><b>Tout effacer :</b> bouton « Effacer tous mes envois » sur la page, depuis le même téléphone.</li></ul>
+      <p><b>Depuis l'assistant</b> (familles connectées) : quand vous choisissez l'éwé ou le kabyè, l'assistant vous propose de donner votre voix.
+        Rien n'est enregistré sans votre accord. Ce qui est gardé : la phrase dite, le son, la phrase écrite si vous l'ajoutez, la date de votre accord
+        et votre choix pour l'intelligence artificielle. Le son est d'abord gardé sur votre téléphone, puis envoyé à l'équipe, qui l'écoute avant tout usage ;
+        votre nom n'est jamais montré. Vous pouvez retirer chaque don dans l'assistant ; il est aussi effacé avec votre compte et figure dans la copie de vos données.
+        Aujourd'hui, aucun fichier d'entraînement n'est préparé à partir de ces dons.</p></div></div>
 
     <div class="card"><div class="card-header"><h2 class="card-title">Vos droits</h2></div><div class="notice"><ul>
       <li><b>Voir et copier</b> vos données : « Confidentialité et langue » ou « Mon compte ».</li>

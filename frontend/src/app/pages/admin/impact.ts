@@ -2,6 +2,7 @@ import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { ApiService, errorMessage } from '../../core/api.service';
 import { ImpactStats } from '../../core/models';
+import { DIMENSIONS } from '../../shared/dimensions';
 import { Icon } from '../../shared/icon';
 import { PageHeader } from '../../shared/ui';
 
@@ -42,7 +43,12 @@ export class ImpactPage {
     const d = this.data();
     if (!d) return [];
     const n = (x: number | null | undefined, unit = '') => (x === null || x === undefined ? '—' : `${x}${unit}`);
+    const dims = (d.dimensions ?? []).map((x) => ({
+      k: x.label, v: n(x.profils_concernes_pct, ' %'), pct: x.profils_concernes_pct,
+      s: `des profils ont une étape dans cette dimension · ${x.faites} étape${x.faites > 1 ? 's' : ''} faite${x.faites > 1 ? 's' : ''} sur ${x.etapes} · soutient : ${DIMENSIONS.find((y) => y.code === x.code)?.domains.join(', ').toLowerCase() ?? ''}`,
+    }));
     return [
+      ...(dims.length ? [{ title: 'Les 5 dimensions de la petite enfance', tiles: dims as Tile[] }] : []),
       { title: 'Suivi des familles', tiles: [
         { k: 'Grossesses suivies', v: n(d.profils.grossesses_suivies), s: 'profils créés pendant la grossesse' },
         { k: 'Enfants suivis', v: n(d.profils.enfants_suivis), s: 'de 0 à 6 ans' },

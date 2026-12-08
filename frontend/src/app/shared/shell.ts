@@ -12,6 +12,7 @@ import { OfflineService } from '../core/offline/offline.service';
 import { DisplaySettings } from './display-settings';
 import { Icon, Logo } from './icon';
 import { ConfirmService, Modal, ToastService } from './ui';
+import { VoiceGiftService } from '../core/assistant/voice-gift.service';
 
 export interface NavItem { label: string; /** nom court, pour la barre du bas */ short?: string; icon: string; link: string; exact?: boolean; /** affiché dans la barre du bas sur mobile */ bottom?: boolean; }
 export interface NavSection { title: string; items: NavItem[]; }
@@ -243,6 +244,8 @@ export class Shell {
   protected readonly off = inject(OfflineService);
   protected readonly load = inject(LoadState);
   private readonly confirm = inject(ConfirmService);
+  /** Démarré avec l'espace connecté : les dons de voix en attente partent au retour du réseau, sur n'importe quelle page. */
+  private readonly voiceGifts = inject(VoiceGiftService);
   protected readonly syncLink = computed(() => `${ROLE_HOME[this.role()]}/synchronisation`);
   protected readonly waiting = computed(() => this.off.pending().length + this.off.rejected().length);
   protected readonly netText = computed(() => {

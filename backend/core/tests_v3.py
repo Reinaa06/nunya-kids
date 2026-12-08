@@ -236,6 +236,12 @@ class V3Tests(APITestCase):
         self.assertTrue(r.data["donnees_fictives"])
         self.assertGreater(r.data["orientations"]["creees"], 0)
         self.assertNotIn("Ama", str(r.data))
+        # Les 5 dimensions de la petite enfance, toutes présentes, dans l'ordre
+        dims = r.data["dimensions"]
+        self.assertEqual([d["code"] for d in dims], ["SANTE", "NUTRITION", "PRESCOLAIRE", "PROTECTION", "EVEIL"])
+        sante = dims[0]
+        self.assertGreater(sante["etapes"], 0)
+        self.assertLessEqual(sante["faites"], sante["etapes"])
 
     # ------------------------------------------------------------------ B-09 USSD
     def test_ussd_menu_and_next_appointment(self):

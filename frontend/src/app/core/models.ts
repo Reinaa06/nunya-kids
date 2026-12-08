@@ -181,6 +181,11 @@ export interface AiReply { type: string; text?: string; source?: string; }
 /** Vidéo éducative pour les enfants, lue par YouTube. */
 /** Phrase de l'assistant en éwé ou en kabyè. `version` change à chaque enregistrement. */
 export interface VoicePhrase { key: string; text: string; audio: string; speaker: string; published: boolean; version: string; }
+/** Don de voix d'une famille depuis l'assistant (core/voices.py). « audio » : seulement pour l'administration. */
+export interface VoiceGift {
+  id: number; client_id: string; language: 'EWE' | 'KBP'; key: string; text: string; duration_ms: number | null;
+  status: 'NEW' | 'KEPT' | 'REJECTED'; status_label: string; training: boolean; recorded_at: string; created_at: string; audio?: string;
+}
 /** « Prêter ma voix » (core/collect.py). */
 export type CollectLanguage = 'EWE' | 'KBP';
 export interface CollectProfile { language: CollectLanguage; name: string; training: boolean; recordings: number; sentences: number; reviews: number; validated: number; }
@@ -395,6 +400,8 @@ export interface ImpactStats {
   naissances: { declarees: number; transmises_a_la_mairie: number; confirmees_par_la_mairie: number; en_attente_de_la_famille: number };
   inclusion: { taches_agents_ouvertes: number; rappels_relayes_familles_sans_smartphone: number; rappels_relayes_termines: number;
     demandes_des_familles: number; parents_langue_locale: number };
+  /** Les 5 dimensions de la petite enfance (voir shared/dimensions.ts). */
+  dimensions: { code: string; label: string; etapes: number; faites: number; profils_concernes_pct: number | null }[];
 }
 
 /** Réponse du service USSD simulé (*123#). */

@@ -1,6 +1,6 @@
 # NUNYA KIDS — Guide de l'équipe et kit de pitch
 
-Mis à jour le 7 décembre 2026 (commit `38c1bdd` pour le code). Le [README](README.md) reste la référence complète : historique des versions, variables d'environnement, comptes, limites. Ce guide sert à **comprendre vite**, **lancer sans se tromper** et **pitcher sans paniquer**.
+Mis à jour le 7 décembre 2026 (commit `38c1bdd` pour le code). Le [README](README.md) reste la référence complète : historique des versions, variables d'environnement, comptes, limites. Ce guide sert à **comprendre vite**, **lancer sans se tromper** et **présenter la finale sans paniquer**.
 
 > Toutes les données de la démo sont **fictives**. NUNYA KIDS ne pose aucun diagnostic et ne remplace ni les carnets officiels ni les professionnels.
 
@@ -8,7 +8,7 @@ Mis à jour le 7 décembre 2026 (commit `38c1bdd` pour le code). Le [README](REA
 
 - Partie A — Comprendre le projet : 1 à 6
 - Partie B — Installer, lancer, vérifier : 7 à 10
-- Partie C — Kit de pitch anti-panique : 11 à 17
+- Partie C — Kit de la finale (20 min + 10 min de questions) : 11 à 18
 
 ---
 
@@ -97,6 +97,11 @@ Navigateur (Angular 22, PWA)
   4. Administration → **Voix éwé et kabyè** → écouter puis **Publier**.
   - Accords séparés : obligatoire pour l'assistant, facultatif et retirable pour l'entraînement d'une IA. Le participant peut tout effacer.
   - Un lien d'enregistrement direct de 30 jours existe aussi, pour un traducteur choisi par l'équipe.
+- **Don de voix depuis l'assistant** (`pages/famille/voice-gift.ts`, `core/assistant/voice-gift.service.ts`, `VoiceGift` côté serveur) :
+  1. La famille touche **Éwé** ou **Kabyè** : l'assistant propose « Donnez votre voix », explique ce que cela implique et demande un accord (18 ans ou plus, usage dans l'assistant ; IA facultative). « Non merci » : plus proposé pendant la visite (bouton « Donner ma voix » toujours là).
+  2. **Le micro n'apparaît qu'après l'accord.** La famille dit une phrase de l'assistant (affichée en français) : durée affichée, 30 secondes au plus, réécoute, recommencer, phrase écrite facultative. Micro refusé ou absent : message clair et choix d'un audio du téléphone.
+  3. Le son est gardé sur le téléphone (**IndexedDB**, jamais `localStorage`), puis envoyé ; hors connexion, il part **au retour du réseau**, une seule fois (identifiant d'envoi).
+  4. Administration → **Voix éwé et kabyè** → « Dons des familles » : écouter, écarter, ou **« Préparer pour publication »** (devient l'essai de la phrase), puis **Publier** comme d'habitude. Aucun nom de famille n'est montré.
 - **Reconnaissance vocale** : celle du navigateur (Chrome, Edge, Safari ; pas Firefox). Les **cartes questions** marchent partout, sans micro.
 
 ## 6. Où trouver quoi
@@ -162,7 +167,7 @@ npm start                             # http://localhost:4200, parle à http://l
 ## 8. Vérifier avant de pousser
 
 ```bash
-cd backend  && python manage.py test core                # 187 tests, environ 7 minutes
+cd backend  && python manage.py test core                # 193 tests, environ 7 minutes
 cd frontend && npm run test:assistant                    # 31 tests
 cd frontend && npm run check:contrast                    # contrastes WCAG 2.2 AA, 4 thèmes
 cd frontend && npx ng build --configuration demo         # la démo compile
@@ -208,80 +213,125 @@ Après une mise à jour, un téléphone qui avait déjà ouvert le site peut aff
 
 ---
 
-# Partie C — Kit de pitch anti-panique
+# Partie C — Kit de la finale (20 minutes + 10 minutes de questions)
 
-## 11. Avant de monter (30 minutes avant)
+**Finale : mercredi 9 décembre 2026, à partir de 9 h.** 20 minutes de présentation, puis 10 minutes de questions-réponses. Notation sur 100 points.
+
+## 11. Ce que le jury note, et où on le montre
+
+| Critère | Points | Où (parties du § 13, étapes de démo du § 14) | Preuve à montrer |
+|---|---|---|---|
+| **A. Impact** | 30 | partie 2 ; démo 1, 2, 4, 5, 7, 9 | Les 5 dimensions et les domaines du développement (accueil, section « Les 5 dimensions ») ; choix de la structure (CMS, hôpital, clinique) ; prise en charge annoncée avec le nom ; déménagement ; indicateurs par dimension |
+| **B. Innovation** | 20 | démo 3, 4, 6, 8 | Voix humaines en éwé et kabyè (jamais de traduction automatique) ; *123# et SMS simulés ; même profil de la grossesse à la mairie ; mode avion |
+| **C. Faisabilité** | 20 | partie 4 ; démo 8 | Architecture simple, 193 + 31 tests, réglages de production, téléphone / tablette / ordinateur, faible connexion |
+| **D. Viabilité** | 20 | partie 5 | `docs/VIABILITE.md` : coûts par poste, financements **visés**, étapes, réplication, intégration, pérennité |
+| **E. Présentation** | 10 | toute la présentation | Une seule histoire, minutage tenu, réponses courtes et honnêtes |
+
+## 12. Avant de monter (30 minutes avant)
 
 - [ ] Téléphone chargé, **app installée** depuis https://nunya-kids.vercel.app (« Ajouter à l'écran d'accueil »), ouverte une fois **en ligne** pendant au moins 30 secondes.
 - [ ] Menu → **« Réinitialiser la démo »** juste avant de passer.
-- [ ] Le même lien ouvert sur l'ordinateur de secours, en navigation normale (pas privée).
-- [ ] Vidéo de secours de 2 min 30 sur le téléphone **et** sur une clé USB.
-- [ ] Ce guide imprimé, ouvert à la section 13.
-- [ ] Respirer. La démo a été testée de bout en bout ; si un écran résiste, on passe au suivant (§ 15).
+- [ ] Une vidéo gardée sur le téléphone (Univers d'éveil → « Garder sans internet »), pour la montrer en mode avion.
+- [ ] Le même lien ouvert sur l'ordinateur de secours, en navigation normale (pas privée), et sur une tablette si possible.
+- [ ] Vidéo de secours de la démo sur le téléphone **et** sur une clé USB.
+- [ ] Slides prêtes (une par partie du § 13), chronomètre visible par l'orateur.
+- [ ] Ce guide imprimé, ouvert au § 13 ; `docs/VIABILITE.md` imprimé pour les questions.
+- [ ] Respirer. La démo a été testée de bout en bout ; si un écran résiste, on passe au suivant (§ 17).
 
-## 12. Déroulé en 5 minutes
+## 13. Déroulé minuté (20 minutes)
 
-| Temps | Partie | Quoi dire (l'essentiel) |
-|---|---|---|
-| 0:00–0:30 | **Accroche** | « Au Togo, un enfant peut manquer une consultation, une activité d'éveil ou un accompagnement simplement parce que l'information est dispersée. NUNYA KIDS — *nunya*, c'est “savoir” en éwé — fait que le bon service arrive au bon moment, pour chaque enfant. » |
-| 0:30–1:30 | **Problème et solution** | « Les chiffres de l'UNICEF, profil Togo : 23 % des moins de cinq ans ont un retard de croissance, et seulement 20 % des enfants de 3 à 5 ans fréquentent un programme d'éducation de la petite enfance. » Puis : « Une seule application relie la famille, la sage-femme, le centre de santé, la mairie, le préscolaire, le service social et les agents communautaires. De la grossesse à 6 ans, même sans internet, en français, en éwé et en kabyè. » |
-| 1:30–4:00 | **Démo** (§ 13) | Une seule histoire : la famille d'Efua. |
-| 4:00–4:45 | **Viabilité et impact** | « Gratuit pour les familles. Déploiement par étapes : un district pilote, puis une région, avec la formation des agents communautaires. Partenariats visés : ministère, centres de santé, opérateurs, à valider. Données minimales, consentement, effacement à la demande, déclaration IPDCP préparée. » |
-| 4:45–5:00 | **Conclusion** | « NUNYA KIDS ne remplace personne : il relie ceux qui existent déjà, pour qu'aucun enfant ne soit oublié. Merci. » |
+Deux orateurs : **Personne 1** (problème, impact, viabilité) et **Personne 2** (démo, technique). Répartition à confirmer entre vous.
 
-Les chiffres sont affichés avec leurs sources sur la page d'accueil de l'application. Ne pas en citer d'autres.
+| Temps | Partie | Qui | L'essentiel à dire |
+|---|---|---|---|
+| 0:00–1:30 | **1. Accroche et problème** | P1 | « Au Togo, un enfant peut manquer une consultation, une activité d'éveil ou un accompagnement simplement parce que l'information est dispersée. » Les chiffres de l'accueil, **avec leur source** (UNICEF Data, profil Togo) : 23 % de retard de croissance chez les moins de cinq ans ; 20 % des enfants de 36 à 59 mois dans un programme d'éducation de la petite enfance ; 19 % des enfants de 24 à 59 mois avec au moins quatre activités de stimulation précoce. |
+| 1:30–3:30 | **2. La solution et les 5 dimensions** | P1 | « *Nunya*, c'est “savoir” en éwé. Une seule application relie la famille et 8 acteurs, de la grossesse à 6 ans. » Montrer la section **« Les 5 dimensions »** de l'accueil : santé, nutrition, éducation préscolaire, protection, éveil, chacune reliée aux domaines du développement (physique, cognitif, langage, socio-émotionnel), selon le cadre « Nurturing Care » (OMS, UNICEF, Banque mondiale). « L'application ne mesure pas le développement : elle fait que l'enfant ne manque aucun service. » |
+| 3:30–13:30 | **3. Démo** (§ 14) | P2 (P1 commente l'impact) | Une seule histoire : la famille d'Efua, puis Akouvi. |
+| 13:30–16:00 | **4. Faisabilité** | P2 | Architecture en une phrase : « Angular installable sur le téléphone, API Django, PostgreSQL, Docker. » Hors connexion en trois couches. 193 tests de l'API, 31 de l'assistant, contrastes vérifiés. Même application sur téléphone, tablette et ordinateur (montrer l'ordinateur puis le téléphone). Sécurité : accès par rôle vérifié par le serveur, journal des accès, double authentification par SMS quand un fournisseur est branché. |
+| 16:00–19:00 | **5. Viabilité et passage à l'échelle** | P1 | Gratuit pour les familles. Coûts **par poste** (hébergement, SMS, USSD, maintenance, contenus, formation), réduits par le code (SMS seulement sur demande, logiciels libres, pas de magasin d'applications). Financements **visés** : bailleurs de la petite enfance, ministères, collectivités, tarif social des opérateurs. Étapes : valider sur le terrain → pilote dans un district → évaluer avec les indicateurs déjà codés → région. Réplication sans code : structures, lieux, contenus, voix, vidéos se gèrent dans l'administration. « Rien n'est acquis : tout est à valider. » |
+| 19:00–20:00 | **6. Conclusion et demande** | P1 | « NUNYA KIDS ne remplace personne : il relie ceux qui existent déjà. Ce que nous demandons : un accompagnement pour valider sur le terrain et préparer un pilote dans un district. Le bon service, au bon moment, pour chaque enfant. Merci. » |
 
-## 13. Fil de démo (2 min 30)
+Les chiffres sont affichés avec leurs sources sur la page d'accueil de l'application. **Ne pas en citer d'autres**, ni de coût en francs CFA tant qu'il n'y a pas de devis.
 
-Une seule histoire. Se connecter avec `#/connexion?compte=…` et le mot de passe `demo1234`.
+## 14. Fil de démo (10 minutes)
 
-1. **Efua, enceinte (20 s)**
-   - Action : `efua` → tableau de bord de la grossesse → **Assistant** → carte *Rendez-vous de demain*.
-   - À dire : « Efua ne lit pas forcément ; elle touche une image et l'assistant répond. »
-2. **La sage-femme (20 s)**
-   - Action : `sagefemme` → **Demandes** → DEM-004 → **« Accepter le suivi »** → **Mes patientes** → **Planifier**.
-   - À dire : « La maman a choisi une maternité près de chez elle. La sage-femme accepte : la famille reçoit son nom, et la patiente entre dans sa liste. »
-3. **La naissance (30 s)**
-   - Action : `sante` → **Naissances** → n° **025** → déclarer et transmettre à la mairie.
-   - À dire : « Le même dossier suit l'enfant depuis la grossesse. »
-4. **La mairie (30 s)**
-   - Action : `mairie` → dossier reçu → *Confirmer l'enregistrement*.
-   - À dire : « La famille voit où en est la démarche. C'est un suivi, pas un acte officiel. »
-5. **Les langues (30 s)**
-   - Action : `akouvi` → **Assistant** → langue **Éwé**. Le message « pas encore enregistrées » apparaît : toucher **« Prêtez votre voix »**.
-   - À dire : « En éwé et en kabyè, on refuse la voix de synthèse et la traduction automatique. Ce sont des voix humaines, collectées auprès de la communauté et validées par deux personnes. La page de collecte est prête ; les premiers enregistrements sont la prochaine étape. »
-6. **Sans internet (30 s)**
-   - Action : **« Simuler hors connexion »** (ou mode avion) → **Agenda** → *Je serai présent·e* → le compteur affiche 1 → **« Rétablir la connexion »** → l'action part, une seule fois.
-7. **Pour finir (10 s)**
-   - Action : **Téléphone simple (*123#)** chez `akouvi`, ou `admin` → **Indicateurs d'impact**.
-   - À dire : « Les indicateurs sont calculés sur des données fictives. »
+Se connecter avec `#/connexion?compte=…` et le mot de passe `demo1234`. Chaque étape dit quel critère elle sert.
 
-**Si le temps manque :** supprimer l'étape 4, puis la 2 ; jamais les étapes 5 et 6.
+1. **Où Efua est suivie (1 min 30 · A)**
+   - Action : `efua` → tableau de bord de la grossesse → Menu → **« Mon quartier et mon suivi »** : son quartier, sa structure de suivi et la sage-femme qui la suit, puis la liste des maternités proches (CMS, hôpital, clinique).
+   - À dire : « La famille voit qui la suit. Une maman sans suivi choisit ici une structure près de chez elle, ou indique celle qui la suit déjà. Seulement le quartier et la commune, jamais d'adresse. »
+2. **La sage-femme accepte une nouvelle maman (1 min 30 · A)**
+   - Action : `sagefemme` → **Demandes** → DEM-004 (une autre maman fictive, enfant n° 027, qui a choisi cette maternité) → **« Accepter le suivi »** → **Mes patientes** : la nouvelle patiente apparaît → **Planifier** une consultation prénatale.
+   - À dire : « Seule une sage-femme peut accepter un suivi. La famille reçoit aussitôt un message avec son nom, et le rendez-vous arrive dans son agenda avec un rappel discret. »
+3. **L'assistant, sans savoir lire (1 min · B)**
+   - Action : `efua` → **Assistant** → carte *Rendez-vous de demain*.
+   - À dire : « Elle touche une image, l'assistant répond. Au moindre signe d'alerte, il renvoie au centre de santé : aucun diagnostic. »
+4. **La naissance, puis la mairie (1 min 30 · A, B)**
+   - Action : `sante` → **Naissances** → n° **025** → déclarer et transmettre. Puis `mairie` → dossier reçu → *Confirmer l'enregistrement*.
+   - À dire : « Le même dossier suit l'enfant depuis la grossesse. La famille voit où en est la démarche. C'est un suivi, pas un acte officiel. »
+5. **Protection et préscolaire : l'orientation suivie (1 min 30 · A)**
+   - Action : `sante` → orientation de l'enfant **014** vers le *Service social* (consentement du parent vérifié) → `social` → *Accuser réception* → *Confirmer la prise en charge*. Retour `akouvi` → **Orientations** ou **Messages** : « … est prise en charge par … » avec le nom.
+   - À dire : « Le professionnel voit “Enfant n° 014 · 14 mois”, jamais le dossier. Ce n'est pas un signalement officiel. »
+   - Si le temps le permet : `akouvi` → **Préscolaire** → demande d'inscription.
+6. **Les langues (1 min · B)**
+   - Action : `akouvi` → **Assistant** → langue **Éwé** → message « pas encore enregistrées » → **« Prêtez votre voix »**.
+   - À dire : « Pas de voix de synthèse ni de traduction automatique en éwé et en kabyè : des voix humaines, collectées et écoutées avant publication. Le mécanisme est prêt ; les enregistrements sont la prochaine étape. »
+7. **Déménagement (45 s · A)**
+   - Action : `akouvi` → Menu → **Mon quartier et mon suivi** → **Signaler un déménagement**.
+   - À dire : « Les services qui suivent l'enfant sont prévenus et décident du relais. »
+8. **Sans internet et sans smartphone (1 min · B, C)**
+   - Action : **mode avion** (ou « Simuler hors connexion ») → **Agenda** → *Je serai présent·e* → le compteur affiche 1 → **Univers d'éveil** : la vidéo gardée se lit → réseau rétabli → l'action part, une seule fois. Puis **Téléphone simple (*123#)**.
+   - À dire : « *123# et SMS sont simulés : aucun opérateur n'est branché. Les agents communautaires relaient les rappels de vive voix. »
+9. **L'impact, par dimension (15 s · A)**
+   - Action : `admin` → **Indicateurs d'impact** → « Les 5 dimensions de la petite enfance ».
+   - À dire : « Ce sont les indicateurs du pilote, calculés ici sur des données fictives : pas des résultats. »
 
-Ne pas faire « Signaler un déménagement » avec `efua` avant l'étape 3 : la démo reste cohérente, mais l'histoire se complique. Pour le montrer, utiliser `akouvi` (Menu → **Mon quartier et mon suivi**).
+**Si le temps manque :** raccourcir l'étape 5 (sans le préscolaire), puis supprimer la 7 ; ne jamais supprimer les étapes 1, 2, 6 et 8.
 
-## 14. Questions probables du jury, réponses courtes
+Ne pas faire « Signaler un déménagement » avec `efua` : l'histoire se complique. Le montrer avec `akouvi`.
 
-| Question | Réponse (15 secondes) |
+## 15. Les 10 minutes de questions
+
+- **Qui répond :** Personne 1 pour l'impact, les partenaires, le financement, les données ; Personne 2 pour la technique, le hors connexion, la sécurité, les langues. L'autre complète en une phrase au plus.
+- **Format :** 15 à 30 secondes par réponse, puis se taire. Le jury doit pouvoir poser 8 à 10 questions.
+- **Montrer plutôt que dire** quand c'est possible : mode avion, *123#, page « Structures et lieux », `docs/VIABILITE.md`.
+
+| Question | Réponse courte |
 |---|---|
 | Les données sont-elles réelles ? | « Non. Toute la démo est fictive. Aucune donnée réelle d'enfant n'est collectée. » |
-| Et la confidentialité des enfants ? | « Minimum de données : prénom et date de naissance. Un professionnel voit “Enfant n° 014 · 14 mois”, jamais le dossier. Accès par rôle vérifié par le serveur, journal des accès, consentement retirable, export et effacement. » |
-| L'IA donne-t-elle des conseils médicaux ? | « Non. L'assistant répond avec des phrases fixes tirées de l'application. Au moindre signe d'alerte, il renvoie au centre de santé. L'IA générative est optionnelle, en mode serveur seulement, et désactivée par défaut. » |
-| Vos voix éwé et kabyè sont-elles prêtes ? | « Le mécanisme oui, les enregistrements pas encore. Nous refusons la traduction automatique : nous collectons des voix humaines, validées par la communauté, puis écoutées par l'équipe avant publication. » |
+| En quoi touchez-vous les 5 dimensions ? | « Chaque étape du parcours relève d'une dimension : santé, nutrition, préscolaire, protection, éveil. Les indicateurs sont suivis par dimension. Le lien avec le développement physique, cognitif, langagier et socio-émotionnel suit le cadre Nurturing Care ; nous ne mesurons pas le développement de l'enfant. » |
+| Et la confidentialité des enfants ? | « Minimum de données : prénom et date de naissance. Un professionnel voit “Enfant n° 014 · 14 mois”, jamais le dossier. Accès par rôle vérifié par le serveur, journal des accès, consentement retirable, export et effacement. Dossier IPDCP préparé. » |
+| L'IA donne-t-elle des conseils médicaux ? | « Non. L'assistant répond avec des phrases fixes tirées de l'application. Au moindre signe d'alerte, il renvoie au centre de santé. L'IA générative est facultative, côté serveur, avec l'accord du parent. » |
+| Vos voix éwé et kabyè sont-elles prêtes ? | « Le mécanisme oui, les enregistrements pas encore. Nous refusons la traduction automatique : voix humaines, écoutées avant publication. » |
 | Et les familles sans smartphone ? | « Un service *123#, simulé ici, et les agents communautaires qui relaient les rappels de vive voix. Un service essentiel ne dépend jamais de l'application. » |
-| Comment savoir qui suit l'enfant ? | « La famille choisit sa structure près de son quartier, ou l'indique. Dès qu'une sage-femme ou un service prend la démarche en charge, la famille reçoit un message avec son nom. Si elle déménage, les services sont prévenus et décident du relais. » |
-| Vous localisez les familles ? | « Seulement le quartier et la commune, jamais d'adresse précise, et seuls les services qui suivent l'enfant les voient. Les communes de la démo sont fictives. » |
-| Ça marche vraiment sans internet ? | « Oui : je peux vous le montrer en mode avion. Les actions attendent sur le téléphone et partent une seule fois au retour du réseau. » |
-| Avez-vous des partenaires ? | « Ils sont visés, pas encore acquis : centres de santé, mairies, opérateurs. Aucun accès à un système sans accord formel. Nous commençons par un pilote limité. » |
-| Combien ça coûte, qui paie ? | « Gratuit pour les familles. Les coûts : hébergement, SMS, maintenance. Le financement visé : public et bailleurs, à préciser dans notre document de viabilité. » |
+| Comment la famille sait-elle qui la suit ? | « Elle choisit sa structure près de son quartier, CMS, hôpital ou clinique. Dès qu'une sage-femme ou un service la prend en charge, elle reçoit un message avec son nom. Si elle déménage, les services sont prévenus. » |
+| Vous localisez les familles ? | « Seulement le quartier et la commune, jamais d'adresse précise, et seuls les services qui suivent l'enfant les voient. Les lieux de la démo sont fictifs. » |
+| Ça marche vraiment sans internet ? | « Oui, je vous le montre en mode avion. Les actions attendent sur le téléphone et partent une seule fois au retour du réseau. » |
+| Avez-vous des partenaires ? | « Ils sont visés, pas encore acquis : centres de santé, mairies, ministères, opérateurs. Aucun accès à un système sans accord formel. Nous commençons par un pilote limité. » |
+| Combien ça coûte, qui paie ? | « Gratuit pour les familles. Les postes : hébergement, SMS, USSD, maintenance, contenus, formation ; nous attendons des devis avant de citer un montant. Financement visé : bailleurs, puis budget public. » |
+| Comment passer à l'échelle ? | « Valider sur le terrain, un district pilote, évaluer avec les indicateurs déjà codés, puis une région. Structures, lieux, contenus, voix et vidéos se gèrent sans toucher au code. » |
+| Qui maintiendra l'outil après le concours ? | « Code ouvert, documenté, testé, déployable en une commande. Le plan prévoit une reprise par une équipe désignée avec le porteur institutionnel, à organiser. » |
 | Pourquoi pas WhatsApp ou un carnet papier ? | « Nous ne remplaçons pas le carnet : nous relions les services entre eux, avec des rappels, des orientations suivies et une traçabilité que ni le papier ni une messagerie n'offrent. » |
-| Est-ce solide techniquement ? | « Angular et Django, 187 tests automatiques de l'API et 31 de l'assistant, contrastes d'accessibilité vérifiés, réglages de production et Docker. » |
+| Est-ce solide techniquement ? | « Angular et Django, 193 tests automatiques de l'API et 31 de l'assistant, contrastes d'accessibilité vérifiés, réglages de production et Docker. » |
 | Qui valide les contenus de santé ? | « Des professionnels de santé, avant tout pilote. Les contenus actuels sont des textes de démonstration, et l'app le dit. » |
 | Et la mairie, c'est officiel ? | « Non. C'est le suivi de la démarche. L'acte d'état civil reste celui de la mairie. » |
 
-**Question inconnue ?** « Bonne question. Ce point sera précisé pendant le pilote, avec les professionnels concernés. » Ne jamais inventer un chiffre, une date ou un partenaire.
+**Question inconnue ?** « Bonne question. Ce point sera précisé pendant la validation sur le terrain, avec les professionnels concernés. » Ne jamais inventer un chiffre, une date ou un partenaire.
 
-## 15. Si quelque chose casse
+## 16. Les mots justes
+
+| Dire | Éviter |
+|---|---|
+| « visé », « à valider », « prévu pour le pilote » | « partenaire », « signé », « déjà déployé » |
+| « données fictives » | « nos utilisateurs », « nos familles » |
+| « suivi de la démarche à la mairie » | « acte de naissance délivré » |
+| « renvoie vers le centre de santé » | « diagnostique », « conseille un traitement » |
+| « soutient le développement » | « mesure », « évalue » le développement |
+| « voix humaines, à enregistrer » | « l'app parle éwé » (pas encore vrai) |
+| « simulé » (SMS, USSD) | « envoyé par SMS » |
+| « coût à chiffrer sur devis » | un montant sans source |
+
+## 17. Si quelque chose casse
 
 | Problème | Réflexe |
 |---|---|
@@ -292,19 +342,9 @@ Ne pas faire « Signaler un déménagement » avec `efua` avant l'étape 3 : la 
 | L'ancienne version s'affiche | Recharger la page (une mise à jour attend). |
 | Le micro ne répond pas | Utiliser les **cartes questions** : « C'est fait pour ça, elles marchent partout. » |
 | Projecteur ou téléphone en panne | Lancer la vidéo de secours, commenter en direct. |
-| Trou de mémoire | Revenir à la phrase clé : « le bon service, au bon moment, pour chaque enfant », puis reprendre au tableau du § 12. |
+| En retard sur le minutage | Appliquer la règle « si le temps manque » du § 14 ; ne jamais rogner la viabilité (§ 13, partie 5). |
+| Trou de mémoire | Revenir à la phrase clé : « le bon service, au bon moment, pour chaque enfant », puis reprendre au tableau du § 13. |
 
-## 16. Les mots justes
+## 18. Antisèche d'une ligne
 
-| Dire | Éviter |
-|---|---|
-| « visé », « à valider », « prévu pour le pilote » | « partenaire », « signé », « déjà déployé » |
-| « données fictives » | « nos utilisateurs », « nos familles » |
-| « suivi de la démarche à la mairie » | « acte de naissance délivré » |
-| « renvoie vers le centre de santé » | « diagnostique », « conseille un traitement » |
-| « voix humaines, à enregistrer » | « l'app parle éwé » (pas encore vrai) |
-| « simulé » (SMS, USSD) | « envoyé par SMS » |
-
-## 17. Antisèche d'une ligne
-
-**Problème** dispersé → **un parcours relié de 0 à 6 ans** → **démo : Efua, sage-femme, naissance, mairie, éwé, mode avion** → **fictif, sans diagnostic, partenariats visés** → « le bon service, au bon moment, pour chaque enfant ».
+**Problème** dispersé → **5 dimensions, un parcours relié de la grossesse à 6 ans** → **démo : Efua choisit sa structure, la sage-femme accepte, naissance, mairie, orientation suivie, éwé, déménagement, mode avion, *123#, impact par dimension** → **technique testée** → **viabilité par étapes, partenaires visés** → « le bon service, au bon moment, pour chaque enfant ».

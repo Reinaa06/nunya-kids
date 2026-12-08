@@ -4,7 +4,7 @@ import { environment } from '../../environments/environment';
 import {
   AiReply, CollectAdmin, CollectLanguage, CollectProfile, CollectReviewItem, CollectSentence, CollectStats,
   AccessLog, BirthRecord, ImpactStats, UssdReply, Child, CommunityTask, Content, Conversation, JourneyPhase, Message, ParentDashboard, ProDashboard,
-  Referral, Reminder, RequestKind, ServiceRequest, Step, Structure, User, PrivacyInfo, Video, VoicePhrase, Localities, Patient,
+  Referral, Reminder, RequestKind, ServiceRequest, Step, Structure, User, PrivacyInfo, Video, VoicePhrase, VoiceGift, Localities, Patient,
 } from './models';
 
 type Params = Record<string, string | number | boolean | undefined | null>;
@@ -97,6 +97,16 @@ export class ApiService {
   voiceLink(language: string) { return this.http.post<{ token: string }>(`${this.base}/admin/voices/link/`, { language }); }
   publishVoices(language: string, versions: Record<string, string>) {
     return this.http.post<{ published: number }>(`${this.base}/admin/voices/publish/`, { language, versions });
+  }
+  /** Don de voix depuis l'assistant (core/voices.py) ; l'identifiant d'envoi rend le rejeu sans doublon. */
+  giveVoice(body: { client_id: string; language: string; key: string; text: string; audio: string; duration_ms: number;
+    adult: boolean; consent: boolean; training: boolean; recorded_at: string }) {
+    return this.http.post<VoiceGift>(`${this.base}/voices/gifts/`, body, { headers: new HttpHeaders({ 'X-Client-Id': body.client_id }) });
+  }
+  deleteVoiceGift(id: number) { return this.http.delete<void>(`${this.base}/voices/gifts/${id}/`); }
+  adminVoiceGifts(language: string) { return this.get<VoiceGift[]>('admin/voice-gifts/', { language }); }
+  adminVoiceGift(id: number, action: 'keep' | 'reject' | 'use' | 'delete', audio?: string) {
+    return this.http.post<VoiceGift | { key: string } | null>(`${this.base}/admin/voice-gifts/${id}/${action}/`, audio ? { audio } : {});
   }
   deleteVoice(language: string, key: string) { return this.http.post<void>(`${this.base}/admin/voices/delete/`, { language, key }); }
   // « Prêter ma voix » : sans compte, le code secret du navigateur désigne le participant

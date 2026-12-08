@@ -6,7 +6,7 @@ NUNYA KIDS coordonne le parcours de l'enfant de la grossesse à l'entrée au pri
 DÉMO : https://nunya-kids.vercel.app (mot de passe : demo1234)
 
 DÉPOSÉ
-- Code source (.zip) : Angular 22 (PWA hors connexion, mobile d'abord) + API Django 5.2 / Django REST Framework / PostgreSQL. 187 tests automatisés de l'API, 31 tests de l'assistant, contrôle automatique des contrastes (WCAG 2.2 AA).
+- Code source (.zip) : Angular 22 (PWA hors connexion, mobile d'abord) + API Django 5.2 / Django REST Framework / PostgreSQL. 193 tests automatisés de l'API, 31 tests de l'assistant, contrôle automatique des contrastes (WCAG 2.2 AA).
 - Démo en ligne (lien ci-dessus), sans serveur, avec les mêmes règles que l'API ; installable et utilisable en mode avion.
 - README et GUIDE_EQUIPE_ET_PITCH.md : installation, comptes de test, scénario de 5 minutes, limites. Dossier docs : plan de travail, phrases de l'assistant à traduire.
 

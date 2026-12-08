@@ -506,6 +506,36 @@ class Recording(models.Model):
         constraints = [models.UniqueConstraint(fields=["contributor", "sentence"], name="une_lecture_par_phrase")]
 
 
+class VoiceGift(models.Model):
+    """Voix donnée depuis l'assistant par un parent connecté : une phrase de l'assistant, dite dans sa langue.
+
+    Enregistrée seulement après un accord explicite. Écoutée par l'administration avant tout usage : jamais
+    publiée telle quelle (core/voices.py). Effacée avec le compte."""
+    class Status(models.TextChoices):
+        NEW = "NEW", "À écouter"
+        KEPT = "KEPT", "Retenue"
+        REJECTED = "REJECTED", "Écartée"
+
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="voice_gifts")
+    # Identifiant créé par le téléphone : un envoi rejoué après une coupure ne crée jamais de doublon.
+    client_id = models.CharField(max_length=64)
+    language = models.CharField(max_length=3, choices=LANGUAGES)
+    key = models.CharField("phrase de l'assistant", max_length=40)
+    text = models.CharField("phrase écrite dans la langue (facultative)", max_length=400, blank=True)
+    audio = models.BinaryField(default=bytes)
+    mime = models.CharField(max_length=20)
+    duration_ms = models.PositiveIntegerField(null=True, blank=True)
+    consented_at = models.DateTimeField()
+    consent_training = models.BooleanField(default=False)
+    status = models.CharField(max_length=10, choices=Status.choices, default=Status.NEW)
+    recorded_at = models.DateTimeField()
+    created_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        ordering = ["-created_at"]
+        constraints = [models.UniqueConstraint(fields=["user", "client_id"], name="un_don_par_envoi")]
+
+
 class Review(models.Model):
     """Avis d'un participant sur l'enregistrement ou la phrase d'un autre : une seule fois par élément."""
     contributor = models.ForeignKey(Contributor, on_delete=models.CASCADE, related_name="reviews")

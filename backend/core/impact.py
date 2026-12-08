@@ -14,7 +14,8 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from .family import reminders_of
-from .models import (BirthRecord, Child, CommunityTask, JourneyStep, Referral, Reminder, Role, ServiceRequest, User)
+from .models import (BirthRecord, Category, Child, CommunityTask, JourneyStep, Referral, Reminder, Role, ServiceRequest,
+                     Structure, User)
 from .sms import normalize_phone
 from .ussd import reply
 
@@ -23,6 +24,43 @@ USSD_CODE = "*123#"
 
 def _pct(part, total):
     return round(100 * part / total) if total else None
+
+
+K = Structure.Kind
+# Les 5 dimensions de la petite enfance (même correspondance : frontend/src/app/shared/dimensions.ts).
+# Une étape compte pour une dimension par sa catégorie ; une orientation, par le type de la structure qui la reçoit.
+DIMENSIONS = [
+    ("SANTE", "Santé", {Category.CONSULTATION, Category.VACCINATION, Category.PRENATAL, Category.NAISSANCE},
+     {K.SANTE, K.MATERNITE}),
+    ("NUTRITION", "Nutrition", {Category.NUTRITION}, {K.NUTRITION}),
+    ("PRESCOLAIRE", "Éducation préscolaire", {Category.PRESCOLAIRE}, {K.PRESCOLAIRE, K.CRECHE}),
+    ("PROTECTION", "Protection", {Category.ETAT_CIVIL, Category.SOCIAL}, {K.SOCIAL, K.MAIRIE}),
+    ("EVEIL", "Éveil", {Category.EVEIL}, {K.EVEIL}),
+]
+
+
+def dimension_of(step):
+    """Code de la dimension d'une étape du parcours, ou None (profil, orientation vers un relais…)."""
+    kind = step.referral.to_structure.kind if step.referral_id else None
+    for code, _label, categories, kinds in DIMENSIONS:
+        if step.category in categories or kind in kinds:
+            return code
+    return None
+
+
+def _dimensions(children):
+    """Couverture des 5 dimensions : étapes prévues ou faites, et part des profils concernés (aucune donnée nominative)."""
+    stats = {code: {"etapes": 0, "faites": 0, "enfants": set()} for code, *_ in DIMENSIONS}
+    steps = JourneyStep.objects.exclude(status=JourneyStep.Status.CANCELLED).select_related("referral__to_structure")
+    for s in steps:
+        code = dimension_of(s)
+        if code:
+            stats[code]["etapes"] += 1
+            stats[code]["faites"] += s.status == JourneyStep.Status.DONE
+            stats[code]["enfants"].add(s.child_id)
+    total = children.count()
+    return [{"code": code, "label": label, "etapes": stats[code]["etapes"], "faites": stats[code]["faites"],
+             "profils_concernes_pct": _pct(len(stats[code]["enfants"]), total)} for code, label, *_ in DIMENSIONS]
 
 
 class ImpactView(APIView):
@@ -85,6 +123,7 @@ class ImpactView(APIView):
                 "demandes_des_familles": ServiceRequest.objects.count(),
                 "parents_langue_locale": User.objects.filter(role=Role.PARENT, preferred_language__in=["EWE", "KBP"]).count(),
             },
+            "dimensions": _dimensions(children),
         }
         return Response(data)
 

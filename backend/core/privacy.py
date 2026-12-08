@@ -125,6 +125,9 @@ class ExportAccountView(APIView):
             "appareils": [{"appareil": d.device, "derniere_utilisation": d.last_used_at} for d in user.device_sessions.all()],
             "profils": [export_child(c, request) for c in user.children.all()],
             "profils_suivis_avec_l_autre_parent": [c.code for c in user.shared_children.all()],
+            "dons_de_voix": [{"langue": g.get_language_display(), "phrase": g.key, "texte": g.text, "etat": g.get_status_display(),
+                              "accord_entrainement_ia": g.consent_training, "date": g.created_at}
+                             for g in user.voice_gifts.defer("audio")],
             "autres_demandes": ServiceRequestSerializer(user.service_requests.filter(own), many=True, context=ctx).data,
             "autres_conversations": _conversations(convs, ctx),
             "activite": [{"date": x.created_at, "action": f"{x.action_label} : {x.resource_label}"}

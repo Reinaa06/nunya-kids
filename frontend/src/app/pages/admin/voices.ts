@@ -1,7 +1,9 @@
+import { DecimalPipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { ApiService, errorMessage } from '../../core/api.service';
 import { PHRASES } from '../../core/assistant/local-voice';
-import { VoicePhrase } from '../../core/models';
+import { VoiceGift, VoicePhrase } from '../../core/models';
+import { VoiceGiftService } from '../../core/assistant/voice-gift.service';
 import { environment } from '../../../environments/environment';
 import { Icon } from '../../shared/icon';
 import { ConfirmService, PageHeader, ToastService } from '../../shared/ui';
@@ -11,16 +13,36 @@ const LANGS = [{ v: 'EWE', l: 'Éwé' }, { v: 'KBP', l: 'Kabyè' }] as const;
 /** Voix en éwé et en kabyè : envoyer le lien d'enregistrement, écouter, puis publier. */
 @Component({
   selector: 'nk-admin-voices',
-  imports: [Icon, PageHeader],
+  imports: [Icon, PageHeader, DecimalPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styles: `.v{display:flex;flex-direction:column;gap:8px;padding:14px 20px;border-top:1px solid var(--border)} .v p{margin:0} .v audio{width:100%;max-width:420px;height:40px}
-    .link-box{display:flex;flex-direction:column;gap:10px;padding:18px 20px} .link-box p{margin:0} .link-box input{width:100%}`,
+    .link-box{display:flex;flex-direction:column;gap:10px;padding:18px 20px} .link-box p{margin:0} .link-box input{width:100%}
+    .card-intro{margin:0;padding:12px 20px 0}`,
   template: `
   <nk-page-header title="Voix éwé et kabyè" subtitle="Les phrases de l'assistant, traduites et dites par des personnes qui parlent la langue" />
   <div class="filters" role="group" aria-label="Langue">
     @for (l of langs; track l.v) { <button class="chip" [class.sel]="lang() === l.v" [attr.aria-pressed]="lang() === l.v" (click)="open(l.v)">{{ l.l }}</button> }
   </div>
   @if (error()) { <div class="form-error" role="alert">{{ error() }}</div> }
+  <div class="card">
+    <div class="card-header"><span class="card-title grow">Dons des familles en {{ label().toLowerCase() }} · {{ giftsNew() }} à écouter</span>
+      <button class="btn btn-secondary btn-sm" (click)="loadGifts(lang())"><nk-icon name="sync" [size]="14" /> Actualiser</button></div>
+    <p class="small muted card-intro">Voix données depuis l'assistant, après l'accord de la famille. Aucun nom n'est montré.
+      Écoutez avec une personne qui parle {{ label().toLowerCase() }} ; « Préparer pour publication » en fait l'essai de la phrase, à publier plus bas.</p>
+    @for (g of gifts(); track g.id) {
+      <div class="v">
+        <div class="row"><b class="grow">{{ french[g.key] }}</b>
+          <span class="badge" [class.badge-warn]="g.status === 'NEW'" [class.badge-success]="g.status === 'KEPT'" [class.badge-neutral]="g.status === 'REJECTED'">{{ g.status_label }}</span></div>
+        @if (g.text) { <p>{{ g.text }}</p> }
+        @if (sounds()[g.id]; as src) { <audio controls preload="none" [src]="src" [attr.aria-label]="'Écouter le don : ' + french[g.key]"></audio> }
+        @else { <p class="small muted">Le son n'est pas disponible sur cet appareil.</p> }
+        <div class="row"><span class="small muted grow">{{ g.duration_ms ? (g.duration_ms / 1000 | number: '1.0-0') + ' s · ' : '' }}{{ g.training ? 'accord pour l’entraînement d’une IA' : 'sans accord pour l’entraînement d’une IA' }}</span>
+          <button class="btn btn-ghost btn-sm" (click)="giftAction(g, 'delete')"><nk-icon name="trash" [size]="14" /> Supprimer</button>
+          @if (g.status !== 'REJECTED') { <button class="btn btn-secondary btn-sm" (click)="giftAction(g, 'reject')">Écarter</button> }
+          @if (g.status !== 'REJECTED') { <button class="btn btn-primary btn-sm" (click)="giftAction(g, 'use')">Préparer pour publication</button> }</div>
+      </div>
+    } @empty { <p class="card-pad muted">Aucun don pour le moment.</p> }
+  </div>
   @if (link()) {
     <div class="card"><div class="link-box">
       <b>Lien d'enregistrement en {{ label().toLowerCase() }}</b>
@@ -73,11 +95,51 @@ export class AdminVoicesPage {
   protected readonly drafts = computed(() => this.phrases().filter((p) => !p.published));
   protected readonly online = computed(() => this.phrases().length - this.drafts().length);
 
+  private readonly local$ = inject(VoiceGiftService);
+  protected readonly gifts = signal<VoiceGift[]>([]);
+  protected readonly sounds = signal<Record<number, string>>({});
+  protected readonly giftsNew = computed(() => this.gifts().filter((g) => g.status === 'NEW').length);
+
   constructor() { this.open('EWE'); }
 
+  /** Dons des familles. En démonstration, le son est dans ce navigateur (« local:… »). */
+  protected loadGifts(lang: string) {
+    this.api.adminVoiceGifts(lang).subscribe({
+      next: async (list) => {
+        if (lang !== this.lang()) return;
+        this.gifts.set(list);
+        const urls: Record<number, string> = {};
+        for (const g of list) {
+          const a = g.audio ?? '';
+          const url = a.startsWith('local:') ? await this.local$.soundUrl(a.slice(6)) : a ? this.api.voiceUrl(a) : null;
+          if (url) urls[g.id] = url;
+        }
+        Object.values(this.sounds()).filter((u) => u.startsWith('blob:')).forEach((u) => URL.revokeObjectURL(u));
+        this.sounds.set(urls);
+      },
+      error: (e) => this.error.set(errorMessage(e)),
+    });
+  }
+
+  protected async giftAction(g: VoiceGift, action: 'keep' | 'reject' | 'use' | 'delete') {
+    const lang = this.lang();
+    if (action === 'delete' && !await this.confirm.ask('Supprimer ce don de voix ? Il sera effacé pour de bon.', 'Supprimer')) return;
+    if (action === 'use' && !await this.confirm.ask(`Une personne qui parle ${this.label().toLowerCase()} a-t-elle écouté ce don ? Il deviendra l'essai de cette phrase ; il n'arrivera chez les familles qu'après « Publier ».`, 'Oui, préparer', false)) return;
+    const audio = action === 'use' && g.audio?.startsWith('local:') ? await this.local$.soundDataUrl(g.audio.slice(6)) ?? undefined : undefined;
+    this.api.adminVoiceGift(g.id, action, audio).subscribe({
+      next: () => {
+        this.toast.ok({ keep: 'Don retenu.', reject: 'Don écarté.', use: 'Essai prêt : écoutez-le puis publiez-le plus bas.', delete: 'Don supprimé.' }[action]);
+        this.loadGifts(lang);
+        if (action === 'use') this.open(lang);
+      },
+      error: (e) => this.toast.error(errorMessage(e)),
+    });
+  }
+
   protected open(lang: string) {
-    if (lang !== this.lang()) { this.link.set(''); this.phrases.set([]); }
+    if (lang !== this.lang()) { this.link.set(''); this.phrases.set([]); this.gifts.set([]); this.sounds.set({}); }
     this.lang.set(lang);
+    this.loadGifts(lang);
     this.error.set('');
     const fail = (e: unknown) => { if (lang === this.lang()) this.error.set(errorMessage(e)); };
     this.api.voiceLink(lang).subscribe({

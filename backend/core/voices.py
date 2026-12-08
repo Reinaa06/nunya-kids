@@ -2,19 +2,25 @@
 
 L'administration crée un lien par langue ; la personne l'ouvre sans compte et enregistre. Chaque envoi reste un essai
 jusqu'à ce que l'administration le publie : seules les phrases publiées arrivent chez les familles.
+
+Un parent peut aussi donner sa voix depuis l'assistant, quand il choisit l'éwé ou le kabyè (VoiceGift) : après son
+accord explicite, il dit une phrase de l'assistant ; l'administration l'écoute, puis peut en faire un essai à publier.
 """
 import base64
 import re
+from datetime import timedelta
 
 from django.core import signing
-from django.db import transaction
+from django.db import IntegrityError, transaction
 from django.http import Http404, HttpResponse
+from django.utils import timezone
+from django.utils.dateparse import parse_datetime
 from rest_framework import permissions
-from rest_framework.exceptions import NotFound, ValidationError
+from rest_framework.exceptions import NotFound, PermissionDenied, ValidationError
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from .models import Voice
+from .models import Role, Voice, VoiceGift
 from .services import log_access
 from .views import IsAdminRole
 
@@ -168,4 +174,135 @@ class AdminVoicesView(APIView):
             Voice.objects.filter(language=language, key=key).delete()
             log_access(request.user, "delete", "voice", f"{language} {key}")
             return Response(status=204)
+        raise Http404
+
+
+# --------------------------------------------------------------------------- dons de voix depuis l'assistant
+GIFT_SALT = "nunya.voice.gift"
+GIFTS_PER_DAY = 40
+CLIENT_ID = re.compile(r"[A-Za-z0-9_-]{8,64}")
+
+
+def gift_data(gift, admin=False) -> dict:
+    data = {"id": gift.pk, "client_id": gift.client_id, "language": gift.language, "key": gift.key, "text": gift.text,
+            "duration_ms": gift.duration_ms, "status": gift.status, "status_label": gift.get_status_display(),
+            "training": gift.consent_training, "recorded_at": gift.recorded_at, "created_at": gift.created_at}
+    if admin:  # adresse signée : le lecteur audio n'envoie pas de jeton. Jamais le nom de la famille.
+        data["audio"] = f"voices/gifts/audio/{signing.Signer(salt=GIFT_SALT).sign(str(gift.pk))}/"
+    return data
+
+
+def _parent(request):
+    if request.user.role != Role.PARENT:
+        raise PermissionDenied("Le don de voix depuis l'assistant est réservé aux familles.")
+    return request.user
+
+
+class VoiceGiftsView(APIView):
+    """Un parent donne sa voix, après un accord explicite. Le même envoi rejoué (client_id) n'est enregistré qu'une fois."""
+
+    def get(self, request):
+        return Response([gift_data(g) for g in _parent(request).voice_gifts.defer("audio")])
+
+    def post(self, request):
+        user, data = _parent(request), request.data
+        client_id = data.get("client_id")
+        if not isinstance(client_id, str) or not CLIENT_ID.fullmatch(client_id):
+            raise ValidationError({"client_id": "Identifiant d'envoi invalide."})
+        found = user.voice_gifts.filter(client_id=client_id).defer("audio").first()
+        if found:
+            return Response(gift_data(found))
+        if data.get("adult") is not True:
+            raise ValidationError({"adult": "Le don de voix est réservé aux personnes de 18 ans ou plus."})
+        if data.get("consent") is not True:
+            raise ValidationError({"consent": "Votre accord est nécessaire pour donner votre voix."})
+        language = check_language(data.get("language"))
+        key = data.get("key")
+        if not isinstance(key, str) or key not in KEYS:
+            raise ValidationError({"key": "Phrase inconnue."})
+        text = data.get("text") or ""
+        if not isinstance(text, str) or len(text) > 400:
+            raise ValidationError({"text": "Texte trop long."})
+        duration = data.get("duration_ms")
+        duration = duration if isinstance(duration, int) and 0 < duration <= 120_000 else None
+        mime, audio = read_sound(data.get("audio"))
+        now = timezone.now()
+        recorded = parse_datetime(str(data.get("recorded_at") or "")) or now
+        if timezone.is_naive(recorded):
+            recorded = timezone.make_aware(recorded)
+        if user.voice_gifts.filter(created_at__gte=now - timedelta(days=1)).count() >= GIFTS_PER_DAY:
+            raise ValidationError("Merci ! Vous avez déjà donné beaucoup de phrases aujourd'hui. Revenez demain.")
+        try:
+            with transaction.atomic():
+                gift = VoiceGift.objects.create(
+                    user=user, client_id=client_id, language=language, key=key, text=" ".join(text.split()), audio=audio,
+                    mime=mime, duration_ms=duration, consented_at=now, consent_training=data.get("training") is True,
+                    recorded_at=min(recorded, now))
+        except IntegrityError:  # le même envoi est arrivé deux fois en même temps
+            return Response(gift_data(user.voice_gifts.defer("audio").get(client_id=client_id)))
+        log_access(user, "create", "voice", f"don {language} {key}")
+        return Response(gift_data(gift), status=201)
+
+
+class VoiceGiftView(APIView):
+    """Le parent retire un don : il est effacé tout de suite."""
+
+    def delete(self, request, pk):
+        deleted, _ = _parent(request).voice_gifts.filter(pk=pk).delete()
+        if not deleted:
+            raise NotFound()
+        return Response(status=204)
+
+
+class VoiceGiftAudioView(APIView):
+    authentication_classes = []
+    permission_classes = [permissions.AllowAny]
+
+    def get(self, request, signed):
+        try:
+            pk = signing.Signer(salt=GIFT_SALT).unsign(signed)
+        except signing.BadSignature:
+            raise Http404
+        gift = VoiceGift.objects.filter(pk=pk).first()
+        if not gift:
+            raise Http404
+        response = HttpResponse(bytes(gift.audio), content_type=gift.mime)
+        response["Cache-Control"] = "private, max-age=3600"
+        return response
+
+
+class AdminVoiceGiftsView(APIView):
+    """L'administration écoute les dons, les retient ou les écarte, et peut en faire un essai à publier."""
+    permission_classes = [IsAdminRole]
+
+    def get(self, request):
+        language = check_language(request.query_params.get("language"))
+        gifts = VoiceGift.objects.filter(language=language).defer("audio")[:100]
+        log_access(request.user, "list", "voice", f"dons {language}")
+        return Response([gift_data(g, admin=True) for g in gifts])
+
+    def post(self, request, pk, action):
+        gift = VoiceGift.objects.filter(pk=pk).first()
+        if not gift:
+            raise NotFound()
+        if action == "delete":
+            gift.delete()
+            log_access(request.user, "delete", "voice", f"don {pk}")
+            return Response(status=204)
+        if action in ("keep", "reject"):
+            gift.status = VoiceGift.Status.KEPT if action == "keep" else VoiceGift.Status.REJECTED
+            gift.save(update_fields=["status"])
+            log_access(request.user, "update", "voice", f"don {pk}")
+            return Response(gift_data(gift, admin=True))
+        if action == "use":
+            # Devient l'essai à vérifier de cette phrase : il ne part chez les familles qu'après « Publier ».
+            if gift.status == VoiceGift.Status.REJECTED:
+                raise ValidationError("Ce don a été écarté.")
+            with transaction.atomic():
+                Voice.objects.update_or_create(language=gift.language, key=gift.key, published=False, defaults={
+                    "text": gift.text, "audio": bytes(gift.audio), "mime": gift.mime, "speaker": "Don d'une famille"})
+                gift.status = VoiceGift.Status.KEPT
+                gift.save(update_fields=["status"])
+            log_access(request.user, "update", "voice", f"{gift.language} {gift.key}")
+            return Response({"key": gift.key})
         raise Http404

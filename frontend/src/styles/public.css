@@ -60,6 +60,11 @@
 .steps span{display:flex;align-items:center;justify-content:center;width:40px;height:40px;flex:none;margin-bottom:var(--s3);border-radius:50%;background:var(--track);color:var(--ink);font:700 var(--t-lg) var(--font-title)}
 .steps li.now span{background:var(--now);color:var(--on-now)}
 .rules{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--s6) var(--s10)}
+.dims{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:var(--s5);margin-top:var(--s10)}
+.dims li{display:flex;flex-direction:column;gap:var(--s2);padding:var(--s5);border:1px solid var(--border);border-radius:var(--radius-lg);background:var(--surface)}
+.dims h3{font-size:var(--t-lg)}
+.dims p{font-size:var(--t-sm);color:var(--ink2)}
+.dims .dim-domains{display:flex;flex-wrap:wrap;gap:6px;margin-top:auto;padding-top:var(--s2)}
 
 .site-end{padding:var(--s16) var(--s8) var(--s8);background:var(--navy);color:var(--on-navy)}
 .end-cta{display:flex;align-items:center;justify-content:space-between;gap:var(--s6);flex-wrap:wrap;padding-bottom:var(--s10)}
@@ -88,7 +93,7 @@
   .feature-cols summary::after{content:'';width:11px;height:11px;margin:0 6px;border:solid var(--ink);border-width:0 2px 2px 0;transform:rotate(45deg)}
   .feature-cols [open] summary::after{transform:rotate(225deg)}
   .rules{gap:var(--s5)}
-  .band :is(.actors,.feature-cols,.steps,.rules){margin-top:var(--s6)}
+  .band :is(.actors,.feature-cols,.steps,.rules,.dims){margin-top:var(--s6)}
   .site-end{padding:var(--s10) var(--s4) var(--s6)}
   /* le parcours se lit de haut en bas */
   .stages,.steps{grid-template-columns:minmax(0,1fr)}

@@ -61,7 +61,23 @@
     <a routerLink="/preter-ma-voix" class="btn btn-primary"><nk-icon name="mic" [size]="18" /> Prêter ma voix</a></div>
 </div></section>
 
-<section id="acteurs" class="band"><div class="wrap">
+<section id="dimensions" class="band"><div class="wrap">
+  <h2>Les 5 dimensions de la petite enfance, dans un seul parcours</h2>
+  <p class="lead">Chaque étape du parcours relève d’une dimension, et chaque dimension soutient un ou plusieurs domaines du développement de l’enfant : physique, cognitif, langage et socio-émotionnel.</p>
+  <ul class="dims">
+    @for (d of dimensions; track d.code) {
+      <li><div class="row"><span class="tile tile-sm"><nk-icon [name]="d.icon" [size]="19" /></span><h3>{{ d.label }}</h3></div>
+        <p>{{ d.why }}</p>
+        <p class="dim-app"><b>Dans NUNYA KIDS :</b> {{ d.app }}</p>
+        <p class="dim-domains"><span class="sr-only">Domaines du développement soutenus : </span>
+          @for (x of d.domains; track x) { <span class="badge badge-neutral">{{ x }}</span> }</p>
+      </li>
+    }
+  </ul>
+  <p class="small muted mt-4">Repère : cadre « Nurturing Care » (soins attentifs pour le développement de la petite enfance) de l’OMS, de l’UNICEF et de la Banque mondiale, 2018. L’application ne mesure pas le développement d’un enfant et ne pose aucun diagnostic : elle aide la famille à ne manquer aucun service.</p>
+</div></section>
+
+<section id="acteurs" class="band alt"><div class="wrap">
   <h2>Un espace pour chaque acteur de la petite enfance</h2>
   <p class="lead">Chacun ne voit que les informations nécessaires à sa mission, après accord et validation institutionnelle.</p>
   <div class="actors">
@@ -73,7 +89,7 @@
 </div></section>
 
 @if (demo) {
-<section id="mise-en-oeuvre" class="band alt"><div class="wrap">
+<section id="mise-en-oeuvre" class="band"><div class="wrap">
   <h2>De l’écoute du terrain au pilote, en cinq étapes</h2>
   <p class="lead">Étape en cours : le prototype fonctionnel.</p>
   <ol class="steps">
@@ -82,7 +98,7 @@
 </div></section>
 }
 
-<section id="garanties" class="band"><div class="wrap">
+<section id="garanties" class="band" [class.alt]="demo"><div class="wrap">
   <h2>Nos engagements envers les familles</h2>
   <p class="lead">Les fonctionnalités et partenariats décrits sont des objectifs de conception, à valider avec les familles, les professionnels et les structures compétentes.</p>
   <div class="rules">
