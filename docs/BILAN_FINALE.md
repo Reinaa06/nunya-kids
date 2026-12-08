@@ -38,7 +38,7 @@ Rien n'est cité ici sans exister dans le code.
 - Écarts 2 à 6 : le guide et les notes décrivent maintenant le bon geste.
 - Écart 1 : le fil de démo ne promet plus de vidéo lue en mode avion ; il montre le message « demande internet ».
 
-Reste ouvert dans le code : aucune vidéo d'éveil en fichier dans la démo.
+**Écart 1 résolu** (8 décembre au soir) : la démo contient maintenant une vidéo d'éveil en fichier, « Les girafes au zoo » (52 s, sans paroles ; Uusijani, Wikimedia Commons, licence CC0). Vérifié en ligne : « Garder sans internet », puis lecture en mode avion. Le guide et les notes montrent de nouveau ce geste.
 
 ---
 
@@ -86,7 +86,7 @@ Reste ouvert dans le code : aucune vidéo d'éveil en fichier dans la démo.
 | **Don de voix** | Clic sur Éwé ou Kabyè → proposition → accord explicite (18 ans ou plus, usage dans l'assistant ; IA facultative) → **micro affiché seulement après l'accord** → 30 s au plus, réécoute, recommencer → gardé sur le téléphone (IndexedDB) → envoyé une seule fois au retour du réseau → écouté par l'administration avant publication ; copie et effacement avec le compte | Vérifié ; en démo, la voix reste dans le navigateur |
 | « Prêter ma voix » | Page publique de collecte, validation par deux avis d'autres participants, export des envois consentis | Vérifié ; en démo, reste dans le navigateur |
 | SMS / USSD *123# | Écran « Téléphone simple » (prochain rendez-vous, acte de naissance, rappel par un agent) et aperçu du SMS | **Simulé** ; envoi réel codé pour deux fournisseurs togolais, jamais essayé avec un compte |
-| **Vidéos d'enfants hors connexion** | « Garder sans internet » pour une vidéo en fichier (.mp4 / .webm), rangée à part (`shared/video-cache.ts`), messages « pas encore téléchargée » | **Partiel** : mécanisme codé, mais **aucune vidéo en fichier dans la démo** (écart 1) |
+| **Vidéos d'enfants hors connexion** | « Garder sans internet » pour une vidéo en fichier (.mp4 / .webm), rangée à part (`shared/video-cache.ts`), messages « pas encore téléchargée » | Vérifié en ligne avec « Les girafes au zoo » (52 s, sans paroles ; Uusijani, Wikimedia Commons, licence CC0) ; les 15 autres vidéos sont sur YouTube ; format WebM, lecture sur iPhone à vérifier |
 | **Vidéos grossesse** | 3 vidéos YouTube de sages-femmes, vérifiées le 8 décembre, avec titre, intervenante ou source et thème ; filtres par thème ; avertissement « ne remplacent pas une consultation » + signes d'urgence ; message clair hors connexion | Vérifié ; vidéos **tournées en France** ; YouTube demande internet |
 | Assistant IA générative (Groq) | Facultatif, activé par la famille, prénoms et numéros retirés avant envoi | Mode serveur seulement, absent de la démo |
 
@@ -185,7 +185,7 @@ Reste ouvert dans le code : aucune vidéo d'éveil en fichier dans la démo.
 |---|---|---|---|
 | 5.1 | `efua` | Vidéos grossesse | Avertissement « Information générale : ces vidéos ne remplacent pas une consultation » ; 3 vidéos avec intervenante ou source et thème ; filtres par thème ; mention « tournées en France » |
 | 5.2 | `efua` | « Simuler hors connexion » → Vidéos grossesse → ouvrir une vidéo | « Cette vidéo YouTube a besoin d'internet : elle se lira au retour du réseau… » |
-| 5.3 | `akouvi` | Univers d'éveil | 15 vidéos YouTube, **aucune** « Garder sans internet » (écart 1). Pour tester le mécanisme : `admin` → Vidéos → ajouter un lien .mp4 → « Garder sans internet » → mode avion → la vidéo se lit |
+| 5.3 | `akouvi` | Univers d'éveil | « Les girafes au zoo » : « Garder sans internet » → badge « Sans internet » ; « Simuler hors connexion » ou mode avion → la vidéo se lit. Les 15 vidéos YouTube portent « Demande internet » |
 | 5.4 | `akouvi` | « Simuler hors connexion » → Agenda → « Je serai présent·e » | « En attente d'envoi » ; compteur « À synchroniser » = 1 |
 | 5.5 | `efua` | Hors connexion → donner un avis | Avis mis en attente ; envoyé au retour du réseau |
 | 5.6 | tous | Rétablir le réseau | Les actions partent **une seule fois** ; la page « À synchroniser » se vide |
@@ -293,7 +293,7 @@ Reprendre `docs/VIABILITE.md` :
 - **Vidéos** :
   - YouTube demande internet ;
   - les vidéos grossesse viennent de France ;
-  - aucune vidéo d'éveil en fichier aujourd'hui.
+  - une seule vidéo d'éveil en fichier (les girafes) ; les autres sont sur YouTube.
 - **Créneaux** : horaires fixes, pas réglables par sage-femme ; liste des créneaux en ligne seulement en mode serveur.
 - **Autres institutions** : nom et « En cours » oui, masquage des détails avant acceptation non.
 - **Simulé ou non essayé** :

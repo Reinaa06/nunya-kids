@@ -341,7 +341,7 @@ Tous testés (API et démo), reproduits dans `demo-db.ts` et en ligne sur Vercel
 - **Suivi par une sage-femme** : la famille choisit une maternité proche (CMS, hôpital, clinique) ou indique où elle est suivie ; seule une sage-femme accepte un suivi ; liste « Mes patientes », planification, fin de suivi avec message à la famille (critère A).
 - **Prise en charge annoncée** : la famille reçoit le nom de la personne ou du service qui s'occupe de sa démarche (critère A).
 - **Localisation et déménagement** : commune et quartier (jamais d'adresse), lieu de naissance, « Signaler un déménagement » aux services qui suivent l'enfant ; référentiel « Structures et lieux » tenu par l'administration (critère A).
-- **Vidéos gardées sur le téléphone** pour l'éveil sans internet : mécanisme prêt pour les fichiers vidéo ; les vidéos de la démo sont sur YouTube et ne peuvent pas être gardées (critères A et C).
+- **Vidéos gardées sur le téléphone** pour l'éveil sans internet : une vidéo en fichier dans la démo, « Les girafes au zoo » (52 s, sans paroles ; Uusijani, Wikimedia Commons, licence CC0), lue en mode avion après « Garder sans internet » ; les autres vidéos sont sur YouTube (critères A et C).
 - **Les 5 dimensions de la petite enfance** (santé, nutrition, éducation préscolaire, protection, éveil) reliées aux domaines du développement (physique, cognitif, langage, socio-émotionnel) : section de l'accueil et groupe en tête des indicateurs d'impact. Principe de conception, pas une mesure (critère A).
 - **Don de voix en éwé et kabyè depuis l'assistant** : proposé au choix de la langue ; micro affiché seulement après un accord explicite ; son gardé sur le téléphone (IndexedDB) puis envoyé au retour du réseau, sans doublon ; écoute par l'administration puis essai à publier ; copie et effacement avec le compte (critères A, B et C).
 - **Viabilité** : `docs/VIABILITE.md` (critère D). **Présentation** : guide au format 20 + 10 minutes (critère E).
@@ -364,4 +364,4 @@ Ajouts du 8 décembre au soir : testés (API, démo, parcours automatisé dans l
 - [ ] Enregistrer au moins quelques phrases en éwé ou en kabyè avec une personne qui parle la langue (don de voix ou « Prêter ma voix »), puis les écouter et les publier.
 - [ ] **Test en mode avion sur un vrai téléphone Android**, y compris un don de voix fait hors connexion ; autoriser le micro pour le site.
 - [ ] Si possible : devis SMS/USSD et hébergement. Sans devis, ne citer aucun montant.
-- [ ] Le matin : app installée et ouverte en ligne 30 secondes, puis « Réinitialiser la démo », puis le lieu d'Ama (Lomé / Tokoin) et sa structure de suivi (étape 8 du fil de démo). Pas de vidéo à garder : celles de la démo sont sur YouTube.
+- [ ] Le matin : app installée et ouverte en ligne 30 secondes, puis « Réinitialiser la démo », puis le lieu d'Ama (Lomé / Tokoin) et sa structure de suivi (étape 8 du fil de démo). Garder la vidéo des girafes (Univers d'éveil → « Garder sans internet »).

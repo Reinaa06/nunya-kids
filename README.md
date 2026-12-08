@@ -285,7 +285,7 @@ Le déroulé minuté, le fil de démo de 10 minutes, la répartition des questio
 | 16:00–19:00 | Viabilité : coûts par poste, financements visés, étapes, réplication, pérennité ([docs/VIABILITE.md](docs/VIABILITE.md)) | D |
 | 19:00–20:00 | Conclusion et demande d'accompagnement | E |
 
-Préparer avant : la démo installée sur un téléphone (« Ajouter à l'écran d'accueil »), ouverte une fois en ligne, le micro autorisé pour le site (un essai de don de voix), puis « Réinitialiser la démo ».
+Préparer avant : la démo installée sur un téléphone (« Ajouter à l'écran d'accueil »), ouverte une fois en ligne, la vidéo des girafes gardée (Univers d'éveil → « Garder sans internet »), le micro autorisé pour le site (un essai de don de voix), puis « Réinitialiser la démo ».
 
 ### Scénario v2 détaillé (environ 6 minutes)
 
@@ -349,7 +349,7 @@ Le fichier `_headers` (Netlify) empêche la mise en cache de `ngsw-worker.js` et
 - La **messagerie** n'envoie pas de notification push : la famille voit un rappel discret dans l'application.
 - Le **calendrier vaccinal** n'est pas codé dans l'application : les dates sont saisies par le centre de santé selon le calendrier officiel.
 - Le **don de voix** demande un navigateur qui autorise le micro (site en HTTPS). Dans la démo, la voix reste dans le navigateur. Chaque don doit être écouté par une personne qui parle la langue avant publication ; aucun fichier d'entraînement d'IA n'est préparé à partir de ces dons.
-- Les **vidéos** : seuls les fichiers vidéo (.mp4, .webm) peuvent être gardés sur le téléphone, dans la limite de place du navigateur. Les vidéos YouTube, dont les vidéos grossesse, demandent toujours internet. Les 3 vidéos grossesse ont été tournées en France ; ce sont des informations générales, pas des conseils personnalisés.
+- Les **vidéos** : seuls les fichiers vidéo (.mp4, .webm) peuvent être gardés sur le téléphone, dans la limite de place du navigateur. La démo contient une vidéo en fichier, « Les girafes au zoo » (52 s, sans paroles ; Uusijani, Wikimedia Commons, licence CC0), servie par Wikimedia ; elle est au format WebM (lecture sur iPhone à vérifier). Les vidéos YouTube, dont les vidéos grossesse, demandent toujours internet. Les 3 vidéos grossesse ont été tournées en France ; ce sont des informations générales, pas des conseils personnalisés.
 - Les **créneaux** utilisent des horaires fixes (07:00–17:00, 15 minutes de battement, dimanche fermé), pas encore réglables pour chaque sage-femme. En mode serveur, la liste des créneaux demande le réseau ; un rendez-vous fixé hors connexion est revérifié à l'envoi.
 - Les **avis** sur les établissements sont fictifs dans la démo. Le refus des téléphones et adresses e-mail dans les commentaires est un contrôle simple : l'administration garde la modération.
 - Les **villes, quartiers, communes et établissements** de la démo sont fictifs, sauf les noms de villes.

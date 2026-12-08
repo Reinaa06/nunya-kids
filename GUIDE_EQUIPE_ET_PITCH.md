@@ -53,7 +53,7 @@ Le même frontend tourne en deux modes :
 | Établissements filtrés par ville, quartier, commune ; notes et avis modérés par l'administration | Avis **fictifs** | Référentiel officiel des établissements |
 | Vidéos grossesse : 3 vidéos YouTube de sages-femmes, avec intervenante ou source et thème | Vidéos tournées en France ; YouTube demande internet | Vidéos produites ou validées avec des sages-femmes du Togo |
 | Déménagement signalé aux services qui suivent l'enfant | — | Relais organisé entre structures, avec les professionnels |
-| Vidéos gardées sur le téléphone (fichiers .mp4 / .webm) | Les 15 vidéos d'éveil de la démo sont sur YouTube : elles demandent internet, et aucune ne peut être gardée | Fichiers vidéo validés et hébergés par l'équipe |
+| Vidéos gardées sur le téléphone (fichiers .mp4 / .webm) : une vidéo en fichier dans la démo, « Les girafes au zoo » (52 s, sans paroles ; Uusijani, Wikimedia Commons, licence CC0) | Les 15 autres vidéos d'éveil sont sur YouTube : elles demandent internet et ne peuvent pas être gardées | Fichiers vidéo validés et hébergés par l'équipe |
 | Mécanisme des voix éwé/kabyè (enregistrer, vérifier, publier) | — | **Les enregistrements eux-mêmes** : aucun n'est encore fait (voir § 5) |
 | Collecte publique « Prêter ma voix » (§ 5) | En démo, les envois restent dans le navigateur | Hébergement du serveur pour une vraie collecte |
 | Don de voix depuis l'assistant (§ 5) : proposé au choix de l'éwé ou du kabyè, micro seulement après accord, gardé sur le téléphone, envoyé au retour du réseau, écouté par l'administration | En démo, la voix reste dans le navigateur | Écoute de chaque don par une personne qui parle la langue, avant publication |
@@ -247,7 +247,7 @@ Après une mise à jour, un téléphone qui avait déjà ouvert le site peut aff
 - [ ] Version du 8 décembre au soir chargée : le menu de `efua` montre **« Établissements de santé »** et **« Vidéos grossesse »**. Sinon, recharger la page (ou réinstaller l'app).
 - [ ] Menu → **« Réinitialiser la démo »** juste avant de passer (DEM-004 et NAI-003 redeviennent anonymes).
 - [ ] **Micro autorisé** pour le site sur le téléphone : faire un essai de don de voix une fois, puis réinitialiser la démo. Préparer la phrase à dire en éwé (ou en kabyè) avec une personne qui parle la langue.
-- [ ] **Pas de vidéo à garder** : toutes les vidéos de la démo sont sur YouTube, le bouton « Garder sans internet » n'apparaît sur aucune. En mode avion, on montre le message « a besoin d'internet » (§ 14, étape 9).
+- [ ] **La vidéo des girafes gardée sur le téléphone** : `akouvi` → Univers d'éveil → « Les girafes au zoo » → **« Garder sans internet »** → badge « Sans internet ». C'est la seule vidéo en fichier ; les autres sont sur YouTube. À refaire sur chaque téléphone ; « Réinitialiser la démo » ne l'efface pas.
 - [ ] Le même lien ouvert sur l'ordinateur de secours, en navigation normale (pas privée), et sur une tablette si possible.
 - [ ] Vidéo de secours de la démo sur le téléphone **et** sur une clé USB.
 - [ ] Slides prêtes (une par partie du § 13), chronomètre visible par l'orateur.
@@ -313,9 +313,9 @@ Se connecter avec `#/connexion?compte=…` et le mot de passe `demo1234`. Chaque
    - Pour gagner 20 secondes : faire l'enregistrement du lieu et de la structure juste après « Réinitialiser la démo », avant de monter.
    - À dire : « Ville, puis quartier : l'application trouve la commune. Les services qui suivent l'enfant sont prévenus et décident du relais. »
 9. **Sans internet et sans smartphone (1 min 15 · B, C)**
-   - Action : **mode avion** (ou « Simuler hors connexion ») → **Agenda** → *Je serai présent·e* → le compteur affiche 1 → **Univers d'éveil** : les vidéos portent « Demande internet » ; en ouvrir une affiche « Cette vidéo YouTube a besoin d'internet… » → réseau rétabli → l'action part, une seule fois. Puis **Téléphone simple (*123#)**.
-   - À dire : « Les actions attendent sur le téléphone et partent une seule fois au retour du réseau ; c'est vrai aussi pour un avis ou un don de voix. Une vidéo en fichier peut être gardée sur le téléphone : le mécanisme est prêt, mais nos vidéos actuelles sont sur YouTube, qui demande internet, et l'application le dit. *123# et SMS sont simulés : aucun opérateur n'est branché. »
-   - Ne pas promettre une vidéo qui se lit en mode avion : aucune vidéo de la démo ne peut être gardée.
+   - Action : **mode avion** (ou « Simuler hors connexion ») → **Agenda** → *Je serai présent·e* → le compteur affiche 1 → **Univers d'éveil** : « Les girafes au zoo » (badge « Sans internet ») **se lit en mode avion** ; les vidéos YouTube portent « Demande internet » → réseau rétabli → l'action part, une seule fois. Puis **Téléphone simple (*123#)**.
+   - À dire : « Les actions attendent sur le téléphone et partent une seule fois au retour du réseau ; c'est vrai aussi pour un avis ou un don de voix. Une vidéo en fichier se garde sur le téléphone et se regarde sans réseau ; une vidéo YouTube demande internet, et l'application le dit. *123# et SMS sont simulés : aucun opérateur n'est branché. »
+   - Si la vidéo n'a pas été gardée avant (§ 12) : ne pas la promettre, montrer le message « Demande internet » et passer.
 10. **L'impact, par dimension (15 s · A)**
     - Action : `admin` → **Indicateurs d'impact** → « Les 5 dimensions de la petite enfance ».
     - À dire : « Ce sont les indicateurs du pilote, calculés ici sur des données fictives : pas des résultats. »
