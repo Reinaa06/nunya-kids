@@ -1,7 +1,15 @@
 # NUNYA KIDS — Plan de travail pour la finale
 
-2 décembre 2026 · NIKA Gnimdou Rène & AFOLA Koffi Pénuel
+2 décembre 2026, mis à jour le 8 décembre · NIKA Gnimdou Rène & AFOLA Koffi Pénuel
 
+> **État au 8 décembre — finale le mercredi 9 décembre 2026 à partir de 9 h** (20 minutes de présentation
+> + 10 minutes de questions, notation sur 100 points).
+> Code : tout le lot v3 est livré, plus les ajouts de la section 9 (suivi par une sage-femme, localisation,
+> 5 dimensions, don de voix en éwé et kabyè…). 193 tests de l'API, 31 tests de l'assistant, contrastes AA,
+> démo en ligne à jour : https://nunya-kids.vercel.app (mot de passe demo1234).
+> Hors code : document de viabilité fait (`docs/VIABILITE.md`), déroulé de 20 minutes et questions prêts
+> (GUIDE_EQUIPE_ET_PITCH.md, Partie C). Restent les tâches humaines de la section 10.
+>
 > **État au 2 décembre (soir)** : le code de la v3 est livré. F-01 à F-16 et B-01 à B-12 sont faits et testés
 > (72 tests API, 25 tests assistant, contrastes AA, test en mode avion automatisé, test d'intégration API réel).
 > Restent : F-17 (audit Lighthouse sur un vrai téléphone), F-18 (repasser les contrastes après vos retouches),
@@ -18,8 +26,8 @@ Notre but : livrer le 7 décembre au soir une v3 de NUNYA KIDS qui gagne des poi
 | A. Impact social | 30 | Montrer la tranche 0–6 ans, toucher les parents qui ne lisent pas le français (éwé, kabyè, audio), afficher des indicateurs d'impact |
 | B. Innovation | 20 | Assistant vocal en langues locales, simulation SMS/USSD, continuité de la grossesse jusqu'à la mairie |
 | C. Faisabilité technique | 20 | Démo réellement hors connexion, file d'attente des actions synchronisées au retour du réseau, tests automatisés |
-| D. Viabilité | 20 | Modèle de financement, plan de déploiement, gouvernance des données (document d'une page) |
-| E. Pitch | 10 | 5 minutes, démo comprise, autour d'une seule histoire |
+| D. Viabilité | 20 | Modèle de financement, plan de déploiement, gouvernance des données (`docs/VIABILITE.md`) |
+| E. Présentation | 10 | 20 minutes de présentation (dont 10 minutes de démo) + 10 minutes de questions, autour d'une seule histoire (format annoncé pour la finale ; au départ, 5 minutes) |
 
 **Règles non négociables, à respecter par chaque modification :**
 
@@ -280,28 +288,28 @@ Le lot backend compte 12 tâches : 5 en P0, 4 en P1, 3 en P2. Les chemins parten
 
 Les critères A (30 points) et D (20 points) se jouent surtout ici. Ces tâches se font à deux, en parallèle du code.
 
-- [ ] **H-01 · Textes en éwé et kabyè**
+- [ ] **H-01 · Textes en éwé et kabyè** — *au 8 décembre : aucune phrase enregistrée. Deux chemins sont prêts : « Prêter ma voix » et le don de voix depuis l'assistant (section 9).*
   - Environ 20 phrases courtes par langue, rédigées en français simple : les réponses de l'assistant, les 10 libellés de cartes et le message d'alerte.
   - Un locuteur natif par langue les traduit et les enregistre au téléphone : MP3 mono, 64 kb/s, une phrase par fichier, nommée d'après sa clé (`next_step.mp3`).
   - Sans relecture par un professionnel de santé, les textes portent la mention « Traduction de démonstration, à valider ».
   - Date limite des enregistrements : 5 décembre au soir.
-- [ ] **H-02 · Document de viabilité d'une page** (critère D)
+- [x] **H-02 · Document de viabilité** (critère D) — *fait : `docs/VIABILITE.md` (coûts par poste « à chiffrer sur devis », financements visés, étapes, réplication, intégration, pérennité, risques).*
   - Coûts réels : hébergement, nom de domaine, SMS par famille et par an, maintenance.
   - Financement visé : public et bailleurs, gratuit pour les familles.
   - Déploiement par étapes : un district pilote, puis une région. Formation des agents communautaires, support.
   - Gouvernance des données : consentement, hébergement, suppression.
   - Indicateurs de réussite, et lien avec les politiques nationales de la petite enfance (chaque référence vérifiée avec sa source).
   - Partenaires écrits « visés », jamais « acquis ».
-- [ ] **H-03 · Pitch de 5 minutes, démo comprise** (critère E)
+- [ ] **H-03 · Présentation de la finale** (critère E) — *format devenu 20 min + 10 min de questions. Fait : déroulé minuté, fil de démo de 10 minutes, réponses aux questions (GUIDE_EQUIPE_ET_PITCH.md, Partie C). Reste : slides et répétitions. Ancien plan de 5 minutes ci-dessous, pour mémoire :*
   - 1 min 30 : le problème chiffré et la solution.
   - 2 min 30 : la démo, une seule histoire. Efua enceinte, la naissance de Kossi, la déclaration à la mairie, le rappel en éwé, puis le passage en mode avion.
   - 1 min : la viabilité et l'impact.
   - Livrables : slides courtes, script minuté, liste des 10 questions probables du jury avec nos réponses.
   - Le scénario jury actuel (environ 6 minutes) est à raccourcir dans le README.
 - [ ] **H-04 · Plan B pour la démo**
-  - Une vidéo de 2 min 30 de la démo, au cas où le réseau ou le projecteur lâche.
+  - Une vidéo de la démo (10 minutes, ou ses étapes clés), au cas où le réseau ou le projecteur lâche.
   - L'app installée en PWA sur deux téléphones, données de démo réinitialisées juste avant.
-- [ ] **H-05 · Documentation et dépôt**
+- [x] **H-05 · Documentation et dépôt** — *fait : README, NOTES_DEPOT.txt, guide, `demo-statique` reconstruit, démo déployée sur Vercel (le lien à donner). Le dépôt sur U-Events est à confirmer par l'équipe.*
   - Mettre à jour le README : nombre de tests, scénario de 5 minutes, section hors connexion, langues. Corriger la contradiction sur Edge.
   - Réécrire `NOTES_DEPOT.txt`, resté en v1.1.
   - Reconstruire `demo-statique`, déployer sur Netlify, déposer sur U-Events le 7 décembre avant 20 h (heure de Lomé). On garde 4 h de marge avant la limite de minuit.
@@ -310,17 +318,38 @@ Les critères A (30 points) et D (20 points) se jouent surtout ici. Ces tâches 
 
 Le 7 décembre, on ne dépose que si toutes les cases sont cochées.
 
-- [ ] `python manage.py test core` passe (environ 65 tests).
-- [ ] `npm run test:assistant` et `npm run check:contrast` passent.
-- [ ] `ng build --configuration demo` réussit, et `demo-statique` est mis à jour.
+- [x] `python manage.py test core` passe (193 tests au 8 décembre).
+- [x] `npm run test:assistant` (31 tests) et `npm run check:contrast` passent.
+- [x] `ng build --configuration demo` réussit, et `demo-statique` est mis à jour (identique à Vercel).
 - [ ] **Test en mode avion sur un téléphone Android réel.** Ouvrir l'app installée, parcourir les 8 rôles, confirmer un rendez-vous, écrire un message, puis réactiver le réseau : l'action part une seule fois.
 - [ ] Les 10 comptes se connectent, par lien direct et par saisie de l'identifiant.
 - [ ] La recherche de « validé », « (s) » et « de A » dans les textes affichés ne trouve plus rien d'incorrect.
 - [ ] Aucune borne à 5 ans ; le parcours va jusqu'à 6 ans.
 - [ ] Aucune date de rendez-vous un dimanche, aucune date incohérente dans les données fictives. Le bandeau « Données fictives » est visible sur chaque écran, y compris les nouveaux (synchronisation, langues, USSD, impact).
-- [ ] Tous les écrans sont lisibles à 390 px, sans colonne masquée.
+- [x] Tous les écrans sont lisibles à 390 px, sans colonne masquée (audit automatisé).
 - [ ] L'assistant fonctionne en éwé et en kabyè hors connexion, et la carte d'alerte marche dans les 3 langues.
 - [ ] Les chiffres de l'accueil ont tous une source et une année.
 - [ ] Lighthouse mobile : Performance ≥ 90, Accessibilité ≥ 95, PWA installable.
-- [ ] Le pitch est répété trois fois, chronométré sous 5 minutes, et la vidéo de secours est prête.
-- [ ] Le README et `NOTES_DEPOT.txt` sont à jour, le déploiement Netlify est vérifié en navigation privée, et le dépôt est fait avant 20 h.
+- [ ] La présentation est répétée trois fois, chronométrée sous 20 minutes, et la vidéo de secours est prête.
+- [x] Le README et `NOTES_DEPOT.txt` sont à jour, et la démo Vercel est vérifiée en ligne (parcours automatisés rejoués sur le site).
+
+## 9. Ajouts après la recette (7 et 8 décembre)
+
+Tous testés (API et démo), reproduits dans `demo-db.ts` et en ligne sur Vercel.
+
+- **Suivi par une sage-femme** : la famille choisit une maternité proche (CMS, hôpital, clinique) ou indique où elle est suivie ; seule une sage-femme accepte un suivi ; liste « Mes patientes », planification, fin de suivi avec message à la famille (critère A).
+- **Prise en charge annoncée** : la famille reçoit le nom de la personne ou du service qui s'occupe de sa démarche (critère A).
+- **Localisation et déménagement** : commune et quartier (jamais d'adresse), lieu de naissance, « Signaler un déménagement » aux services qui suivent l'enfant ; référentiel « Structures et lieux » tenu par l'administration (critère A).
+- **Vidéos gardées sur le téléphone** pour l'éveil sans internet (critères A et C).
+- **Les 5 dimensions de la petite enfance** (santé, nutrition, éducation préscolaire, protection, éveil) reliées aux domaines du développement (physique, cognitif, langage, socio-émotionnel) : section de l'accueil et groupe en tête des indicateurs d'impact. Principe de conception, pas une mesure (critère A).
+- **Don de voix en éwé et kabyè depuis l'assistant** : proposé au choix de la langue ; micro affiché seulement après un accord explicite ; son gardé sur le téléphone (IndexedDB) puis envoyé au retour du réseau, sans doublon ; écoute par l'administration puis essai à publier ; copie et effacement avec le compte (critères A, B et C).
+- **Viabilité** : `docs/VIABILITE.md` (critère D). **Présentation** : guide au format 20 + 10 minutes (critère E).
+
+## 10. À faire par l'équipe avant le 9 décembre, 9 h
+
+- [ ] Se répartir les rôles (Personne 1 : problème, impact, viabilité ; Personne 2 : démo, technique) et répéter **trois fois au chronomètre**.
+- [ ] Préparer les **slides** (une par partie du déroulé) et la **vidéo de secours** de la démo.
+- [ ] Enregistrer au moins quelques phrases en éwé ou en kabyè avec une personne qui parle la langue (don de voix ou « Prêter ma voix »), puis les écouter et les publier.
+- [ ] **Test en mode avion sur un vrai téléphone Android**, y compris un don de voix fait hors connexion ; autoriser le micro pour le site.
+- [ ] Si possible : devis SMS/USSD et hébergement. Sans devis, ne citer aucun montant.
+- [ ] Le matin : app installée et ouverte en ligne 30 secondes, une vidéo gardée sur le téléphone, puis « Réinitialiser la démo ».

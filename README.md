@@ -8,7 +8,9 @@ Projet porté par **NIKA Gnimdou Rène** et **AFOLA Koffi Pénuel**.
 > Prototype de concours : **toutes les données sont fictives**. Aucune donnée réelle d'enfant n'est collectée.
 > NUNYA KIDS n'est pas un outil de diagnostic médical et ne remplace ni les carnets de santé officiels ni les professionnels.
 
-**Nouveau dans l'équipe ou avant le pitch ?** Lisez d'abord [GUIDE_EQUIPE_ET_PITCH.md](GUIDE_EQUIPE_ET_PITCH.md) : architecture en bref, démarrage rapide, vérifications, état exact des liens en ligne, déroulé du pitch et réponses aux questions du jury.
+**Démo en ligne :** https://nunya-kids.vercel.app (mot de passe `demo1234`).
+
+**Nouveau dans l'équipe ou avant la finale (mercredi 9 décembre 2026, 20 minutes + 10 minutes de questions) ?** Lisez d'abord [GUIDE_EQUIPE_ET_PITCH.md](GUIDE_EQUIPE_ET_PITCH.md) : architecture en bref, démarrage rapide, vérifications, état exact des liens en ligne, déroulé de la présentation et réponses aux questions du jury. Plan et tâches restantes : [docs/PLAN_FINALE.md](docs/PLAN_FINALE.md).
 
 ---
 
@@ -67,8 +69,8 @@ Données de démonstration ajoutées : **Efua** (enceinte, 7e mois, conversation
 Préparée pour la finale à partir de la grille d'évaluation et de l'audit du 2 décembre (61 écrans, 10 comptes, mobile et ordinateur). Rien n'a été retiré ; la v3 ajoute ou corrige :
 
 - **Fonctionnement sans internet, de bout en bout** : la démo en ligne est désormais une vraie PWA (service worker actif aussi en mode démo, polices intégrées, plus de Google Fonts). L'application s'ouvre et se parcourt en mode avion. Les actions faites hors connexion (confirmer sa présence, régulariser, écrire un message, faire avancer une orientation ou un dossier…) sont **gardées sur le téléphone** puis **envoyées une seule fois** au retour du réseau (`POST /api/sync/batch/`, identifiant unique `X-Client-Id`, file effacée à la déconnexion). Compteur « À synchroniser » dans l'en-tête, page dédiée, bouton **« Simuler hors connexion »** pour le jury. Si un professionnel a déplacé un rendez-vous entre-temps, sa décision l'emporte (refus 409 avec un message clair).
-- **Assistant en éwé et en kabyè** : 10 **cartes questions** (dont « Mon enfant est malade », qui renvoie toujours au centre de santé) utilisables sans micro, dans tous les navigateurs. En éwé et en kabyè, les réponses sont des **phrases enregistrées par des locuteurs natifs** (33 phrases, `docs/PHRASES_ASSISTANT.csv`) : jamais de traduction automatique ni de voix de synthèse ; les dates restent écrites en grand. L'administration crée un lien (« Voix éwé et kabyè »), une personne qui parle la langue traduit et enregistre avec son téléphone, puis l'administration écoute et publie (`core/voices.py`). **Au 7 décembre, aucune phrase n'est encore enregistrée** : l'assistant l'indique, répond en français à l'écrit et propose de prêter sa voix.
-- **Don de voix depuis l'assistant** : quand la famille choisit l'éwé ou le kabyè, l'assistant propose de donner sa voix. Le micro ne s'affiche qu'après un accord explicite (18 ans ou plus, usage dans l'assistant ; entraînement d'une IA facultatif). Le son est gardé sur le téléphone (IndexedDB), envoyé dès que le réseau est là, une seule fois (identifiant d'envoi), puis écouté par l'administration avant de devenir un essai à publier (`VoiceGift`, `core/voices.py`).
+- **Assistant en éwé et en kabyè** : 10 **cartes questions** (dont « Mon enfant est malade », qui renvoie toujours au centre de santé) utilisables sans micro, dans tous les navigateurs. En éwé et en kabyè, les réponses sont des **phrases enregistrées par des locuteurs natifs** (33 phrases, `docs/PHRASES_ASSISTANT.csv`) : jamais de traduction automatique ni de voix de synthèse ; les dates restent écrites en grand. L'administration crée un lien (« Voix éwé et kabyè »), une personne qui parle la langue traduit et enregistre avec son téléphone, puis l'administration écoute et publie (`core/voices.py`). **Au 8 décembre, aucune phrase n'est encore enregistrée** : l'assistant l'indique, répond en français à l'écrit et propose de donner sa voix.
+- **Don de voix depuis l'assistant** : quand la famille choisit l'éwé ou le kabyè, l'assistant propose de donner sa voix. Le micro ne s'affiche qu'après un accord explicite (18 ans ou plus, usage dans l'assistant ; entraînement d'une IA facultatif), valable pour une seule langue ; « Non merci » n'est plus proposé pendant la visite. Durée affichée (30 secondes au plus), réécoute, recommencer, phrase écrite facultative ; micro refusé ou absent : message clair et choix d'un audio du téléphone. Le son est gardé sur le téléphone (IndexedDB), envoyé dès que le réseau est là, une seule fois (identifiant d'envoi), puis écouté par l'administration avant de devenir un essai à publier (`VoiceGift`, `core/voices.py`).
 - **« Prêter ma voix »** (`#/preter-ma-voix`, page publique sans compte, 18 ans ou plus) : chacun écrit des phrases en éwé ou en kabyè, lit à voix haute celles des autres et vérifie leurs envois. Un envoi est validé par deux avis favorables d'autres participants. Accord obligatoire pour l'assistant, accord facultatif et retirable pour l'entraînement d'une IA, effacement complet par le participant. L'administration (« Collecte des voix ») suit, retire, propose une voix validée à l'assistant et exporte les envois validés et consentis (`core/collect.py`).
 - **Téléphone simple (*123#)** : simulation USSD pour les familles sans smartphone (prochain rendez-vous, acte de naissance, rappel par un agent communautaire) et aperçu du SMS de rappel. Aucun opérateur connecté.
 - **Vie réelle des familles** : jumeaux et triplés déclarés en une fois, arrêt d'un suivi sans raison à donner (et reprise possible), deuxième parent invité par un code (mode serveur).
@@ -130,8 +132,10 @@ nunya-kids/
 │       ├── tests_famille.py 28 tests (SMS, rappels automatiques, USSD, jumeaux, deuxième parent, arrêt d'un suivi)
 │       ├── tests_donnees.py 17 tests (accord, copie, effacement et durée de conservation des données)
 │       ├── tests_assistant.py 2 tests (accord, données envoyées au modèle de langage, réponses acceptées)
-│       ├── voices.py        phrases en éwé et en kabyè : lien d'enregistrement, écoute, publication
+│       ├── voices.py        phrases en éwé et en kabyè : lien d'enregistrement, écoute, publication ; dons de voix des familles
 │       ├── tests_voix.py    4 tests (accord, publication, lien expiré)
+│       ├── tests_don_voix.py 6 tests (accord explicite, rejeu sans doublon, accès par rôle, écoute par l'administration, copie et effacement)
+│       ├── tests_suivi.py   9 tests (suivi par une sage-femme, fin de suivi, localisation, déménagement, structures et lieux)
 │       ├── collect.py       « Prêter ma voix » : collecte publique, validation par les participants, export
 │       ├── tests_collecte.py 3 tests (accords, validation, export, effacement)
 │       ├── tests_robustesse.py 2 tests (requêtes mal formées envoyées à toutes les adresses de l'API)
@@ -139,7 +143,7 @@ nunya-kids/
 ├── frontend/                Angular 22 (composants autonomes, signaux, PWA)
 │   └── src/app/
 │       ├── core/            services API et auth, intercepteurs, gardes de rôle, préférences d'affichage
-│       │   ├── assistant/   moteur de l'assistant (sans IA générative), service vocal, voix éwé/kabyè enregistrées
+│       │   ├── assistant/   moteur de l'assistant (sans IA générative), service vocal, voix éwé/kabyè enregistrées, dons de voix (IndexedDB)
 │       │   ├── offline/     file d'attente hors connexion et intercepteur (identifiant d'action)
 │       │   └── demo/        backend simulé pour la démo en ligne (mêmes règles)
 │       ├── shared/          coquille, icônes, bibliothèque de conseils, composants UI
@@ -150,7 +154,7 @@ nunya-kids/
 │   ├── tests/               31 tests de l'assistant et des voix locales (node --test)
 │   └── scripts/             vérification des contrastes WCAG
 ├── demo-statique/           build prêt à héberger (mode démo, sans serveur, PWA hors connexion)
-├── docs/                    plan de travail de la finale, phrases de l'assistant à traduire
+├── docs/                    plan de la finale, viabilité (VIABILITE.md), phrases de l'assistant à traduire, dossier IPDCP
 └── docker-compose.yml       PostgreSQL 16 (développement) ; API en plus avec --profile pilote
 ```
 
@@ -232,7 +236,7 @@ Aucune clé d'API externe n'est nécessaire : l'assistant vocal utilise la recon
 
 | Rôle | Identifiant | Ce qu'on peut tester |
 |---|---|---|
-| Parent | `akouvi` | Parcours d'Ama (14 mois), événement à régulariser, agenda, services, univers d'éveil, assistant |
+| Parent | `akouvi` | Parcours d'Ama (14 mois), événement à régulariser, agenda, services, univers d'éveil, assistant, **don de voix** (Assistant → Éwé ou Kabyè) |
 | Maman enceinte | `efua` | Suivi de grossesse (7e mois), messages avec la maternité, « Mon bébé est né » |
 | Parent (nouveau-né) | `kafui` | Kossi (20 jours), démarche de naissance en attente d'un complément |
 | Sage-femme | `sagefemme` | Messages des mamans, fixer un rendez-vous prénatal (n° **025**), demandes |
@@ -243,7 +247,7 @@ Aucune clé d'API externe n'est nécessaire : l'assistant vocal utilise la recon
 | Structure préscolaire | `prescolaire` | Confirmer l'accueil des enfants orientés |
 | Crèche | `creche` (rôle Préscolaire) | Demandes d'inscription |
 | Service social | `social` | Orientations, demandes des familles, messages, règles de partage |
-| Administration | `admin` | Utilisateurs, rôles, journal d'accès, validation des contenus, **indicateurs d'impact** |
+| Administration | `admin` | Utilisateurs, rôles, journal d'accès, validation des contenus, **indicateurs d'impact**, voix éwé et kabyè (dons des familles) |
 
 L'écran de connexion remplit automatiquement l'identifiant quand on choisit un rôle (« Parent », « Maman enceinte », « Nouveau-né », « Sage-femme », « Mairie », « Crèche »…). Le lien `#/connexion?compte=efua` présélectionne un compte (tous les identifiants ci-dessus fonctionnent). Le rôle est déduit du compte.
 
@@ -259,12 +263,12 @@ Le déroulé minuté, le fil de démo de 10 minutes, la répartition des questio
 |---|---|---|
 | 0:00–1:30 | Problème, chiffres sourcés de l'accueil | A |
 | 1:30–3:30 | Solution et **5 dimensions** (santé, nutrition, préscolaire, protection, éveil) reliées aux domaines du développement | A |
-| 3:30–13:30 | Démo : structure de suivi et sage-femme, assistant, naissance et mairie, orientation suivie, éwé, déménagement, mode avion et *123#, impact par dimension | A, B |
+| 3:30–13:30 | Démo : structure de suivi et sage-femme, assistant, naissance et mairie, orientation suivie, don de voix en éwé, déménagement, mode avion et *123#, impact par dimension | A, B |
 | 13:30–16:00 | Faisabilité : architecture, tests, hors connexion, téléphone / tablette / ordinateur | C |
 | 16:00–19:00 | Viabilité : coûts par poste, financements visés, étapes, réplication, pérennité ([docs/VIABILITE.md](docs/VIABILITE.md)) | D |
 | 19:00–20:00 | Conclusion et demande d'accompagnement | E |
 
-Préparer avant : la démo installée sur un téléphone (« Ajouter à l'écran d'accueil »), ouverte une fois en ligne, une vidéo gardée sur le téléphone, puis « Réinitialiser la démo ».
+Préparer avant : la démo installée sur un téléphone (« Ajouter à l'écran d'accueil »), ouverte une fois en ligne, une vidéo gardée sur le téléphone, le micro autorisé pour le site (un essai de don de voix), puis « Réinitialiser la démo ».
 
 ### Scénario v2 détaillé (environ 6 minutes)
 
@@ -327,6 +331,7 @@ Le fichier `_headers` (Netlify) empêche la mise en cache de `ngsw-worker.js` et
 - La **demande d'orientation « Protection »** n'est pas un signalement officiel ; les numéros d'urgence officiels seront intégrés après validation.
 - La **messagerie** n'envoie pas de notification push : la famille voit un rappel discret dans l'application.
 - Le **calendrier vaccinal** n'est pas codé dans l'application : les dates sont saisies par le centre de santé selon le calendrier officiel.
+- Le **don de voix** demande un navigateur qui autorise le micro (site en HTTPS). Dans la démo, la voix reste dans le navigateur. Chaque don doit être écouté par une personne qui parle la langue avant publication ; aucun fichier d'entraînement d'IA n'est préparé à partir de ces dons.
 
 ## 7. Pistes pour la suite (pilote)
 
