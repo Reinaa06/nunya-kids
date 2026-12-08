@@ -83,7 +83,7 @@ Préparée pour la finale à partir de la grille d'évaluation et de l'audit du 
 
 ### Ajouts du 8 décembre (soir) : villes, établissements, créneaux, mairie
 
-> Ces ajouts sont dans le code et testés (API et démo). **La démo en ligne et le dossier `demo-statique/` ne les contiennent pas encore** : il faut reconstruire `demo-statique` puis redéployer sur Vercel (section 5).
+> Ces ajouts sont testés (API et démo) et en ligne sur la démo Vercel depuis le 8 décembre au soir ; `demo-statique/` est reconstruit.
 
 | Fonctionnalité | Ce qu'elle apporte |
 |---|---|

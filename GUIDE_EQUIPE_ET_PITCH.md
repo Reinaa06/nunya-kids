@@ -1,6 +1,6 @@
 # NUNYA KIDS — Guide de l'équipe et kit de pitch
 
-Mis à jour le 8 décembre 2026 au soir (villes, établissements et avis, vidéos grossesse, créneaux, demandes anonymes jusqu'à l'acceptation). **Attention : la démo Vercel ne contient pas encore ces ajouts** (§ 10) ; les étapes 2 et 4 du fil de démo (§ 14) décrivent la nouvelle version. Le [README](README.md) reste la référence complète : historique des versions, variables d'environnement, comptes, limites. Ce guide sert à **comprendre vite**, **lancer sans se tromper** et **présenter la finale sans paniquer**.
+Mis à jour le 8 décembre 2026 au soir (villes, établissements et avis, vidéos grossesse, créneaux, demandes anonymes jusqu'à l'acceptation). Ces ajouts sont en ligne sur la démo Vercel ; les étapes 2 et 4 du fil de démo (§ 14) ont changé. Le [README](README.md) reste la référence complète : historique des versions, variables d'environnement, comptes, limites. Ce guide sert à **comprendre vite**, **lancer sans se tromper** et **présenter la finale sans paniquer**.
 
 > Toutes les données de la démo sont **fictives**. NUNYA KIDS ne pose aucun diagnostic et ne remplace ni les carnets officiels ni les professionnels.
 
@@ -217,13 +217,13 @@ Les messages « Modèle de langage : OSError / ValueError / KeyError » pendant 
 
 | Lien | Version servie | Remarque |
 |---|---|---|
-| https://nunya-kids.vercel.app | Version du 8 décembre (matin) : don de voix en éwé et kabyè, 5 dimensions, suivi par la sage-femme, quartier, déménagement, vidéos hors connexion, « Prêter ma voix ». **Pas encore** : villes, établissements et avis, vidéos grossesse, créneaux, demandes anonymes jusqu'à l'acceptation | **Seul lien à donner** ; c'est celui de `NOTES_DEPOT.txt`. À redéployer pour montrer les ajouts du soir |
+| https://nunya-kids.vercel.app | **La plus récente** (8 décembre au soir) : villes, établissements et avis, vidéos grossesse, créneaux, demandes anonymes jusqu'à l'acceptation, mairie ; don de voix en éwé et kabyè, 5 dimensions, suivi par la sage-femme, déménagement, vidéos hors connexion, « Prêter ma voix » | **Seul lien à donner** ; c'est celui de `NOTES_DEPOT.txt` |
 | https://nunya-kids.netlify.app | Plus ancienne (avant la correction du micro) | Ne plus la donner ; mise à jour en attente de l'accès au compte Netlify |
 | Dossier `demo-statique/` du dépôt | Identique à la démo Vercel | Copie hors ligne du site : `npx serve demo-statique` |
 
-Pour mettre en ligne les ajouts du soir : reconstruire `demo-statique` (`npx ng build --configuration demo`, puis copier `dist/nunya-kids/browser`), puis `npx vercel deploy demo-statique --prod`, et rejouer le fil de démo sur le site.
+Pour une prochaine mise en ligne : reconstruire `demo-statique` (`npx ng build --configuration demo`, puis copier `dist/nunya-kids/browser`), puis `npx vercel deploy demo-statique --prod`, et rejouer le fil de démo sur le site.
 
-Après une mise à jour, un téléphone qui avait déjà ouvert le site peut afficher l'ancienne version **une fois** : recharger la page. La version du 7 décembre remet aussi les données de démo à zéro, avec les nouveaux exemples.
+Après une mise à jour, un téléphone qui avait déjà ouvert le site peut afficher l'ancienne version **une fois** : recharger la page. La version du 8 décembre au soir remet aussi les données de démo à zéro, avec les nouveaux exemples (Marie Mensah, M. Koffi, NAI-003) : **réinstaller ou recharger l'app sur les téléphones de la finale**.
 
 ---
 

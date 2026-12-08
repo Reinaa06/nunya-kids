@@ -25,7 +25,7 @@ NOUVEAUTÉS DE LA FINALE
 - Téléphone simple (*123#, simulé) : prochain rendez-vous, état de l'acte de naissance, rappel par un agent communautaire.
 - Les 5 dimensions de la petite enfance (santé, nutrition, éducation préscolaire, protection, éveil), reliées aux domaines du développement (physique, cognitif, langage, socio-émotionnel), présentées sur l'accueil et suivies dans les indicateurs d'impact. L'application ne mesure pas le développement d'un enfant.
 - Indicateurs d'impact pour l'administration (données de démonstration, jamais nominatives).
-- Ajouts du 8 décembre au soir (dans le code et testés ; la démo en ligne sera mise à jour) :
+- Ajouts du 8 décembre au soir (testés, en ligne sur la démo) :
   · Ville, quartier, commune : choix guidé, la ville filtre les quartiers.
   · Établissements de santé (hôpitaux, cliniques, CMS) filtrés par lieu, avec les notes et avis des parents : auteur jamais nommé, numéros et e-mails refusés, avis masquables par l'administration. Avis de démonstration, fictifs.
   · Vidéos grossesse : 3 vidéos YouTube de sages-femmes (titre, intervenante ou source, thème). Information générale, elles ne remplacent pas une consultation ; internet nécessaire.

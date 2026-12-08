@@ -7,8 +7,7 @@
 > Code : tout le lot v3 est livré, plus les ajouts de la section 9 (suivi par une sage-femme, localisation,
 > 5 dimensions, don de voix en éwé et kabyè, puis villes, établissements et avis, vidéos grossesse, créneaux,
 > demandes anonymes jusqu'à l'acceptation). 204 tests de l'API, 36 tests côté application, contrastes AA.
-> Démo en ligne : https://nunya-kids.vercel.app (mot de passe demo1234) ; elle ne contient pas encore les
-> ajouts du 8 décembre au soir (section 9) : reconstruire `demo-statique` et redéployer.
+> Démo en ligne à jour, ajouts du 8 décembre au soir compris : https://nunya-kids.vercel.app (mot de passe demo1234).
 > Hors code : document de viabilité fait (`docs/VIABILITE.md`), déroulé de 20 minutes et questions prêts
 > (GUIDE_EQUIPE_ET_PITCH.md, Partie C). Restent les tâches humaines de la section 10.
 >
@@ -347,7 +346,7 @@ Tous testés (API et démo), reproduits dans `demo-db.ts` et en ligne sur Vercel
 - **Don de voix en éwé et kabyè depuis l'assistant** : proposé au choix de la langue ; micro affiché seulement après un accord explicite ; son gardé sur le téléphone (IndexedDB) puis envoyé au retour du réseau, sans doublon ; écoute par l'administration puis essai à publier ; copie et effacement avec le compte (critères A, B et C).
 - **Viabilité** : `docs/VIABILITE.md` (critère D). **Présentation** : guide au format 20 + 10 minutes (critère E).
 
-Ajouts du 8 décembre au soir : testés (API, démo, parcours automatisé dans la démo compilée), reproduits dans `demo-db.ts`, **pas encore en ligne**.
+Ajouts du 8 décembre au soir : testés (API, démo, parcours automatisé dans la démo compilée), reproduits dans `demo-db.ts`, en ligne sur Vercel (parcours automatisé rejoué sur le site).
 
 - **Ville → Quartier → Commune** : choix guidé du lieu de vie, du lieu de naissance, du déménagement et du nouveau profil ; la ville est portée par les profils, les demandes et les structures (critère A).
 - **Établissements de santé** : hôpitaux, cliniques, CMS filtrés par ville, quartier, commune et type ; notes et avis des parents (un par parent, auteur jamais nommé, numéros et e-mails refusés, envoi au retour du réseau, modération par l'administration) (critères A et C).
@@ -358,7 +357,8 @@ Ajouts du 8 décembre au soir : testés (API, démo, parcours automatisé dans l
 
 ## 10. À faire par l'équipe avant le 9 décembre, 9 h
 
-- [ ] Reconstruire `demo-statique`, redéployer sur Vercel et rejouer le fil de démo du guide sur le site (ajouts du 8 décembre au soir).
+- [x] Reconstruire `demo-statique`, redéployer sur Vercel et rejouer le parcours sur le site (ajouts du 8 décembre au soir).
+- [ ] Recharger ou réinstaller l'app sur les téléphones de la finale : la nouvelle version remet les données de démo à zéro.
 - [ ] Se répartir les rôles (Personne 1 : problème, impact, viabilité ; Personne 2 : démo, technique) et répéter **trois fois au chronomètre**.
 - [ ] Préparer les **slides** (une par partie du déroulé) et la **vidéo de secours** de la démo.
 - [ ] Enregistrer au moins quelques phrases en éwé ou en kabyè avec une personne qui parle la langue (don de voix ou « Prêter ma voix »), puis les écouter et les publier.
