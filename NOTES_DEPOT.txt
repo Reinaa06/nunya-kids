@@ -43,9 +43,17 @@ NOUVEAUTÉS DE LA FINALE
 5. « sante » : Naissances → n° 025 → la fiche part à la mairie. « mairie » : le dossier n'affiche que sa référence → « Accepter le dossier » → « En cours de traitement » → confirmer l'enregistrement (NAI-003 est aussi prêt à accepter).
 6. « akouvi » : Mon quartier et mon suivi → enregistrer ville Lomé, quartier Tokoin → « Mon enfant y est déjà suivi » (Maternité du centre de santé) → Signaler un déménagement → ville Lomé, quartier Bè (commune reconnue) : la maternité est prévenue.
 7. « akouvi » : Assistant → « Éwé » → accepter de donner sa voix → le micro apparaît → enregistrer, réécouter, envoyer.
-8. Mode avion (ou « Simuler hors connexion ») → Agenda → « Je serai présent·e » : l'action attend, puis part au retour du réseau. Univers d'éveil : « Les girafes au zoo », gardée avant avec « Garder sans internet », se lit sans réseau ; les vidéos YouTube indiquent qu'elles demandent internet. Puis Téléphone simple (*123#).
+8. Mode avion (ou « Simuler hors connexion ») → Agenda → « Je serai présent·e » : l'action attend, puis part au retour du réseau. Univers d'éveil : « Les girafes au zoo », gardée avant avec « Garder sans internet » (voir SUR TÉLÉPHONE ci-dessous), se lit sans réseau ; les vidéos YouTube indiquent qu'elles demandent internet. Puis Téléphone simple (*123#).
 9. « admin » : Indicateurs d'impact (5 dimensions) ; Voix éwé et kabyè → Dons des familles.
 Choisir un rôle remplit l'identifiant ; le lien #/connexion?compte=kafui ouvre directement un compte. « Réinitialiser la démo » (menu) remet tout à zéro : DEM-004 et NAI-003 redeviennent anonymes.
+
+SUR TÉLÉPHONE, POUR TESTER SANS INTERNET (5 min, en ligne, avant les tests ci-dessus)
+1. Android avec Chrome, hors navigation privée : ouvrir le lien de la démo → menu de Chrome → « Ajouter à l'écran d'accueil ». Ouvrir l'app depuis son icône et la laisser ouverte en ligne 30 secondes.
+2. « akouvi » → Univers d'éveil → « Les girafes au zoo » → « Garder sans internet » → badge « Sans internet » (5,5 Mo).
+3. Le micro est demandé au premier enregistrement d'un don de voix (étape 7) : l'autoriser.
+4. Mode avion → fermer puis rouvrir l'app : elle s'ouvre et la vidéo des girafes se lit.
+5. Menu → « Réinitialiser la démo » pour repartir de zéro : la vidéo gardée reste ; le lieu d'Ama est à enregistrer de nouveau (étape 6).
+Sur iPhone, la lecture de la vidéo des girafes (format WebM) n'a pas été vérifiée.
 
 GARANTIES
 - Accès par rôle vérifié côté serveur ; un professionnel voit « Enfant n° 014 · 14 mois », jamais le dossier complet.
