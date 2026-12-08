@@ -1,6 +1,6 @@
 # NUNYA KIDS — Guide de l'équipe et kit de pitch
 
-Mis à jour le 7 décembre 2026 (commit `38c1bdd` pour le code). Le [README](README.md) reste la référence complète : historique des versions, variables d'environnement, comptes, limites. Ce guide sert à **comprendre vite**, **lancer sans se tromper** et **présenter la finale sans paniquer**.
+Mis à jour le 8 décembre 2026 (commit `91f6fd0` pour le code). Le [README](README.md) reste la référence complète : historique des versions, variables d'environnement, comptes, limites. Ce guide sert à **comprendre vite**, **lancer sans se tromper** et **présenter la finale sans paniquer**.
 
 > Toutes les données de la démo sont **fictives**. NUNYA KIDS ne pose aucun diagnostic et ne remplace ni les carnets officiels ni les professionnels.
 
@@ -50,6 +50,7 @@ Le même frontend tourne en deux modes :
 | Vidéos gardées sur le téléphone (fichiers .mp4 / .webm) | Les 18 vidéos actuelles sont sur YouTube : elles demandent internet | Fichiers vidéo validés et hébergés par l'équipe |
 | Mécanisme des voix éwé/kabyè (enregistrer, vérifier, publier) | — | **Les enregistrements eux-mêmes** : aucun n'est encore fait (voir § 5) |
 | Collecte publique « Prêter ma voix » (§ 5) | En démo, les envois restent dans le navigateur | Hébergement du serveur pour une vraie collecte |
+| Don de voix depuis l'assistant (§ 5) : proposé au choix de l'éwé ou du kabyè, micro seulement après accord, gardé sur le téléphone, envoyé au retour du réseau, écouté par l'administration | En démo, la voix reste dans le navigateur | Écoute de chaque don par une personne qui parle la langue, avant publication |
 | Copie et effacement des données, durées de conservation | — | Responsable des données et déclaration IPDCP (`docs/DOSSIER_IPDCP.md`) |
 
 ## 3. Architecture
@@ -114,6 +115,7 @@ Navigateur (Angular 22, PWA)
 | Vidéos hors connexion | `frontend/src/app/shared/videos.ts`, `shared/video-cache.ts` |
 | Synchronisation hors connexion | `backend/core/sync.py` · `frontend/src/app/core/offline/` |
 | Voix éwé/kabyè, collecte publique | `backend/core/voices.py`, `collect.py` · `pages/voice-studio.ts`, `pages/contribute.ts`, `pages/admin/voices.ts`, `pages/admin/collect.ts`, `shared/recorder.ts` |
+| Don de voix depuis l'assistant | `backend/core/voices.py` (`VoiceGift…View`), `tests_don_voix.py` · `pages/famille/voice-gift.ts`, `core/assistant/voice-gift.service.ts` (IndexedDB, envoi au retour du réseau) |
 | Assistant | `frontend/src/app/core/assistant/` · `backend/core/assistant.py` (Groq) |
 | Comptes, SMS, USSD, données personnelles | `backend/core/accounts.py`, `sms.py`, `ussd.py`, `privacy.py` |
 | Démo sans serveur | `frontend/src/app/core/demo/demo-db.ts` (+ `demo-backend.interceptor.ts`) |
@@ -205,7 +207,7 @@ Les messages « Modèle de langage : OSError / ValueError / KeyError » pendant 
 
 | Lien | Version servie | Remarque |
 |---|---|---|
-| https://nunya-kids.vercel.app | **La plus récente** : suivi par la sage-femme, quartier, déménagement, vidéos hors connexion, « Prêter ma voix » | **Seul lien à donner** ; c'est celui de `NOTES_DEPOT.txt` |
+| https://nunya-kids.vercel.app | **La plus récente** : don de voix en éwé et kabyè, 5 dimensions, suivi par la sage-femme, quartier, déménagement, vidéos hors connexion, « Prêter ma voix » | **Seul lien à donner** ; c'est celui de `NOTES_DEPOT.txt` |
 | https://nunya-kids.netlify.app | Plus ancienne (avant la correction du micro) | Ne plus la donner ; mise à jour en attente de l'accès au compte Netlify |
 | Dossier `demo-statique/` du dépôt | Identique à la démo Vercel | Copie hors ligne du site : `npx serve demo-statique` |
 
@@ -222,7 +224,7 @@ Après une mise à jour, un téléphone qui avait déjà ouvert le site peut aff
 | Critère | Points | Où (parties du § 13, étapes de démo du § 14) | Preuve à montrer |
 |---|---|---|---|
 | **A. Impact** | 30 | partie 2 ; démo 1, 2, 4, 5, 7, 9 | Les 5 dimensions et les domaines du développement (accueil, section « Les 5 dimensions ») ; choix de la structure (CMS, hôpital, clinique) ; prise en charge annoncée avec le nom ; déménagement ; indicateurs par dimension |
-| **B. Innovation** | 20 | démo 3, 4, 6, 8 | Voix humaines en éwé et kabyè (jamais de traduction automatique) ; *123# et SMS simulés ; même profil de la grossesse à la mairie ; mode avion |
+| **B. Innovation** | 20 | démo 3, 4, 6, 8 | Voix humaines en éwé et kabyè (jamais de traduction automatique), données par les familles depuis l'assistant ; *123# et SMS simulés ; même profil de la grossesse à la mairie ; mode avion |
 | **C. Faisabilité** | 20 | partie 4 ; démo 8 | Architecture simple, 193 + 31 tests, réglages de production, téléphone / tablette / ordinateur, faible connexion |
 | **D. Viabilité** | 20 | partie 5 | `docs/VIABILITE.md` : coûts par poste, financements **visés**, étapes, réplication, intégration, pérennité |
 | **E. Présentation** | 10 | toute la présentation | Une seule histoire, minutage tenu, réponses courtes et honnêtes |
@@ -231,6 +233,7 @@ Après une mise à jour, un téléphone qui avait déjà ouvert le site peut aff
 
 - [ ] Téléphone chargé, **app installée** depuis https://nunya-kids.vercel.app (« Ajouter à l'écran d'accueil »), ouverte une fois **en ligne** pendant au moins 30 secondes.
 - [ ] Menu → **« Réinitialiser la démo »** juste avant de passer.
+- [ ] **Micro autorisé** pour le site sur le téléphone : faire un essai de don de voix une fois, puis réinitialiser la démo. Préparer la phrase à dire en éwé (ou en kabyè) avec une personne qui parle la langue.
 - [ ] Une vidéo gardée sur le téléphone (Univers d'éveil → « Garder sans internet »), pour la montrer en mode avion.
 - [ ] Le même lien ouvert sur l'ordinateur de secours, en navigation normale (pas privée), et sur une tablette si possible.
 - [ ] Vidéo de secours de la démo sur le téléphone **et** sur une clé USB.
@@ -263,7 +266,7 @@ Se connecter avec `#/connexion?compte=…` et le mot de passe `demo1234`. Chaque
 2. **La sage-femme accepte une nouvelle maman (1 min 30 · A)**
    - Action : `sagefemme` → **Demandes** → DEM-004 (une autre maman fictive, enfant n° 027, qui a choisi cette maternité) → **« Accepter le suivi »** → **Mes patientes** : la nouvelle patiente apparaît → **Planifier** une consultation prénatale.
    - À dire : « Seule une sage-femme peut accepter un suivi. La famille reçoit aussitôt un message avec son nom, et le rendez-vous arrive dans son agenda avec un rappel discret. »
-3. **L'assistant, sans savoir lire (1 min · B)**
+3. **L'assistant, sans savoir lire (30 s · B)**
    - Action : `efua` → **Assistant** → carte *Rendez-vous de demain*.
    - À dire : « Elle touche une image, l'assistant répond. Au moindre signe d'alerte, il renvoie au centre de santé : aucun diagnostic. »
 4. **La naissance, puis la mairie (1 min 30 · A, B)**
@@ -273,9 +276,11 @@ Se connecter avec `#/connexion?compte=…` et le mot de passe `demo1234`. Chaque
    - Action : `sante` → orientation de l'enfant **014** vers le *Service social* (consentement du parent vérifié) → `social` → *Accuser réception* → *Confirmer la prise en charge*. Retour `akouvi` → **Orientations** ou **Messages** : « … est prise en charge par … » avec le nom.
    - À dire : « Le professionnel voit “Enfant n° 014 · 14 mois”, jamais le dossier. Ce n'est pas un signalement officiel. »
    - Si le temps le permet : `akouvi` → **Préscolaire** → demande d'inscription.
-6. **Les langues (1 min · B)**
-   - Action : `akouvi` → **Assistant** → langue **Éwé** → message « pas encore enregistrées » → **« Prêtez votre voix »**.
-   - À dire : « Pas de voix de synthèse ni de traduction automatique en éwé et en kabyè : des voix humaines, collectées et écoutées avant publication. Le mécanisme est prêt ; les enregistrements sont la prochaine étape. »
+6. **Les langues : donner sa voix (1 min 30 · B)**
+   - Action : `akouvi` → **Assistant** → toucher **Éwé** → le panneau « Vous parlez éwé ? Donnez votre voix » s'ouvre : **pas encore de micro**. Cocher les deux cases obligatoires → **« Oui, je donne ma voix »** → le micro apparaît → dire la phrase en éwé (3 à 5 secondes) → réécouter → **« Envoyer ma voix »**.
+   - À dire : « Pas de voix de synthèse ni de traduction automatique : ce sont les familles elles-mêmes qui donnent leur voix. Rien n'est enregistré sans leur accord, et chaque voix est écoutée avant d'être publiée. Les premiers enregistrements sont la prochaine étape. »
+   - Pour aller plus loin (si une question le demande) : `admin` → **Voix éwé et kabyè** → « Dons des familles » → écouter → « Préparer pour publication ». Aucun nom de famille n'apparaît.
+   - Bonus en mode avion (étape 8) : un don fait hors connexion affiche « En attente du réseau », puis « Envoyée » au retour du réseau.
 7. **Déménagement (45 s · A)**
    - Action : `akouvi` → Menu → **Mon quartier et mon suivi** → **Signaler un déménagement**.
    - À dire : « Les services qui suivent l'enfant sont prévenus et décident du relais. »
@@ -302,7 +307,9 @@ Ne pas faire « Signaler un déménagement » avec `efua` : l'histoire se compli
 | En quoi touchez-vous les 5 dimensions ? | « Chaque étape du parcours relève d'une dimension : santé, nutrition, préscolaire, protection, éveil. Les indicateurs sont suivis par dimension. Le lien avec le développement physique, cognitif, langagier et socio-émotionnel suit le cadre Nurturing Care ; nous ne mesurons pas le développement de l'enfant. » |
 | Et la confidentialité des enfants ? | « Minimum de données : prénom et date de naissance. Un professionnel voit “Enfant n° 014 · 14 mois”, jamais le dossier. Accès par rôle vérifié par le serveur, journal des accès, consentement retirable, export et effacement. Dossier IPDCP préparé. » |
 | L'IA donne-t-elle des conseils médicaux ? | « Non. L'assistant répond avec des phrases fixes tirées de l'application. Au moindre signe d'alerte, il renvoie au centre de santé. L'IA générative est facultative, côté serveur, avec l'accord du parent. » |
-| Vos voix éwé et kabyè sont-elles prêtes ? | « Le mécanisme oui, les enregistrements pas encore. Nous refusons la traduction automatique : voix humaines, écoutées avant publication. » |
+| Vos voix éwé et kabyè sont-elles prêtes ? | « Le mécanisme oui, les enregistrements pas encore. Nous refusons la traduction automatique : voix humaines, données par les familles depuis l'assistant ou sur la page « Prêter ma voix », écoutées avant publication. » |
+| Et le consentement pour la voix ? | « Rien n'est enregistré sans un accord explicite : 18 ans ou plus, usage dans l'assistant ; l'entraînement d'une IA est un accord à part, facultatif. Le micro n'apparaît qu'après l'accord. Le nom n'est jamais montré, chaque don peut être retiré et il est effacé avec le compte. » |
+| Et si la famille n'a pas de réseau quand elle enregistre ? | « La voix est gardée sur le téléphone et part toute seule au retour du réseau, une seule fois. » |
 | Et les familles sans smartphone ? | « Un service *123#, simulé ici, et les agents communautaires qui relaient les rappels de vive voix. Un service essentiel ne dépend jamais de l'application. » |
 | Comment la famille sait-elle qui la suit ? | « Elle choisit sa structure près de son quartier, CMS, hôpital ou clinique. Dès qu'une sage-femme ou un service la prend en charge, elle reçoit un message avec son nom. Si elle déménage, les services sont prévenus. » |
 | Vous localisez les familles ? | « Seulement le quartier et la commune, jamais d'adresse précise, et seuls les services qui suivent l'enfant les voient. Les lieux de la démo sont fictifs. » |
@@ -328,6 +335,7 @@ Ne pas faire « Signaler un déménagement » avec `efua` : l'histoire se compli
 | « renvoie vers le centre de santé » | « diagnostique », « conseille un traitement » |
 | « soutient le développement » | « mesure », « évalue » le développement |
 | « voix humaines, à enregistrer » | « l'app parle éwé » (pas encore vrai) |
+| « la famille donne sa voix, écoutée avant usage » | « l'app apprend l'éwé toute seule » |
 | « simulé » (SMS, USSD) | « envoyé par SMS » |
 | « coût à chiffrer sur devis » | un montant sans source |
 
@@ -341,10 +349,11 @@ Ne pas faire « Signaler un déménagement » avec `efua` : l'histoire se compli
 | Données incohérentes après des essais | Menu → **« Réinitialiser la démo »**. |
 | L'ancienne version s'affiche | Recharger la page (une mise à jour attend). |
 | Le micro ne répond pas | Utiliser les **cartes questions** : « C'est fait pour ça, elles marchent partout. » |
+| Micro bloqué pendant le don de voix | Le message « Le micro est bloqué » s'affiche : « Rien n'est enregistré sans micro autorisé. » Montrer « Choisir un audio du téléphone », ou passer à l'étape suivante. |
 | Projecteur ou téléphone en panne | Lancer la vidéo de secours, commenter en direct. |
 | En retard sur le minutage | Appliquer la règle « si le temps manque » du § 14 ; ne jamais rogner la viabilité (§ 13, partie 5). |
 | Trou de mémoire | Revenir à la phrase clé : « le bon service, au bon moment, pour chaque enfant », puis reprendre au tableau du § 13. |
 
 ## 18. Antisèche d'une ligne
 
-**Problème** dispersé → **5 dimensions, un parcours relié de la grossesse à 6 ans** → **démo : Efua choisit sa structure, la sage-femme accepte, naissance, mairie, orientation suivie, éwé, déménagement, mode avion, *123#, impact par dimension** → **technique testée** → **viabilité par étapes, partenaires visés** → « le bon service, au bon moment, pour chaque enfant ».
+**Problème** dispersé → **5 dimensions, un parcours relié de la grossesse à 6 ans** → **démo : Efua choisit sa structure, la sage-femme accepte, naissance, mairie, orientation suivie, don de voix en éwé, déménagement, mode avion, *123#, impact par dimension** → **technique testée** → **viabilité par étapes, partenaires visés** → « le bon service, au bon moment, pour chaque enfant ».
