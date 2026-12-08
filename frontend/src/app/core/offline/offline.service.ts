@@ -52,6 +52,8 @@ const QUEUEABLE: [string, RegExp, string][] = [
   ['PATCH', /^\/api\/tasks\/\d+\/$/, "Mettre à jour une tâche d'agent"],
   ['POST', /^\/api\/births\/\d+\/advance\/[a-z_]+\/$/, 'Faire avancer un dossier de naissance'],
   ['POST', /^\/api\/births\/\d+\/provided\/$/, 'Indiquer que les informations ont été fournies'],
+  ['POST', /^\/api\/structures\/\d+\/reviews\/$/, 'Donner un avis sur un établissement de santé'],
+  ['DELETE', /^\/api\/structures\/\d+\/reviews\/$/, 'Retirer mon avis sur un établissement'],
 ];
 
 export function queueLabel(method: string, path: string): string | null {

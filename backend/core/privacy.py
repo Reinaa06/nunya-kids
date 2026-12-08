@@ -128,6 +128,9 @@ class ExportAccountView(APIView):
             "dons_de_voix": [{"langue": g.get_language_display(), "phrase": g.key, "texte": g.text, "etat": g.get_status_display(),
                               "accord_entrainement_ia": g.consent_training, "date": g.created_at}
                              for g in user.voice_gifts.defer("audio")],
+            "avis_etablissements": [{"etablissement": r.structure.name, "note": r.rating, "avis": r.comment,
+                                     "masque_par_l_administration": r.hidden, "date": r.updated_at}
+                                    for r in user.structure_reviews.select_related("structure")],
             "autres_demandes": ServiceRequestSerializer(user.service_requests.filter(own), many=True, context=ctx).data,
             "autres_conversations": _conversations(convs, ctx),
             "activite": [{"date": x.created_at, "action": f"{x.action_label} : {x.resource_label}"}

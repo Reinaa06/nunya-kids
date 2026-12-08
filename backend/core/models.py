@@ -76,7 +76,9 @@ class Structure(models.Model):
     name = models.CharField(max_length=120)
     kind = models.CharField(max_length=20, choices=Kind.choices)
     area = models.CharField("quartier / localité", max_length=80, blank=True)
-    # Localisation : le répertoire des structures sert aussi de référentiel des communes et quartiers connus.
+    # Localisation : le répertoire des structures sert aussi de référentiel des villes, quartiers et communes connus
+    # (ville → quartier → commune).
+    ville = models.CharField(max_length=80, blank=True)
     commune = models.CharField(max_length=80, blank=True)
     country = models.CharField("pays", max_length=60, default="Togo")
     facility = models.CharField("type d'établissement", max_length=10, choices=Facility.choices, blank=True)
@@ -215,10 +217,12 @@ class Child(models.Model):
     deletion_notice_at = models.DateTimeField("famille prévenue de l'effacement", null=True, blank=True)
     # Où vit l'enfant aujourd'hui (déclaré par la famille ; un changement passe par « Signaler un déménagement »)
     country = models.CharField("pays", max_length=60, default="Togo")
+    ville = models.CharField(max_length=80, blank=True)
     commune = models.CharField(max_length=80, blank=True)
     quartier = models.CharField(max_length=80, blank=True)
     # Où l'enfant est né : reconnu à la déclaration de naissance (commune de la structure qui déclare) ou saisi
     birth_country = models.CharField("pays de naissance", max_length=60, blank=True)
+    birth_ville = models.CharField("ville de naissance", max_length=80, blank=True)
     birth_commune = models.CharField("commune de naissance", max_length=80, blank=True)
     birth_quartier = models.CharField("quartier de naissance", max_length=80, blank=True)
     # Structure de suivi : choisie dans le répertoire (et acceptée par une sage-femme) ou indiquée par la famille
@@ -335,6 +339,8 @@ class JourneyStep(models.Model):
     status = models.CharField(max_length=10, choices=Status.choices, default=Status.TO_PLAN)
     date = models.DateField(null=True, blank=True)
     time = models.TimeField(null=True, blank=True)
+    # Durée prévue (minutes) : sert à la planification des créneaux (core/scheduling.py). Vide = durée par défaut.
+    duration_minutes = models.PositiveSmallIntegerField(null=True, blank=True)
     priority = models.CharField(max_length=8, choices=Priority.choices, default=Priority.NORMALE)
     # Structure responsable (celle qui a fixé le rendez-vous) : destinataire des demandes de régularisation
     structure = models.ForeignKey("Structure", null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
@@ -444,8 +450,14 @@ class Video(models.Model):
     file_url = models.CharField("adresse du fichier vidéo (MP4 ou WebM)", max_length=300, blank=True)
     category = models.CharField(max_length=10, default="CHANSON", choices=[
         ("CHANSON", "Chansons"), ("CHIFFRES", "Chiffres"), ("LETTRES", "Lettres"),
-        ("COULEURS", "Couleurs"), ("CORPS", "Corps et hygiène")])
+        ("COULEURS", "Couleurs"), ("CORPS", "Corps et hygiène"), ("GROSSESSE", "Grossesse")])
     language = models.CharField(max_length=3, choices=[*LANGUAGES, ("GEJ", "Mina")], default="FR")
+    # Public : vidéos pour les enfants, ou conseils pour les femmes enceintes donnés par des médecins ou des
+    # sages-femmes (information générale : ne remplace jamais une consultation).
+    audience = models.CharField(max_length=10, default="ENFANT", choices=[("ENFANT", "Enfants"), ("GROSSESSE", "Femmes enceintes")])
+    speaker = models.CharField("intervenant (médecin, sage-femme…)", max_length=120, blank=True)
+    source = models.CharField("source (chaîne, institution)", max_length=120, blank=True)
+    theme = models.CharField("thème", max_length=80, blank=True)
 
     class Meta:
         ordering = ["id"]
@@ -536,6 +548,22 @@ class VoiceGift(models.Model):
         constraints = [models.UniqueConstraint(fields=["user", "client_id"], name="un_don_par_envoi")]
 
 
+class StructureReview(models.Model):
+    """Note (1 à 5) et avis d'un parent sur un établissement de santé : un avis par parent et par établissement,
+    modifiable. L'administration peut masquer un avis (donnée personnelle, propos déplacé)."""
+    structure = models.ForeignKey(Structure, on_delete=models.CASCADE, related_name="reviews")
+    author = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="structure_reviews")
+    rating = models.PositiveSmallIntegerField()
+    comment = models.CharField(max_length=500, blank=True)
+    hidden = models.BooleanField(default=False)
+    created_at = models.DateTimeField(default=timezone.now)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-updated_at"]
+        constraints = [models.UniqueConstraint(fields=["structure", "author"], name="un_avis_par_parent_et_structure")]
+
+
 class Review(models.Model):
     """Avis d'un participant sur l'enregistrement ou la phrase d'un autre : une seule fois par élément."""
     contributor = models.ForeignKey(Contributor, on_delete=models.CASCADE, related_name="reviews")
@@ -614,14 +642,15 @@ ACCESS_ACTION_LABELS = {
     "password": "Changement de mot de passe", "password_reset": "Mot de passe oublié", "phone": "Téléphone vérifié",
     "reset_access": "Mot de passe provisoire", "invite": "Invitation d'un deuxième parent",
     "join": "Deuxième parent ajouté", "unshare": "Deuxième parent retiré", "stop": "Suivi arrêté", "resume": "Suivi repris",
-    "terms": "Accord sur les données personnelles",
+    "terms": "Accord sur les données personnelles", "accept": "Dossier accepté", "hide": "Avis masqué",
+    "show": "Avis rendu visible",
 }
 ACCESS_RESOURCE_LABELS = {
     "session": "session", "account": "compte", "referral": "orientation", "birth": "dossier de naissance",
     "request": "demande", "conversation": "conversation", "appointment": "rendez-vous", "child": "profil",
     "content": "contenu", "user": "utilisateur", "structure": "structure", "sync": "actions hors connexion",
     "ussd": "service USSD", "task": "tâches", "voice": "voix en langue locale", "collect": "collecte des voix",
-    "patient": "patientes suivies", "move": "déménagement",
+    "patient": "patientes suivies", "move": "déménagement", "review": "avis sur un établissement",
 }
 
 
@@ -688,6 +717,8 @@ class BirthRecord(models.Model):
     missing_info = models.CharField("informations ou pièces demandées", max_length=240, blank=True)
     history = models.JSONField(default=list)
     created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+")
+    # Agent de la mairie qui a accepté le dossier : avant, la mairie ne voit qu'une demande minimale.
+    handled_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
     created_at = models.DateTimeField(default=timezone.now)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -697,6 +728,11 @@ class BirthRecord(models.Model):
     @staticmethod
     def next_reference():
         return next_reference(BirthRecord, "NAI")
+
+    @property
+    def details_hidden(self) -> bool:
+        """Dossier transmis mais pas encore accepté par un agent : la mairie ne voit que la référence et la structure."""
+        return self.status == self.Status.SENT and not self.handled_by_id
 
 
 class ServiceRequest(models.Model):

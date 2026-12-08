@@ -32,6 +32,7 @@ export const NAV: Record<Role, { subtitle: string; sections: NavSection[] }> = {
       ] },
       { title: 'Services', items: [
         { label: 'Mon quartier et mon suivi', icon: 'pin', link: '/famille/suivi' },
+        { label: 'Établissements de santé', icon: 'heart', link: '/famille/etablissements' },
         { label: 'Santé', icon: 'heart', link: '/famille/sante' },
         { label: 'Vaccination', icon: 'syringe', link: '/famille/vaccination' },
         { label: 'Nutrition', icon: 'leaf', link: '/famille/nutrition' },
@@ -39,6 +40,7 @@ export const NAV: Record<Role, { subtitle: string; sections: NavSection[] }> = {
         { label: 'Protection', icon: 'lock', link: '/famille/protection' },
         { label: 'Préscolaire et crèches', icon: 'school', link: '/famille/prescolaire' },
         { label: "Univers d'éveil", icon: 'sun', link: '/famille/eveil' },
+        { label: 'Vidéos grossesse', icon: 'play', link: '/famille/videos-grossesse' },
         { label: 'Conseils', icon: 'book', link: '/famille/conseils' },
         { label: 'Orientations', icon: 'send', link: '/famille/orientations' },
         // Simulation : le vrai service USSD se compose sur le téléphone, il n'a pas de page.

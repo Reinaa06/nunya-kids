@@ -39,9 +39,14 @@ const NEXT: Record<string, { a: ReqAction; l: string; primary?: boolean; reply?:
         <nk-date [date]="r.created_at" />
         <div class="grow">
           <div class="list-title">{{ r.kind_label }} · {{ r.category }}</div>
+          @if (r.identity_hidden) {
+            <div class="list-sub">{{ r.reference }} · Un parent a envoyé cette demande.
+              {{ r.handled_by_name ? '' : 'Son nom et ses informations s’afficheront quand vous l’accepterez.' }}</div>
+          } @else {
           <div class="list-sub">{{ r.reference }}{{ r.parent_name ? ' · ' + r.parent_name : '' }}{{ r.child ? ' · ' + (r.child_first_name ? r.child_first_name + ', ' : '') + r.child.label + ' (' + r.child.age_label + ')' : '' }}</div>
           @if (r.step_info) { <div class="list-sub">Rendez-vous concerné : {{ r.step_info.title }}{{ r.step_info.date ? ' du ' + (r.step_info.date | date: 'd MMM') : '' }} · {{ r.step_info.status_label }}</div> }
-          @if (r.child_place) { <div class="list-sub">Quartier : {{ r.child_place }}</div> }
+          }
+          @if (r.child_place) { <div class="list-sub">Lieu : {{ r.child_place }}</div> }
           @if (r.message) { <div class="list-sub">« {{ r.message }} »</div> }
           @if (r.handled_by_name) { <div class="list-sub">Pris en charge par {{ r.handled_by_name }}</div> }
           @if (r.contact) { <div class="list-sub">Contact : {{ r.contact }}</div> }
@@ -117,7 +122,9 @@ export class ProRequestsPage {
     this.api.advanceRequest(r.id, a, reply).subscribe({
       next: (x) => {
         this.busy.set(false); this.replying.set(null);
-        this.toast.ok(r.kind === 'SUIVI' && a === 'progress' ? `${x.reference} : suivi accepté. La famille reçoit un message avec votre nom.` : `${x.reference} : ${x.status_label}.`);
+        this.toast.ok(r.kind === 'SUIVI' && a === 'progress'
+          ? `${x.reference} : suivi accepté${x.parent_name ? ' pour ' + x.parent_name : ''}. Vous voyez maintenant ses informations ; la famille reçoit un message avec votre nom.`
+          : `${x.reference} : ${x.status_label}.`);
         this.reload();
       },
       error: (e) => { this.busy.set(false); this.error.set(errorMessage(e)); if (!this.replying()) this.toast.error(errorMessage(e)); },

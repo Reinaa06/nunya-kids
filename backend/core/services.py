@@ -310,8 +310,9 @@ def record_birth(*, child: Child, birth_date, first_name: str, birth_place: str,
     child.first_name = child.first_name or first_name
     place = user.structure
     if place and place.commune and not child.birth_commune:
-        # Commune et quartier de naissance reconnus : ceux de la structure qui déclare la naissance
+        # Ville, quartier et commune de naissance reconnus : ceux de la structure qui déclare la naissance
         child.birth_country, child.birth_commune, child.birth_quartier = place.country, place.commune, place.area
+        child.birth_ville = place.ville
     child.save()
     S = JourneyStep.Status
     if was_pregnancy:
@@ -363,6 +364,9 @@ def transmit_birth(record: BirthRecord, user, mairie=None):
 
 # action mairie → (statuts de départ autorisés, nouveau statut)
 BIRTH_TRANSITIONS = {
+    # « Accepter le dossier » : un agent habilité le prend en charge ; il voit alors les détails, la famille voit
+    # son nom et le statut « En cours de traitement ».
+    "accept": ({"SENT", "RECEIVED"}, "PROCESSING"),
     "receive": ({"SENT"}, "RECEIVED"),
     "request_info": ({"SENT", "RECEIVED", "PROCESSING"}, "INCOMPLETE"),
     "process": ({"SENT", "RECEIVED", "INCOMPLETE"}, "PROCESSING"),
@@ -380,10 +384,19 @@ def advance_birth(record: BirthRecord, action: str, user, note=""):
         if len(note.strip()) < 5:
             raise ValueError("Précisez les informations ou pièces à fournir.")
         record.missing_info = note.strip()
+    if not record.handled_by_id:
+        # Premier geste de la mairie sur ce dossier : la personne en devient responsable.
+        record.handled_by = user
     record.status = new
-    add_history(record, new, user, note)
+    add_history(record, new, user, note or ("Dossier accepté" if action == "accept" else ""))
     record.save()
-    if action == "receive":
+    if action == "accept":
+        notify_family(parent=record.child.parent, structure=record.mairie, child=record.child,
+                      subject="Enregistrement de la naissance",
+                      body=f"{taker(user)} est en charge de votre dossier de naissance {record.reference}. "
+                           "Statut : en cours de traitement. Ce suivi n'est pas un acte officiel d'état civil : "
+                           "l'acte de naissance reste délivré par la mairie selon ses procédures.")
+    elif action == "receive":
         notify_family(parent=record.child.parent, structure=record.mairie, child=record.child,
                       subject="Enregistrement de la naissance",
                       body=f"Le dossier de naissance {record.reference} est pris en charge par {taker(user)}. "
@@ -503,24 +516,26 @@ def structures_in_charge(child: Child) -> list:
 
 
 @transaction.atomic
-def report_move(child: Child, user, *, country, commune, quartier, moved_on=None, note="") -> list:
+def report_move(child: Child, user, *, country, commune, quartier, moved_on=None, note="", ville=None) -> list:
     """La famille signale un déménagement : l'adresse du profil change et chaque structure qui le suit reçoit un
     message pour décider de la suite (poursuite du suivi, ou relais vers une structure proche du nouveau domicile)."""
     if child.closed_at:
         raise ValueError("Ce suivi est arrêté.")
-    before = {"country": child.country, "commune": child.commune, "quartier": child.quartier}
-    after = {"country": country, "commune": commune, "quartier": quartier}
+    ville = child.ville if ville is None else ville
+    before = {"country": child.country, "ville": child.ville, "commune": child.commune, "quartier": child.quartier}
+    after = {"country": country, "ville": ville, "commune": commune, "quartier": quartier}
     if before == after:
         raise ValueError("C'est déjà l'adresse enregistrée pour ce profil.")
     informed = structures_in_charge(child)
-    child.country, child.commune, child.quartier = country, commune, quartier
+    child.country, child.ville, child.commune, child.quartier = country, ville, commune, quartier
     child.moves = list(child.moves or []) + [{
         "at": timezone.now().isoformat(), "on": moved_on.isoformat() if moved_on else None, "from": before, "to": after,
         "note": note[:200], "informed": [s.name for s in informed],
     }]
-    child.save(update_fields=["country", "commune", "quartier", "moves"])
+    child.save(update_fields=["country", "ville", "commune", "quartier", "moves"])
     when = f", à partir du {moved_on.strftime('%d/%m/%Y')}" if moved_on else ""
-    body = (f"Déménagement signalé par la famille ({child.public_label}) : {quartier}, {commune}, {country}{when}. "
+    where = ", ".join(x for x in (quartier, commune, ville, country) if x)
+    body = (f"Déménagement signalé par la famille ({child.public_label}) : {where}{when}. "
             + (f"Précision de la famille : {note[:200]}. " if note else "")
             + "Merci d'indiquer à la famille la suite du suivi : poursuite dans votre structure, "
               "ou relais vers une structure proche du nouveau domicile.")
@@ -558,8 +573,27 @@ def regularize_step(step: JourneyStep, outcome: str, user, reason="", want_new=F
     return req
 
 
+# --------------------------------------------------------------------------- planification
+BUSY_STATUSES = ("UPCOMING", "CONFIRMED", "POSTPONED")
+
+
+def occupied(user, day, child=None):
+    """Horaires déjà pris ce jour-là : rendez-vous fixés par cette personne, et rendez-vous de la patiente
+    (quelle que soit la structure). Liste de (début, fin, est_de_la_patiente)."""
+    from .scheduling import DURATION, to_min, to_time
+    q = Q(created_by=user)
+    if child is not None:
+        q |= Q(child=child)
+    out = []
+    for s in JourneyStep.objects.filter(q, date=day, time__isnull=False, status__in=BUSY_STATUSES):
+        end = min(to_min(s.time) + (s.duration_minutes or DURATION), 24 * 60 - 1)
+        out.append((s.time, to_time(end), child is not None and s.child_id == child.id))
+    return sorted(out, key=lambda x: x[0])
+
+
 # --------------------------------------------------------------------------- messagerie
-def propose_appointment(conv: Conversation, user, *, title, category, date_, time_=None, place="") -> JourneyStep:
+def propose_appointment(conv: Conversation, user, *, title, category, date_, time_=None, place="",
+                        duration=None) -> JourneyStep:
     """Le professionnel fixe un rendez-vous dans la conversation : il est ajouté à l'agenda de la famille."""
     if not conv.child:
         raise ValueError("Cette conversation n'est rattachée à aucun profil.")
@@ -569,6 +603,7 @@ def propose_appointment(conv: Conversation, user, *, title, category, date_, tim
         child=conv.child, title=title, category=category, status=JourneyStep.Status.UPCOMING, date=date_, time=time_,
         place=place or user.structure.name, note=f"Fixé par {user.structure.name} via la messagerie",
         confirmed_by_professional=True, created_by=user, structure=user.structure, priority=JourneyStep.Priority.HAUTE,
+        duration_minutes=duration,
     )
     if date_ > date.today():
         schedule_reminder(step)

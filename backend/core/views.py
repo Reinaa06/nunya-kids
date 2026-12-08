@@ -6,7 +6,7 @@ from django.conf import settings
 from django.contrib.auth import authenticate, get_user_model
 from django.core.cache import cache
 from django.db import transaction
-from django.db.models import Q
+from django.db.models import Avg, Count, Q
 from django.utils import timezone
 from rest_framework import mixins, permissions, status, viewsets
 from rest_framework.decorators import action
@@ -31,7 +31,10 @@ from .services import (BIRTH_TRANSITIONS, JOURNEY_TEMPLATE, REQUEST_TRANSITIONS,
                        create_request, log_access, parent_completed_birth, propose_appointment, record_birth,
                        regularize_step, remind, reopen_followup, report_move, schedule_reminder, sync_channels, end_follow_up,
                        sync_reminders, transmit_birth)
-from .serializers import ChildMinimalSerializer, clean_place
+from .serializers import (ChildMinimalSerializer, StructureListSerializer, StructureReviewSerializer, clean_place)
+from .models import StructureReview
+from . import scheduling
+from .services import occupied
 
 User = get_user_model()
 
@@ -193,6 +196,7 @@ class ChildViewSet(viewsets.ModelViewSet):
         child = self.get_object()
         d = request.data
         country = clean_place(d.get("country") or "Togo", "country", required=True)
+        ville = clean_place(d.get("ville"), "ville") if "ville" in d else None
         commune = clean_place(d.get("commune"), "commune", required=True)
         quartier = clean_place(d.get("quartier"), "quartier", required=True)
         moved_on = None
@@ -204,7 +208,7 @@ class ChildViewSet(viewsets.ModelViewSet):
             if abs((moved_on - date.today()).days) > 366:
                 raise ValidationError({"moved_on": "Choisissez une date proche d'aujourd'hui."})
         try:
-            informed = report_move(child, request.user, country=country, commune=commune, quartier=quartier,
+            informed = report_move(child, request.user, country=country, ville=ville, commune=commune, quartier=quartier,
                                    moved_on=moved_on, note=" ".join(str(d.get("note") or "").split())[:200])
         except ValueError as e:
             raise ValidationError({"detail": str(e)})
@@ -383,8 +387,12 @@ class ContentViewSet(viewsets.ModelViewSet):
 
 
 class VideoViewSet(mixins.ListModelMixin, mixins.CreateModelMixin, mixins.DestroyModelMixin, viewsets.GenericViewSet):
-    queryset = Video.objects.all()
     serializer_class = VideoSerializer
+
+    def get_queryset(self):
+        qs = Video.objects.all()
+        audience = self.request.query_params.get("audience")
+        return qs.filter(audience=audience) if audience in ("ENFANT", "GROSSESSE") else qs
 
     def get_permissions(self):
         return [permissions.IsAuthenticated() if self.action == "list" else IsAdminRole()]
@@ -553,8 +561,13 @@ class StructureViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, mixins.
     (c'est elle qui tient le référentiel des lieux : quartier, commune, type d'établissement)."""
     serializer_class = StructureSerializer
 
+    def get_serializer_class(self):
+        return StructureListSerializer if self.action in ("list", "retrieve") else StructureSerializer
+
     def get_queryset(self):
-        qs = Structure.objects.all()
+        visible = Q(reviews__hidden=False)
+        qs = Structure.objects.annotate(rating_avg=Avg("reviews__rating", filter=visible),
+                                        rating_count=Count("reviews", filter=visible))
         p = self.request.query_params
         if p.get("messaging") == "1":
             qs = qs.filter(kind__in=MESSAGING_KINDS)
@@ -562,12 +575,46 @@ class StructureViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, mixins.
             qs = qs.filter(in_directory=True)
         if p.get("kind"):
             qs = qs.filter(kind__in=p["kind"].split(","))
-        if p.get("commune"):
-            qs = qs.filter(commune__iexact=p["commune"])
+        if p.get("facility"):
+            qs = qs.filter(facility__in=p["facility"].split(","))
+        # Ville → quartier → commune
+        for param, field in (("ville", "ville"), ("quartier", "area"), ("commune", "commune")):
+            if p.get(param):
+                qs = qs.filter(**{f"{field}__iexact": p[param].strip()})
         return qs
 
     def get_permissions(self):
         return [IsAdminRole()] if self.action in ("create", "update", "partial_update") else [permissions.IsAuthenticated()]
+
+    @action(detail=True, methods=["get", "post", "delete"])
+    def reviews(self, request, pk=None):
+        """Notes et avis des familles sur un établissement de santé (CMS, hôpital, clinique, maternité).
+        Lecture : tous les comptes connectés (sans le nom des auteurs). Écriture : un avis par parent, modifiable."""
+        st = self.get_object()
+        if st.kind not in (Structure.Kind.MATERNITE, Structure.Kind.SANTE):
+            raise ValidationError({"detail": "Les avis concernent les établissements de santé."})
+        u = request.user
+        if request.method == "GET":
+            qs = st.reviews.all()
+            if u.role != Role.ADMIN:
+                qs = qs.filter(Q(hidden=False) | Q(author=u))
+            data = StructureReviewSerializer(qs[:100], many=True, context={"request": request}).data
+            agg = st.reviews.filter(hidden=False).aggregate(avg=Avg("rating"), n=Count("id"))
+            return Response({"structure": st.id, "rating_avg": round(agg["avg"], 1) if agg["avg"] else None,
+                             "rating_count": agg["n"], "reviews": data})
+        if u.role != Role.PARENT:
+            raise PermissionDenied("Les avis sont donnés par les familles.")
+        mine = StructureReview.objects.filter(structure=st, author=u).first()
+        if request.method == "DELETE":
+            if mine:
+                mine.delete()
+                log_access(u, "delete", "review", st.pk)
+            return Response(status=204)
+        ser = StructureReviewSerializer(mine, data=request.data, context={"request": request})
+        ser.is_valid(raise_exception=True)
+        review = ser.save(structure=st, author=u, hidden=False) if not mine else ser.save(hidden=mine.hidden)
+        log_access(u, "update" if mine else "create", "review", st.pk)
+        return Response(StructureReviewSerializer(review, context={"request": request}).data, status=200 if mine else 201)
 
     def perform_create(self, serializer):
         st = serializer.save()
@@ -582,14 +629,24 @@ class LocalitiesView(APIView):
     """Communes et quartiers connus, tirés du répertoire des structures : la famille choisit dans la liste
     (la commune est reconnue à partir du quartier) ou écrit un lieu qui n'y figure pas encore."""
     def get(self, request):
-        communes = {}
-        for country, commune, area in Structure.objects.exclude(commune="").values_list("country", "commune", "area"):
+        communes, villes = {}, {}
+        rows = Structure.objects.exclude(commune="").values_list("country", "ville", "commune", "area")
+        for country, ville, commune, area in rows:
             c = communes.setdefault(commune, {"name": commune, "country": country, "quartiers": set()})
             if area:
                 c["quartiers"].add(area)
+            if ville:
+                v = villes.setdefault(ville, {"name": ville, "country": country, "communes": set(), "quartiers": {}})
+                v["communes"].add(commune)
+                if area:
+                    v["quartiers"].setdefault(area, set()).add(commune)
         return Response({
             "countries": sorted({c["country"] for c in communes.values()} | {"Togo"}),
             "communes": [{**c, "quartiers": sorted(c["quartiers"])} for c in sorted(communes.values(), key=lambda c: c["name"])],
+            # Hiérarchie guidée : la ville, puis le quartier ; la commune est reconnue à partir du quartier.
+            "villes": [{"name": v["name"], "country": v["country"], "communes": sorted(v["communes"]),
+                        "quartiers": [{"name": q, "communes": sorted(cs)} for q, cs in sorted(v["quartiers"].items())]}
+                       for v in sorted(villes.values(), key=lambda v: v["name"])],
         })
 
 
@@ -616,6 +673,70 @@ class PatientsView(APIView):
             })
         log_access(u, "list", "patient", str(len(rows)))
         return Response(rows)
+
+
+class AdminReviewsView(APIView):
+    """Modération des avis : l'administration masque un avis qui contient une donnée personnelle ou des propos
+    déplacés (et peut le rendre visible à nouveau). Elle ne voit pas le nom des auteurs."""
+    permission_classes = [IsAdminRole]
+
+    def get(self, request, **kwargs):
+        qs = StructureReview.objects.select_related("structure")[:200]
+        return Response([{**StructureReviewSerializer(r, context={"request": request}).data,
+                          "structure": {"id": r.structure_id, "name": r.structure.name}} for r in qs])
+
+    def post(self, request, pk=None, action=None):
+        r = StructureReview.objects.filter(pk=pk).first()
+        if not r or action not in ("hide", "show"):
+            raise ValidationError({"detail": "Avis ou action inconnus."})
+        r.hidden = action == "hide"
+        r.save(update_fields=["hidden", "updated_at"])
+        log_access(request.user, action, "review", r.pk)
+        return Response(StructureReviewSerializer(r, context={"request": request}).data)
+
+
+class PatientSlotsView(APIView):
+    """Créneaux libres pour planifier un rendez-vous avec une patiente (core/scheduling.py) : ils évitent les
+    rendez-vous déjà fixés par la sage-femme et ceux de la patiente, avec un battement entre deux rendez-vous."""
+    permission_classes = [has_role(Role.SAGE_FEMME)]
+
+    def get(self, request, child_id):
+        u = request.user
+        child = Child.objects.filter(pk=child_id, midwife=u).first()
+        if not child:
+            raise PermissionDenied("Vous ne suivez pas ce profil.")
+        p = request.query_params
+        try:
+            duration = int(p.get("duration") or scheduling.DURATION)
+        except ValueError:
+            raise ValidationError({"duration": "Durée invalide."})
+        if not scheduling.MIN_DURATION <= duration <= scheduling.MAX_DURATION:
+            raise ValidationError({"duration": f"Entre {scheduling.MIN_DURATION} et {scheduling.MAX_DURATION} minutes."})
+        now = timezone.localtime()
+        busy_on = lambda d: [(a, b) for a, b, _ in occupied(u, d, child)]  # noqa: E731
+        settings_ = {"start": scheduling.DAY_START.strftime("%H:%M"), "end": scheduling.DAY_END.strftime("%H:%M"),
+                     "duration": duration, "buffer": scheduling.BUFFER, "closed": "dimanche"}
+        hm = lambda t: t.strftime("%H:%M")  # noqa: E731
+        if p.get("date"):
+            try:
+                day = date.fromisoformat(p["date"])
+            except ValueError:
+                raise ValidationError({"date": "Date invalide."})
+            if day < now.date():
+                raise ValidationError({"date": "Choisissez une date à venir."})
+            busy = occupied(u, day, child)
+            slots = [] if not scheduling.is_open(day) else scheduling.free_slots(
+                [(a, b) for a, b, _ in busy], duration=duration, not_before=now.time() if day == now.date() else None)
+            return Response({
+                "date": day, "settings": settings_,
+                "note": "" if scheduling.is_open(day) else "Pas de rendez-vous proposé le dimanche.",
+                "busy": [{"start": hm(a), "end": hm(b), "label": "Rendez-vous de cette patiente" if own else "Rendez-vous déjà fixé"}
+                         for a, b, own in busy],
+                "slots": [{"date": day, "start": hm(a), "end": hm(b)} for a, b in slots],
+            })
+        found = scheduling.suggest(busy_on, first_day=now.date(), now=now, duration=duration)
+        return Response({"date": None, "settings": settings_, "note": "", "busy": [],
+                         "slots": [{"date": d, "start": hm(a), "end": hm(b)} for d, a, b in found]})
 
 
 class PatientEndView(APIView):
@@ -732,7 +853,7 @@ class BirthRecordViewSet(LoggedListMixin, mixins.RetrieveModelMixin, mixins.Crea
             advance_birth(rec, step, request.user, note=str(request.data.get("note", ""))[:240])
         except ValueError as e:
             raise ValidationError({"detail": str(e)})
-        return Response(BirthRecordSerializer(rec).data)
+        return Response(BirthRecordSerializer(rec, context={"request": request}).data)
 
     @action(detail=True, methods=["post"])
     def provided(self, request, pk=None):
@@ -900,16 +1021,33 @@ class ConversationViewSet(LoggedListMixin, mixins.RetrieveModelMixin, mixins.Cre
             date = s.DateField()
             time = s.TimeField(required=False, allow_null=True)
             place = s.CharField(max_length=120, required=False, allow_blank=True)
+            duration = s.IntegerField(required=False, allow_null=True, min_value=scheduling.MIN_DURATION,
+                                      max_value=scheduling.MAX_DURATION)
         ser = P(data=request.data)
         ser.is_valid(raise_exception=True)
         d = ser.validated_data
         if d["date"] < date.today():
             raise ValidationError({"date": "Choisissez une date à venir."})
+        duration = d.get("duration") or scheduling.DURATION
+        if d.get("time"):
+            # Pas de chevauchement : ni avec les rendez-vous déjà fixés par cette personne, ni avec ceux de la
+            # patiente, battement compris.
+            if scheduling.to_min(d["time"]) + duration > 24 * 60:
+                raise ValidationError({"time": "Le rendez-vous doit se terminer avant minuit."})
+            busy = [(a, b) for a, b, _ in occupied(request.user, d["date"], conv.child)]
+            clash = scheduling.conflict(busy, d["time"], duration)
+            if clash:
+                free = scheduling.free_slots(busy, duration=duration, limit=1,
+                                             not_before=timezone.localtime().time() if d["date"] == date.today() else None)
+                hint = f" Prochain créneau libre ce jour-là : {free[0][0].strftime('%H:%M')}." if free else " Plus de créneau libre ce jour-là."
+                raise ValidationError({"time": f"Ce créneau touche un rendez-vous déjà fixé ({clash[0].strftime('%H:%M')} – "
+                                               f"{clash[1].strftime('%H:%M')}) : il faut {scheduling.BUFFER} min de battement "
+                                               f"entre deux rendez-vous.{hint}"})
         if conv.child and conv.child.is_pregnancy and d["category"] != Category.PRENATAL:
             raise ValidationError({"category": "Pour un suivi de grossesse, choisissez « Suivi de grossesse »."})
         try:
             step = propose_appointment(conv, request.user, title=d["title"], category=d["category"], date_=d["date"],
-                                       time_=d.get("time"), place=d.get("place", ""))
+                                       time_=d.get("time"), place=d.get("place", ""), duration=d.get("duration"))
         except ValueError as e:
             raise ValidationError({"detail": str(e)})
         return Response(StepSerializer(step).data, status=201)
@@ -977,7 +1115,12 @@ class DashboardView(APIView):
         if u.role == Role.MAIRIE:
             births = BirthRecord.objects.filter(mairie_id=sid)
             B = BirthRecord.Status
-            return Response({"role": u.role, "stats": {
+            waiting = births.filter(status=B.SENT, handled_by__isnull=True).select_related("health_structure")
+            return Response({"role": u.role, "notifications": [
+                {"kind": "BIRTH", "reference": b.reference, "at": b.updated_at,
+                 "text": f"Nouveau dossier de naissance transmis par {b.health_structure.name}. "
+                         "Les détails s'affichent quand vous l'acceptez."} for b in waiting[:10]
+            ], "stats": {
                 "to_process": births.filter(status__in=[B.SENT, B.RECEIVED, B.PROCESSING]).count(),
                 "incomplete": births.filter(status=B.INCOMPLETE).count(),
                 "confirmed": births.filter(status__in=[B.CONFIRMED, B.CLOSED]).count(),
@@ -986,7 +1129,13 @@ class DashboardView(APIView):
             }})
         if u.role == Role.SAGE_FEMME:
             prenatal = JourneyStep.objects.filter(structure_id=sid, category=Category.PRENATAL)
-            return Response({"role": u.role, "stats": {
+            new_follow = ServiceRequest.objects.filter(to_structure_id=sid, kind=ServiceRequest.Kind.SUIVI,
+                                                       status__in=["NEW", "RECEIVED"])
+            return Response({"role": u.role, "notifications": [
+                {"kind": "SUIVI", "reference": r.reference, "at": r.created_at,
+                 "text": "Un parent a envoyé une demande de suivi. Son nom et ses informations s'afficheront "
+                         "quand vous l'accepterez."} for r in new_follow.order_by("-created_at")[:10]
+            ], "stats": {
                 "unread_messages": unread,
                 "conversations": Conversation.objects.filter(structure_id=sid).count(),
                 "prenatal_upcoming": prenatal.filter(date__gte=today, status__in=["UPCOMING", "CONFIRMED"]).count(),

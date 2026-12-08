@@ -170,7 +170,7 @@ export class FamilySantePage extends FamilyServiceBase {
   protected readonly upcoming = computed(() => upcomingOf(this.steps(), this.cats));
   protected readonly toPlan = computed(() => this.steps().filter((s) => this.cats.includes(s.category) && s.status === 'TO_PLAN'));
   protected readonly past = computed(() => historyOf(this.steps(), this.cats));
-  protected readonly record = computed(() => this.births().find((b) => b.child.code === this.child()?.code) ?? null);
+  protected readonly record = computed(() => this.births().find((b) => b.child?.code === this.child()?.code) ?? null);
   protected readonly birthSteps = [
     { code: 'REGISTERED', label: 'Naissance enregistrée dans NUNYA KIDS' },
     { code: 'SENT', label: 'Demande transmise à la mairie' },

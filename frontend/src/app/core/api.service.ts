@@ -5,6 +5,7 @@ import {
   AiReply, CollectAdmin, CollectLanguage, CollectProfile, CollectReviewItem, CollectSentence, CollectStats,
   AccessLog, BirthRecord, ImpactStats, UssdReply, Child, CommunityTask, Content, Conversation, JourneyPhase, Message, ParentDashboard, ProDashboard,
   Referral, Reminder, RequestKind, ServiceRequest, Step, Structure, User, PrivacyInfo, Video, VoicePhrase, VoiceGift, Localities, Patient,
+  SlotSuggestions, StructureReview, StructureReviews,
 } from './models';
 
 type Params = Record<string, string | number | boolean | undefined | null>;
@@ -38,12 +39,20 @@ export class ApiService {
   addChild(body: Partial<Child>) { return this.http.post<Child>(`${this.base}/children/`, body); }
   updateChild(id: number, body: Partial<Child>) { return this.http.patch<Child>(`${this.base}/children/${id}/`, body); }
   /** Signaler un déménagement : les structures qui suivent le profil sont prévenues. */
-  moveChild(id: number, body: { country: string; commune: string; quartier: string; moved_on?: string | null; note?: string }) {
+  moveChild(id: number, body: { country: string; ville?: string; commune: string; quartier: string; moved_on?: string | null; note?: string }) {
     return this.http.post<Child & { informed: string[] }>(`${this.base}/children/${id}/move/`, body);
   }
   localities() { return this.get<Localities>('localities/'); }
   patients() { return this.get<Patient[]>('patients/'); }
   endFollowUp(childId: number, message: string) { return this.http.post<{ ended: boolean; child: string }>(`${this.base}/patients/${childId}/end/`, { message }); }
+  /** Créneaux libres (sans chevauchement, battement compris) pour un rendez-vous avec une patiente. */
+  patientSlots(childId: number, p: { date?: string; duration?: number } = {}) { return this.get<SlotSuggestions>(`patients/${childId}/slots/`, p); }
+  // notes et avis sur les établissements de santé
+  structureReviews(id: number) { return this.get<StructureReviews>(`structures/${id}/reviews/`); }
+  saveReview(id: number, body: { rating: number; comment: string }) { return this.http.post<StructureReview>(`${this.base}/structures/${id}/reviews/`, body); }
+  deleteReview(id: number) { return this.http.delete<void>(`${this.base}/structures/${id}/reviews/`); }
+  adminReviews() { return this.get<StructureReview[]>('admin/reviews/'); }
+  adminReview(id: number, action: 'hide' | 'show') { return this.http.post<StructureReview>(`${this.base}/admin/reviews/${id}/${action}/`, {}); }
   deleteChild(id: number) { return this.http.delete<void>(`${this.base}/children/${id}/`); }
   /** « Mon bébé est né » : le suivi de grossesse devient le profil de l'enfant. */
   declareBirth(id: number, body: { birth_date: string; first_name?: string; other_babies?: string[] }) {
@@ -84,7 +93,7 @@ export class ApiService {
   askAi(question: string, child: number | undefined, history: { question: string; answer: string }[]) {
     return this.http.post<AiReply>(`${this.base}/assistant/`, { question, child, history });
   }
-  videos() { return this.get<Video[]>('videos/'); }
+  videos(audience?: 'ENFANT' | 'GROSSESSE') { return this.get<Video[]>('videos/', audience ? { audience } : {}); }
   addVideo(body: Partial<Video>) { return this.http.post<Video>(`${this.base}/videos/`, body); }
   deleteVideo(id: number) { return this.http.delete<void>(`${this.base}/videos/${id}/`); }
   // voix en éwé et en kabyè
@@ -162,7 +171,7 @@ export class ApiService {
     return this.http.post<BirthRecord>(`${this.base}/births/`, body);
   }
   transmitBirth(id: number, mairie_id: number) { return this.http.post<BirthRecord>(`${this.base}/births/${id}/transmit/`, { mairie_id }); }
-  advanceBirth(id: number, step: 'receive' | 'request_info' | 'process' | 'confirm' | 'close', note = '') {
+  advanceBirth(id: number, step: 'accept' | 'receive' | 'request_info' | 'process' | 'confirm' | 'close', note = '') {
     return this.http.post<BirthRecord>(`${this.base}/births/${id}/advance/${step}/`, { note });
   }
   birthInfoProvided(id: number, note = '') { return this.http.post<BirthRecord>(`${this.base}/births/${id}/provided/`, { note }); }
@@ -183,7 +192,7 @@ export class ApiService {
   }
   messages(id: number) { return this.get<Message[]>(`conversations/${id}/messages/`); }
   sendMessage(id: number, body: string) { return this.http.post<Message>(`${this.base}/conversations/${id}/send/`, { body }); }
-  proposeAppointment(id: number, body: { title: string; category: string; date: string; time?: string | null; place?: string }) {
+  proposeAppointment(id: number, body: { title: string; category: string; date: string; time?: string | null; place?: string; duration?: number | null }) {
     return this.http.post<Step>(`${this.base}/conversations/${id}/propose/`, body);
   }
 

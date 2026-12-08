@@ -7,7 +7,8 @@ export interface Structure {
   kind_label: string;
   area: string;
   address_hint: string;
-  /** Localisation : commune et pays ; type d'établissement pour les lieux où exercent les sages-femmes. */
+  /** Localisation : ville → quartier (area) → commune, pays ; type d'établissement pour les lieux où exercent les sages-femmes. */
+  ville?: string;
   commune?: string;
   country?: string;
   facility?: '' | 'CMS' | 'HOPITAL' | 'CLINIQUE';
@@ -17,6 +18,22 @@ export interface Structure {
   services?: string;
   conditions?: string;
   hours?: string;
+  /** Répertoire : note moyenne (1 à 5) et nombre d'avis visibles des familles. */
+  rating_avg?: number | null;
+  rating_count?: number;
+}
+/** Avis d'un parent sur un établissement de santé (jamais le nom de l'auteur). */
+export interface StructureReview {
+  id: number; rating: number; comment: string; mine: boolean; author_label: string; hidden: boolean;
+  created_at: string; updated_at: string; structure?: { id: number; name: string };
+}
+export interface StructureReviews { structure: number; rating_avg: number | null; rating_count: number; reviews: StructureReview[]; }
+/** Créneaux proposés à la sage-femme (core/scheduling.py, shared/scheduling.ts). */
+export interface SlotSuggestions {
+  date: string | null; note: string;
+  settings: { start: string; end: string; duration: number; buffer: number; closed: string };
+  busy: { start: string; end: string; label: string }[];
+  slots: { date: string; start: string; end: string }[];
 }
 
 export interface User {
@@ -83,11 +100,13 @@ export interface Child {
   closed?: boolean;
   /** Date d'effacement annoncée (fin du parcours). */
   deletion_on?: string | null;
-  /** Où vit l'enfant aujourd'hui, et où il est né (reconnu à la déclaration de naissance). */
+  /** Où vit l'enfant aujourd'hui (ville → quartier → commune), et où il est né (reconnu à la déclaration de naissance). */
   country?: string;
+  ville?: string;
   commune?: string;
   quartier?: string;
   birth_country?: string;
+  birth_ville?: string;
   birth_commune?: string;
   birth_quartier?: string;
   /** Structure de suivi : choisie dans la liste (ou acceptée par une sage-femme), ou écrite par la famille. */
@@ -99,9 +118,13 @@ export interface Child {
   moves?: ChildMove[];
 }
 
-export interface Place { country: string; commune: string; quartier: string; }
+export interface Place { country: string; ville?: string; commune: string; quartier: string; }
 export interface ChildMove { at: string; on: string | null; from: Place; to: Place; note: string; informed: string[]; }
-export interface Localities { countries: string[]; communes: { name: string; country: string; quartiers: string[] }[]; }
+export interface Localities {
+  countries: string[]; communes: { name: string; country: string; quartiers: string[] }[];
+  /** Hiérarchie guidée : ville, puis quartier ; la commune est reconnue à partir du quartier. */
+  villes?: { name: string; country: string; communes: string[]; quartiers: { name: string; communes: string[] }[] }[];
+}
 /** Une femme (ou un bébé) suivie par la sage-femme connectée. */
 export interface Patient {
   child: ChildMinimal; child_id: number; mother_name: string; pregnancy_month: number | null; expected_date: string | null;
@@ -131,6 +154,8 @@ export interface Step {
   status_label: string;
   date: string | null;
   time: string | null;
+  /** Durée prévue en minutes (planification des créneaux). */
+  duration_minutes?: number | null;
   priority: 'NORMALE' | 'HAUTE';
   priority_label: string;
   place: string;
@@ -199,7 +224,11 @@ export interface CollectAdmin {
   sentences: (CollectSentence & { status: CollectStatus; ok: number; ko: number; author: string; created_at: string })[];
 }
 /** Vidéo YouTube (internet nécessaire) ou fichier vidéo (file_url) que la famille peut garder sur son téléphone. */
-export interface Video { id: number; title: string; youtube_id: string | null; file_url?: string; category: string; language: string; }
+export interface Video {
+  id: number; title: string; youtube_id: string | null; file_url?: string; category: string; language: string;
+  /** Enfants, ou conseils pour les femmes enceintes (médecin, sage-femme) : information générale, jamais une consultation. */
+  audience?: 'ENFANT' | 'GROSSESSE'; speaker?: string; source?: string; theme?: string;
+}
 
 export interface Content {
   id: number;
@@ -285,16 +314,19 @@ export interface HistoryEntry { status: string; at: string; by: string; note: st
 export interface BirthRecord {
   id: number;
   reference: string;
-  child: ChildMinimal;
-  child_first_name: string;
+  /** Vides (null) pour la mairie tant qu'aucun agent n'a accepté le dossier (details_hidden). */
+  child: ChildMinimal | null;
+  child_first_name: string | null;
   health_structure: Structure;
   mairie: Structure | null;
-  birth_date: string;
-  birth_place: string;
-  parent_name: string;
+  birth_date: string | null;
+  birth_place: string | null;
+  parent_name: string | null;
   status: BirthStatusCode;
   status_label: string;
-  missing_info: string;
+  missing_info: string | null;
+  handled_by_name?: string | null;
+  details_hidden?: boolean;
   history: HistoryEntry[];
   created_at: string;
   updated_at: string;
@@ -314,7 +346,7 @@ export interface ServiceRequest {
   contact: string | null;
   to_structure: Structure;
   category: string;
-  message: string;
+  message: string | null;
   wants_new_appointment: boolean;
   status: RequestStatus;
   status_label: string;
@@ -323,6 +355,8 @@ export interface ServiceRequest {
   handled_by_name?: string | null;
   /** Quartier et commune du profil (demande de suivi). */
   child_place?: string | null;
+  /** Demande de suivi pas encore acceptée par cette sage-femme : ni nom, ni contact, ni message, ni profil. */
+  identity_hidden?: boolean;
   history: HistoryEntry[];
   step_info: { title: string; date: string | null; status: string; status_label: string } | null;
   created_at: string;
@@ -356,6 +390,8 @@ export interface Conversation {
 export interface ProDashboard {
   role: Role;
   stats: Record<string, number | null>;
+  /** Notifications minimales (sans identité) : demande de suivi, dossier de naissance à accepter. */
+  notifications?: { kind: 'SUIVI' | 'BIRTH'; reference: string; at: string; text: string }[];
 }
 
 export const ROLE_HOME: Record<Role, string> = {

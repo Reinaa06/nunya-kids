@@ -1,5 +1,5 @@
 import { DatePipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, untracked, WritableSignal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, untracked } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { environment } from '../../../environments/environment';
@@ -7,11 +7,12 @@ import { ApiService, errorMessage } from '../../core/api.service';
 import { Child, Localities, ServiceRequest, Structure } from '../../core/models';
 import { OfflineService } from '../../core/offline/offline.service';
 import { Icon } from '../../shared/icon';
+import { EMPTY_PLACE, PlacePicker, PlaceValue, placeLabel } from '../../shared/place-picker';
 import { Empty, Modal, PageHeader, ToastService, todayIso } from '../../shared/ui';
 import { FamilyStore } from './family.store';
 import { ChildSwitch } from './services';
 
-type Place = { country: string; commune: string; quartier: string };
+type Place = PlaceValue;
 const FACILITIES = [
   { v: '', l: 'Tous' }, { v: 'CMS', l: 'CMS' }, { v: 'HOPITAL', l: 'Hôpitaux' }, { v: 'CLINIQUE', l: 'Cliniques privées' },
 ] as const;
@@ -24,14 +25,15 @@ const OPEN = ['NEW', 'RECEIVED', 'IN_PROGRESS'];
  */
 @Component({
   selector: 'nk-family-suivi',
-  imports: [DatePipe, FormsModule, RouterLink, Icon, Empty, Modal, PageHeader, ChildSwitch],
+  imports: [DatePipe, FormsModule, RouterLink, Icon, Empty, Modal, PageHeader, ChildSwitch, PlacePicker],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styles: `.body{padding:16px 20px;display:flex;flex-direction:column;gap:12px} .body p{margin:0}
     .place{font-size:var(--t-lg);font-weight:700;color:var(--ink)}
     .grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
     @media (max-width:700px){.grid3{grid-template-columns:1fr}}
     .st{display:flex;flex-direction:column;gap:6px;padding:14px 20px;border-top:1px solid var(--border)} .st p{margin:0}
-    .group{padding:10px 20px 0;font-size:var(--t-sm);font-weight:700;color:var(--ink2)}`,
+    .group{padding:10px 20px 0;font-size:var(--t-sm);font-weight:700;color:var(--ink2)}
+    .stars{color:var(--ink);font-weight:700}`,
   template: `
   <nk-page-header title="Mon quartier et mon suivi" subtitle="Où vous habitez, où l'enfant est né et qui vous suit : le suivi ne reste jamais vague" />
   <nk-child-switch />
@@ -43,23 +45,15 @@ const OPEN = ['NEW', 'RECEIVED', 'IN_PROGRESS'];
       <div class="card-header"><h2 class="card-title grow">{{ c.stage === 'GROSSESSE' ? 'Où vivez-vous ?' : 'Où vit ' + c.display_name + ' ?' }}</h2></div>
       <div class="body">
         @if (c.quartier && !editing()) {
-          <p class="place">{{ c.quartier }}, {{ c.commune || 'commune à préciser' }}, {{ c.country || 'Togo' }}</p>
+          <p class="place">{{ c.quartier }}, {{ c.commune || 'commune à préciser' }}{{ c.ville ? ', ' + c.ville : '' }}, {{ c.country || 'Togo' }}</p>
           <div class="row">
             <button class="btn btn-secondary btn-sm" (click)="startEdit(c)">Corriger une erreur</button>
             <button class="btn btn-primary btn-sm" (click)="startMove(c)"><nk-icon name="home" [size]="14" /> Signaler un déménagement</button>
           </div>
           <p class="small muted">Un déménagement prévient les services qui vous suivent, pour décider de la suite du suivi.</p>
         } @else {
-          @if (!c.quartier) { <p>Indiquez votre quartier : nous vous proposerons les structures de santé proches.</p> }
-          <div class="grid3">
-            <div class="form-group"><label for="q">Quartier</label>
-              <input id="q" list="nk-quartiers" [ngModel]="form().quartier" (ngModelChange)="setQuartier(form, $event)" maxlength="80" autocomplete="off"></div>
-            <div class="form-group"><label for="cm">Commune</label>
-              <input id="cm" list="nk-communes" [ngModel]="form().commune" (ngModelChange)="patch(form, { commune: $event })" maxlength="80" autocomplete="off"></div>
-            <div class="form-group"><label for="pa">Pays</label>
-              <input id="pa" list="nk-pays" [ngModel]="form().country" (ngModelChange)="patch(form, { country: $event })" maxlength="60" autocomplete="off"></div>
-          </div>
-          @if (recognized()) { <p class="small" role="status"><nk-icon name="check" [size]="14" /> Commune reconnue : {{ recognized() }}</p> }
+          @if (!c.quartier) { <p>Indiquez votre ville puis votre quartier : nous vous proposerons les structures de santé proches.</p> }
+          <nk-place-picker prefix="loc" [loc]="loc()" [value]="form()" (valueChange)="form.set($event)" />
           @if (error()) { <div class="form-error" role="alert">{{ error() }}</div> }
           <div class="row">
             <button class="btn btn-primary" [disabled]="busy() || form().quartier.trim().length < 2 || form().commune.trim().length < 2" (click)="saveLocation(c)">Enregistrer</button>
@@ -74,19 +68,12 @@ const OPEN = ['NEW', 'RECEIVED', 'IN_PROGRESS'];
         <div class="card-header"><h2 class="card-title">Lieu de naissance</h2></div>
         <div class="body">
           @if (c.birth_commune && !editBirth()) {
-            <p class="place">{{ c.birth_quartier ? c.birth_quartier + ', ' : '' }}{{ c.birth_commune }}, {{ c.birth_country || 'Togo' }}</p>
+            <p class="place">{{ c.birth_quartier ? c.birth_quartier + ', ' : '' }}{{ c.birth_commune }}{{ c.birth_ville ? ', ' + c.birth_ville : '' }}, {{ c.birth_country || 'Togo' }}</p>
             <p class="small muted">Reconnu à partir de la structure qui a déclaré la naissance, ou indiqué par vous.
               <button class="btn btn-ghost btn-sm" (click)="startBirth(c)">Corriger</button></p>
           } @else {
             <p>Dans quelle commune est né·e {{ c.display_name }} ? La mairie compétente en dépend.</p>
-            <div class="grid3">
-              <div class="form-group"><label for="bq">Quartier</label>
-                <input id="bq" list="nk-quartiers" [ngModel]="birth().quartier" (ngModelChange)="setQuartier(birth, $event)" maxlength="80"></div>
-              <div class="form-group"><label for="bc">Commune</label>
-                <input id="bc" list="nk-communes" [ngModel]="birth().commune" (ngModelChange)="patch(birth, { commune: $event })" maxlength="80"></div>
-              <div class="form-group"><label for="bp">Pays</label>
-                <input id="bp" list="nk-pays" [ngModel]="birth().country" (ngModelChange)="patch(birth, { country: $event })" maxlength="60"></div>
-            </div>
+            <nk-place-picker prefix="birth" [loc]="loc()" [value]="birth()" (valueChange)="birth.set($event)" [quartierRequired]="false" />
             <div class="row"><button class="btn btn-secondary" [disabled]="busy() || birth().commune.trim().length < 2" (click)="saveBirth(c)">Enregistrer le lieu de naissance</button>
               @if (c.birth_commune) { <button class="btn btn-ghost" (click)="editBirth.set(false)">Annuler</button> }</div>
           }
@@ -126,7 +113,10 @@ const OPEN = ['NEW', 'RECEIVED', 'IN_PROGRESS'];
             <div class="row"><b class="grow">{{ s.name }}</b>
               @if (s.facility_label) { <span class="badge badge-neutral">{{ s.facility_label }}</span> }
               @if (c.followed_structure?.id === s.id) { <span class="badge badge-success">Ma structure</span> }</div>
-            <p class="small muted">{{ s.area }}{{ s.commune ? ' · ' + s.commune : '' }}{{ s.hours ? ' · ' + s.hours : '' }}</p>
+            <p class="small muted">{{ place(s) }}{{ s.hours ? ' · ' + s.hours : '' }}</p>
+            <p class="small">@if (s.rating_count) { <span class="stars" aria-hidden="true">{{ stars(s.rating_avg) }}</span> {{ fmt(s.rating_avg) }}/5 · {{ s.rating_count }} avis }
+              @else { <span class="muted">Pas encore d'avis</span> }
+              · <a class="link" routerLink="/famille/etablissements" [queryParams]="{ id: s.id }">Lire ou donner un avis</a></p>
             @if (s.address_hint) { <p class="small">{{ s.address_hint }}</p> }
             @if (c.followed_structure?.id !== s.id && !c.closed) {
               <div class="row">
@@ -162,8 +152,8 @@ const OPEN = ['NEW', 'RECEIVED', 'IN_PROGRESS'];
         <div class="card-header"><h2 class="card-title">Déménagements signalés</h2></div>
         @for (m of c.moves!.slice().reverse(); track m.at) {
           <div class="st">
-            <b>{{ m.at | date: 'd MMMM y' }} : {{ m.to.quartier }}, {{ m.to.commune }}</b>
-            <p class="small muted">Avant : {{ m.from.quartier || 'non indiqué' }}{{ m.from.commune ? ', ' + m.from.commune : '' }}
+            <b>{{ m.at | date: 'd MMMM y' }} : {{ place(m.to) }}</b>
+            <p class="small muted">Avant : {{ place(m.from) || 'non indiqué' }}
               · {{ m.informed.length ? 'Prévenus : ' + m.informed.join(', ') : 'Aucun service à prévenir' }}</p>
           </div>
         }
@@ -171,9 +161,7 @@ const OPEN = ['NEW', 'RECEIVED', 'IN_PROGRESS'];
     }
   } @else { <nk-empty text="Chargement…" icon="home" /> }
 
-  <datalist id="nk-communes">@for (x of loc()?.communes ?? []; track x.name) { <option [value]="x.name"></option> }</datalist>
   <datalist id="nk-quartiers">@for (q of quartiers(); track q) { <option [value]="q"></option> }</datalist>
-  <datalist id="nk-pays">@for (p of loc()?.countries ?? ['Togo']; track p) { <option [value]="p"></option> }</datalist>
 
   @if (asking(); as s) {
     <nk-modal title="Demander un suivi" (closed)="asking.set(null)">
@@ -189,12 +177,7 @@ const OPEN = ['NEW', 'RECEIVED', 'IN_PROGRESS'];
   @if (moving()) {
     <nk-modal title="Signaler un déménagement" (closed)="moving.set(false)">
       <p>Les services qui vous suivent recevront un message pour organiser la suite : poursuite du suivi, ou relais vers une structure proche de votre nouveau domicile.</p>
-      <div class="form-group mt-3"><label for="mq">Nouveau quartier</label>
-        <input id="mq" list="nk-quartiers" [ngModel]="move().quartier" (ngModelChange)="setQuartier(move, $event)" maxlength="80"></div>
-      <div class="form-group"><label for="mc">Nouvelle commune</label>
-        <input id="mc" list="nk-communes" [ngModel]="move().commune" (ngModelChange)="patch(move, { commune: $event })" maxlength="80"></div>
-      <div class="form-group"><label for="mp">Pays</label>
-        <input id="mp" list="nk-pays" [ngModel]="move().country" (ngModelChange)="patch(move, { country: $event })" maxlength="60"></div>
+      <div class="mt-3"><nk-place-picker prefix="move" [loc]="loc()" [value]="move()" (valueChange)="move.set($event)" /></div>
       <div class="form-group"><label for="md">Date du déménagement (facultatif)</label>
         <input id="md" type="date" [ngModel]="movedOn()" (ngModelChange)="movedOn.set($event)"></div>
       <div class="form-group"><label for="mn">Précision (facultatif)</label>
@@ -225,16 +208,16 @@ export class FamilySuiviPage {
   protected readonly asking = signal<Structure | null>(null);
   protected readonly note = signal('');
   protected readonly movedOn = signal('');
-  protected readonly recognized = signal('');
-  protected readonly form = signal<Place>({ country: 'Togo', commune: '', quartier: '' });
-  protected readonly birth = signal<Place>({ country: 'Togo', commune: '', quartier: '' });
-  protected readonly move = signal<Place>({ country: 'Togo', commune: '', quartier: '' });
+  protected readonly form = signal<Place>({ ...EMPTY_PLACE });
+  protected readonly birth = signal<Place>({ ...EMPTY_PLACE });
+  protected readonly move = signal<Place>({ ...EMPTY_PLACE });
+  protected readonly place = placeLabel;
   protected readonly other = signal({ type: 'Autre', name: '', quartier: '' });
 
   /** Tous les quartiers connus, pour la saisie guidée. */
   protected readonly quartiers = computed(() => [...new Set((this.loc()?.communes ?? []).flatMap((c) => c.quartiers))].sort());
   protected readonly pending = computed(() => this.requests().find((r) => r.kind === 'SUIVI' && r.child?.code === this.child()?.code && OPEN.includes(r.status)) ?? null);
-  /** Structures proches d'abord : même quartier, même commune, puis ailleurs. */
+  /** Structures proches d'abord : même quartier, même commune, même ville, puis ailleurs. */
   protected readonly groups = computed(() => {
     const c = this.child();
     const f = this.facility();
@@ -242,10 +225,11 @@ export class FamilySuiviPage {
     const same = (a?: string, b?: string) => !!a && !!b && a.trim().toLowerCase() === b.trim().toLowerCase();
     const q = list.filter((s) => same(s.area, c?.quartier) && same(s.commune, c?.commune));
     const cm = list.filter((s) => !q.includes(s) && same(s.commune, c?.commune));
-    const rest = list.filter((s) => !q.includes(s) && !cm.includes(s));
+    const vl = list.filter((s) => !q.includes(s) && !cm.includes(s) && same(s.ville, c?.ville));
+    const rest = list.filter((s) => !q.includes(s) && !cm.includes(s) && !vl.includes(s));
     return [
-      { title: 'Dans votre quartier', items: q }, { title: 'Dans votre commune', items: cm },
-      { title: c?.commune ? 'Ailleurs' : 'Toutes les structures', items: rest },
+      { title: 'Dans votre quartier', items: q }, { title: 'Dans votre commune', items: cm }, { title: 'Dans votre ville', items: vl },
+      { title: c?.commune || c?.ville ? 'Ailleurs' : 'Toutes les structures', items: rest },
     ].filter((g) => g.items.length);
   });
 
@@ -258,7 +242,7 @@ export class FamilySuiviPage {
       const c = this.child();
       this.editing.set(false);
       this.editBirth.set(false);
-      if (c) this.form.set({ country: c.country || 'Togo', commune: c.commune ?? '', quartier: c.quartier ?? '' });
+      if (c) this.form.set({ country: c.country || 'Togo', ville: c.ville ?? '', commune: c.commune ?? '', quartier: c.quartier ?? '' });
     });
     // Une action gardée hors connexion vient de partir (déménagement, demande) : on affiche l'état à jour.
     const off = inject(OfflineService);
@@ -272,24 +256,14 @@ export class FamilySuiviPage {
 
   private loadRequests() { this.api.requests({ kind: 'SUIVI' }).subscribe({ next: (r) => this.requests.set(r), error: () => {} }); }
 
-  protected patch(target: WritableSignal<Place>, change: Partial<Place>) { target.set({ ...target(), ...change }); }
+  /** Étoiles pleines (arrondi à l'unité) : la note chiffrée est toujours écrite à côté. */
+  protected stars(avg: number | null | undefined) { const n = Math.round(avg ?? 0); return '★'.repeat(n) + '☆'.repeat(5 - n); }
+  protected fmt(avg: number | null | undefined) { return (avg ?? 0).toLocaleString('fr-FR', { maximumFractionDigits: 1 }); }
 
-  /** Reconnaissance de la commune : un quartier connu dans une seule commune la remplit tout seul. */
-  protected setQuartier(target: WritableSignal<Place>, quartier: string) {
-    const found = (this.loc()?.communes ?? []).filter((c) => c.quartiers.some((q) => q.toLowerCase() === quartier.trim().toLowerCase()));
-    if (found.length === 1) {
-      target.set({ ...target(), quartier, commune: found[0].name, country: found[0].country });
-      this.recognized.set(found[0].name);
-    } else {
-      target.set({ ...target(), quartier });
-      this.recognized.set('');
-    }
-  }
-
-  protected startEdit(c: Child) { this.form.set({ country: c.country || 'Togo', commune: c.commune ?? '', quartier: c.quartier ?? '' }); this.editing.set(true); }
-  protected startBirth(c: Child) { this.birth.set({ country: c.birth_country || 'Togo', commune: c.birth_commune ?? '', quartier: c.birth_quartier ?? '' }); this.editBirth.set(true); }
+  protected startEdit(c: Child) { this.form.set({ country: c.country || 'Togo', ville: c.ville ?? '', commune: c.commune ?? '', quartier: c.quartier ?? '' }); this.editing.set(true); }
+  protected startBirth(c: Child) { this.birth.set({ country: c.birth_country || 'Togo', ville: c.birth_ville ?? '', commune: c.birth_commune ?? '', quartier: c.birth_quartier ?? '' }); this.editBirth.set(true); }
   protected startMove(c: Child) {
-    this.move.set({ country: c.country || 'Togo', commune: '', quartier: '' });
+    this.move.set({ country: c.country || 'Togo', ville: c.ville ?? '', commune: '', quartier: '' });
     this.note.set('');
     this.movedOn.set(todayIso());
     this.error.set('');
@@ -312,12 +286,12 @@ export class FamilySuiviPage {
 
   protected saveLocation(c: Child) {
     const f = this.form();
-    this.save(c, { country: f.country.trim() || 'Togo', commune: f.commune.trim(), quartier: f.quartier.trim() }, 'Quartier enregistré.', () => this.editing.set(false));
+    this.save(c, { country: f.country.trim() || 'Togo', ville: f.ville.trim(), commune: f.commune.trim(), quartier: f.quartier.trim() }, 'Lieu enregistré.', () => this.editing.set(false));
   }
 
   protected saveBirth(c: Child) {
     const b = this.birth();
-    this.save(c, { birth_country: b.country.trim() || 'Togo', birth_commune: b.commune.trim(), birth_quartier: b.quartier.trim() }, 'Lieu de naissance enregistré.', () => this.editBirth.set(false));
+    this.save(c, { birth_country: b.country.trim() || 'Togo', birth_ville: b.ville.trim(), birth_commune: b.commune.trim(), birth_quartier: b.quartier.trim() }, 'Lieu de naissance enregistré.', () => this.editBirth.set(false));
   }
 
   protected declare(c: Child, s: Structure) {
@@ -349,7 +323,7 @@ export class FamilySuiviPage {
     const m = this.move();
     this.busy.set(true);
     this.error.set('');
-    this.api.moveChild(c.id, { country: m.country.trim() || 'Togo', commune: m.commune.trim(), quartier: m.quartier.trim(),
+    this.api.moveChild(c.id, { country: m.country.trim() || 'Togo', ville: m.ville.trim(), commune: m.commune.trim(), quartier: m.quartier.trim(),
       moved_on: this.movedOn() || null, note: this.note().trim() }).subscribe({
       next: (r) => {
         this.busy.set(false);

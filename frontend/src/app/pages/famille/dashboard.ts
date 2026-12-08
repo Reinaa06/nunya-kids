@@ -7,6 +7,7 @@ import { ApiService, errorMessage } from '../../core/api.service';
 import { AuthService } from '../../core/auth.service';
 import { Child, Content, Localities, ParentDashboard, Referral, Step } from '../../core/models';
 import { Icon } from '../../shared/icon';
+import { PlacePicker, PlaceValue } from '../../shared/place-picker';
 import { JourneyPath } from '../../shared/path';
 import { DateBlock, Empty, Modal, PageHeader, ToastService, todayIso } from '../../shared/ui';
 import { EventRow } from './events';
@@ -37,7 +38,7 @@ export const SERVICES = [
 
 @Component({
   selector: 'nk-family-dashboard',
-  imports: [DateBlock, DatePipe, FormsModule, RouterLink, Icon, JourneyPath, Modal, PageHeader, Empty, EventRow],
+  imports: [DateBlock, DatePipe, FormsModule, RouterLink, Icon, JourneyPath, Modal, PageHeader, Empty, EventRow, PlacePicker],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
   <nk-page-header [title]="'Bonjour ' + firstName()" [subtitle]="(today | date: 'EEEE d MMMM') ?? ''">
@@ -178,15 +179,8 @@ export const SERVICES = [
         </div>
         <div class="form-group"><label for="c5">Prénom choisi (facultatif)</label><input id="c5" [(ngModel)]="form.first_name"></div>
       }
-      <div class="form-grid">
-        <div class="form-group"><label for="c6">Quartier (facultatif)</label>
-          <input id="c6" list="nk-new-quartiers" [ngModel]="form.quartier" (ngModelChange)="setQuartier($event)" maxlength="80" autocomplete="off"></div>
-        <div class="form-group"><label for="c7">Commune</label>
-          <input id="c7" list="nk-new-communes" [(ngModel)]="form.commune" maxlength="80" autocomplete="off"></div>
-      </div>
-      <small class="muted">Le quartier permet de vous proposer les centres de santé, hôpitaux et cliniques proches.</small>
-      <datalist id="nk-new-quartiers">@for (q of quartiers(); track q) { <option [value]="q"></option> }</datalist>
-      <datalist id="nk-new-communes">@for (x of loc()?.communes ?? []; track x.name) { <option [value]="x.name"></option> }</datalist>
+      <nk-place-picker prefix="new" [loc]="loc()" [value]="place()" (valueChange)="place.set($event)" [quartierRequired]="false" />
+      <small class="muted">La ville et le quartier permettent de vous proposer les centres de santé, hôpitaux et cliniques proches.</small>
       <label class="check-line"><input type="checkbox" [(ngModel)]="form.consent_sharing">
         J'accepte le partage d'une fiche minimale avec les services autorisés (orientation, naissance, rendez-vous).</label>
       @if (error()) { <div class="form-error" role="alert">{{ error() }}</div> }
@@ -240,7 +234,7 @@ export class FamilyDashboard {
   protected readonly error = signal('');
   protected form = this.emptyForm();
   protected readonly loc = signal<Localities | null>(null);
-  protected readonly quartiers = computed(() => [...new Set((this.loc()?.communes ?? []).flatMap((c) => c.quartiers))].sort());
+  protected readonly place = signal<PlaceValue>({ country: 'Togo', ville: '', commune: '', quartier: '' });
   protected birth = { birth_date: '', first_name: '', other_babies: [] as string[] };
 
   protected readonly child = this.store.selected;
@@ -302,8 +296,8 @@ export class FamilyDashboard {
   private emptyForm() {
     // Le quartier d'un autre profil de la famille est repris : on le corrige s'il le faut.
     const near = this.store.children().find((c) => c.quartier);
-    return { stage: 'NE' as 'NE' | 'GROSSESSE', first_name: '', birth_date: '', expected_date: '', pregnancy_month_input: null as number | null, consent_sharing: false,
-      quartier: near?.quartier ?? '', commune: near?.commune ?? '', country: near?.country || 'Togo' };
+    this.place?.set({ country: near?.country || 'Togo', ville: near?.ville ?? '', commune: near?.commune ?? '', quartier: near?.quartier ?? '' });
+    return { stage: 'NE' as 'NE' | 'GROSSESSE', first_name: '', birth_date: '', expected_date: '', pregnancy_month_input: null as number | null, consent_sharing: false };
   }
   private refreshDash() { this.api.parentDashboard().subscribe((d) => this.dash.set(d)); }
 
@@ -340,18 +334,13 @@ export class FamilyDashboard {
     if (!this.loc()) this.api.localities().subscribe({ next: (l) => this.loc.set(l), error: () => {} });
   }
 
-  /** Un quartier connu dans une seule commune remplit la commune. */
-  protected setQuartier(q: string) {
-    this.form.quartier = q;
-    const found = (this.loc()?.communes ?? []).filter((c) => c.quartiers.some((x) => x.toLowerCase() === q.trim().toLowerCase()));
-    if (found.length === 1) { this.form.commune = found[0].name; this.form.country = found[0].country; }
-  }
   protected openBirth() { this.birth = { birth_date: this.today, first_name: this.child()?.first_name ?? '', other_babies: [] }; this.error.set(''); this.birthOpen.set(true); }
 
   protected addChild() {
     this.error.set('');
     const f = this.form;
-    const place = { quartier: f.quartier.trim(), commune: f.commune.trim(), country: f.country.trim() || 'Togo' };
+    const pl = this.place();
+    const place = { ville: pl.ville.trim(), quartier: pl.quartier.trim(), commune: pl.commune.trim(), country: pl.country.trim() || 'Togo' };
     const body: Partial<Child> & Record<string, unknown> = f.stage === 'NE'
       ? { stage: 'NE', first_name: f.first_name, birth_date: f.birth_date, consent_sharing: f.consent_sharing, ...place }
       : { stage: 'GROSSESSE', first_name: f.first_name, expected_date: f.expected_date || null, pregnancy_month_input: f.expected_date ? null : f.pregnancy_month_input, consent_sharing: f.consent_sharing, ...place };

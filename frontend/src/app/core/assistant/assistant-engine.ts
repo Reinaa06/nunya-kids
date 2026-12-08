@@ -253,7 +253,7 @@ function answerBirth(ctx: AssistantContext): AssistantAnswer {
     const t = "Après la naissance, le centre de santé prépare la fiche d'enregistrement et la transmet à la mairie. Vous suivrez chaque étape dans « Santé ».";
     return { kind: 'birth', text: `${t}\n${note}`, speech: t, link };
   }
-  const rec = (ctx.births ?? []).find((b) => b.child.code === c.code);
+  const rec = (ctx.births ?? []).find((b) => b.child?.code === c.code);
   if (!rec) {
     const t = `Aucune démarche d'enregistrement de naissance n'est suivie dans NUNYA KIDS pour ${nameOf(c)}. Renseignez-vous auprès du centre de santé ou de la mairie.`;
     return { kind: 'birth', text: t, speech: t, link };

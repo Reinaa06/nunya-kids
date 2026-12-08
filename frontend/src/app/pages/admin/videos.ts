@@ -6,15 +6,15 @@ import { Icon } from '../../shared/icon';
 import { Modal, PageHeader, ToastService } from '../../shared/ui';
 import { VIDEO_CATEGORIES, VIDEO_LANGUAGES, Videos } from '../../shared/videos';
 
-const EMPTY = { title: '', youtube_id: '', category: 'CHANSON', language: 'FR' };
+const EMPTY = { title: '', youtube_id: '', category: 'CHANSON', language: 'FR', audience: 'ENFANT' as 'ENFANT' | 'GROSSESSE', speaker: '', source: '', theme: '' };
 
-/** Vidéos éducatives proposées aux enfants : l'administration ajoute ou retire. */
+/** Vidéos pour les enfants et conseils pour les femmes enceintes : l'administration ajoute ou retire. */
 @Component({
   selector: 'nk-admin-videos',
   imports: [FormsModule, Icon, Modal, PageHeader, Videos],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-  <nk-page-header title="Vidéos pour les enfants" subtitle="Visibles tout de suite par les familles : regardez chaque vidéo en entier avant de l'ajouter">
+  <nk-page-header title="Vidéos" subtitle="Pour les enfants, et conseils de sages-femmes ou médecins pour les femmes enceintes : regardez chaque vidéo en entier avant de l'ajouter">
     <button class="btn btn-primary btn-sm" (click)="open()"><nk-icon name="plus" [size]="14" /> Ajouter une vidéo</button>
   </nk-page-header>
   <nk-videos [editable]="true" (removed)="removing.set($event)" />
@@ -23,9 +23,21 @@ const EMPTY = { title: '', youtube_id: '', category: 'CHANSON', language: 'FR' }
       <div class="form-group"><label for="v1">Lien YouTube ou fichier vidéo</label><input id="v1" type="url" [(ngModel)]="form.youtube_id" placeholder="https://www.youtube.com/watch?v=… ou https://…/video.mp4">
         <small class="muted">Un fichier .mp4 ou .webm (adresse en https) peut être gardé par les familles pour être regardé sans internet ; une vidéo YouTube, non.</small></div>
       <div class="form-group"><label for="v2">Titre</label><input id="v2" [(ngModel)]="form.title" maxlength="80"></div>
+      <div class="form-group"><label for="v0">Pour qui ?</label><select id="v0" [(ngModel)]="form.audience">
+        <option value="ENFANT">Enfants</option><option value="GROSSESSE">Femmes enceintes (conseils d'une sage-femme ou d'un médecin)</option></select></div>
+      @if (form.audience === 'GROSSESSE') {
+        <div class="form-grid">
+          <div class="form-group"><label for="v5">Intervenant (nom, sage-femme ou médecin)</label><input id="v5" [(ngModel)]="form.speaker" maxlength="120"></div>
+          <div class="form-group"><label for="v6">Source (chaîne, hôpital, institution)</label><input id="v6" [(ngModel)]="form.source" maxlength="120"></div>
+          <div class="form-group"><label for="v7">Thème</label><input id="v7" [(ngModel)]="form.theme" maxlength="80" placeholder="Ex. : alimentation pendant la grossesse"></div>
+        </div>
+        <small class="muted">Vérifiez qui parle : seule une sage-femme ou un médecin. Information générale, jamais un avis personnalisé.</small>
+      }
       <div class="form-grid">
-        <div class="form-group"><label for="v3">Catégorie</label><select id="v3" [(ngModel)]="form.category">
-          @for (c of categories; track c.v) { <option [value]="c.v">{{ c.l }}</option> }</select></div>
+        @if (form.audience === 'ENFANT') {
+          <div class="form-group"><label for="v3">Catégorie</label><select id="v3" [(ngModel)]="form.category">
+            @for (c of categories; track c.v) { <option [value]="c.v">{{ c.l }}</option> }</select></div>
+        }
         <div class="form-group"><label for="v4">Langue</label><select id="v4" [(ngModel)]="form.language">
           @for (l of languages; track l.v) { <option [value]="l.v">{{ l.l }}</option> }</select></div>
       </div>

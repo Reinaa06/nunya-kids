@@ -39,6 +39,8 @@ export const routes: Routes = [
       { path: 'prescolaire', title: 'Préscolaire · NUNYA KIDS', loadComponent: () => svc().then((m) => m.FamilyPrescolairePage) },
       { path: 'suivi', title: 'Mon quartier et mon suivi · NUNYA KIDS', loadComponent: () => import('./pages/famille/suivi').then((m) => m.FamilySuiviPage) },
       { path: 'eveil', title: "Univers d'éveil · NUNYA KIDS", loadComponent: () => import('./pages/famille/eveil').then((m) => m.EveilPage) },
+      { path: 'etablissements', title: 'Établissements de santé · NUNYA KIDS', loadComponent: () => import('./pages/famille/etablissements').then((m) => m.EtablissementsPage) },
+      { path: 'videos-grossesse', title: 'Vidéos grossesse · NUNYA KIDS', loadComponent: () => import('./pages/famille/pregnancy-videos').then((m) => m.PregnancyVideosPage) },
       ...(environment.demo ? [{ path: 'telephone', title: 'Téléphone simple · NUNYA KIDS', loadComponent: () => import('./pages/famille/ussd').then((m) => m.UssdPage) }] : []),
     ],
   },

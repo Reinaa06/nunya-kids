@@ -10,7 +10,7 @@ from django.utils import timezone
 from rest_framework import serializers
 
 from .models import (PRO_ROLES, AccessLog, BirthRecord, Category, Child, CommunityTask, Content, Conversation, JourneyStep,
-                     Message, Referral, Reminder, Role, ServiceRequest, Structure, Video)
+                     Message, Referral, Reminder, Role, ServiceRequest, Structure, StructureReview, Video)
 from .services import build_default_journey
 from .sms import available as sms_available, normalize_phone
 
@@ -47,13 +47,13 @@ class StructureSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Structure
-        fields = ["id", "name", "kind", "kind_label", "area", "commune", "country", "facility", "facility_label",
+        fields = ["id", "name", "kind", "kind_label", "ville", "area", "commune", "country", "facility", "facility_label",
                   "address_hint", "in_directory", "age_range", "services", "conditions", "hours"]
 
     def validate(self, data):
-        """Quartier, commune et pays forment le référentiel des lieux proposé aux familles : ils sont nettoyés ici.
+        """Ville, quartier, commune et pays forment le référentiel des lieux proposé aux familles : ils sont nettoyés ici.
         Le type d'établissement (CMS, hôpital, clinique) ne concerne que les lieux où exercent des sages-femmes."""
-        for field in ("area", "commune", "country"):
+        for field in ("ville", "area", "commune", "country"):
             if field in data:
                 data[field] = clean_place(data[field], field)
         if "country" in data and not data["country"]:
@@ -62,6 +62,57 @@ class StructureSerializer(serializers.ModelSerializer):
         if data.get("facility") and kind not in (Structure.Kind.MATERNITE, Structure.Kind.SANTE):
             raise serializers.ValidationError({"facility": "Le type d'établissement concerne les centres de santé et les maternités."})
         return data
+
+
+class StructureListSerializer(StructureSerializer):
+    """Répertoire : la structure, avec la note moyenne et le nombre d'avis visibles des familles."""
+    rating_avg = serializers.SerializerMethodField()
+    rating_count = serializers.SerializerMethodField()
+
+    class Meta(StructureSerializer.Meta):
+        fields = StructureSerializer.Meta.fields + ["rating_avg", "rating_count"]
+
+    def get_rating_avg(self, obj):
+        avg = getattr(obj, "rating_avg", None)
+        return round(avg, 1) if avg is not None else None
+
+    def get_rating_count(self, obj):
+        return getattr(obj, "rating_count", 0) or 0
+
+
+# Numéro de téléphone, adresse e-mail : jamais dans un avis public.
+PERSONAL_DATA = re.compile(r"(?:\+?\d[\d .-]{6,}\d)|(?:[\w.+-]+@[\w-]+\.[\w.]+)")
+
+
+class StructureReviewSerializer(serializers.ModelSerializer):
+    """Avis d'un parent : visible des autres familles sans son nom (« Un parent »), seulement la date."""
+    mine = serializers.SerializerMethodField()
+    author_label = serializers.SerializerMethodField()
+
+    class Meta:
+        model = StructureReview
+        fields = ["id", "rating", "comment", "mine", "author_label", "hidden", "created_at", "updated_at"]
+        read_only_fields = ["id", "mine", "author_label", "hidden", "created_at", "updated_at"]
+
+    def get_mine(self, obj):
+        req = self.context.get("request")
+        return bool(req and obj.author_id == req.user.id)
+
+    def get_author_label(self, obj):
+        return "Votre avis" if self.get_mine(obj) else "Un parent"
+
+    def validate_rating(self, value):
+        if value is None or not 1 <= int(value) <= 5:
+            raise serializers.ValidationError("Choisissez une note de 1 à 5 étoiles.")
+        return int(value)
+
+    def validate_comment(self, value):
+        value = " ".join(str(value or "").split())
+        if len(value) > 500:
+            raise serializers.ValidationError("500 caractères au maximum.")
+        if PERSONAL_DATA.search(value):
+            raise serializers.ValidationError("Retirez les numéros de téléphone et adresses e-mail : un avis est lu par d'autres familles.")
+        return value
 
 
 def clean_place(value: str, field: str, required=False) -> str:
@@ -176,7 +227,7 @@ class ChildSerializer(serializers.ModelSerializer):
         fields = ["id", "code", "stage", "first_name", "display_name", "birth_date", "expected_date", "pregnancy_month",
                   "pregnancy_month_input", "age_label", "age_months", "public_label", "consent_sharing", "consent_date",
                   "birth_status", "is_owner", "owner_name", "second_parent_name", "closed", "deletion_on",
-                  "country", "commune", "quartier", "birth_country", "birth_commune", "birth_quartier",
+                  "country", "ville", "commune", "quartier", "birth_country", "birth_ville", "birth_commune", "birth_quartier",
                   "followed_structure", "followed_structure_id", "followed_elsewhere", "midwife_name", "midwife_since",
                   "moves", "created_at"]
         read_only_fields = ["id", "code", "consent_date", "created_at", "midwife_since", "moves"]
@@ -229,7 +280,7 @@ class ChildSerializer(serializers.ModelSerializer):
         if (self.instance and data.get("birth_date", self.instance.birth_date) != self.instance.birth_date
                 and hasattr(self.instance, "birth_record")):
             raise serializers.ValidationError({"birth_date": "Un dossier de naissance existe : demandez la correction au centre de santé."})
-        for f in ("country", "commune", "quartier", "birth_country", "birth_commune", "birth_quartier"):
+        for f in ("country", "ville", "commune", "quartier", "birth_country", "birth_ville", "birth_commune", "birth_quartier"):
             if f in data:
                 data[f] = clean_place(data[f], f, required=f == "country")
         if "followed_structure_id" in data:
@@ -384,7 +435,7 @@ class StepSerializer(serializers.ModelSerializer):
     class Meta:
         model = JourneyStep
         fields = ["id", "child", "child_code", "title", "category", "category_label", "status", "status_label",
-                  "date", "time", "priority", "priority_label", "place", "note", "confirmed_by_professional", "referral",
+                  "date", "time", "duration_minutes", "priority", "priority_label", "place", "note", "confirmed_by_professional", "referral",
                   "has_reminder", "needs_regularization", "structure_name", "with_reminder", "created_at"]
         read_only_fields = ["id", "confirmed_by_professional", "referral", "created_at"]
         extra_kwargs = {"child": {"required": False}}
@@ -428,10 +479,20 @@ class VideoSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Video
-        fields = ["id", "title", "youtube_id", "file_url", "link", "category", "language"]
+        fields = ["id", "title", "youtube_id", "file_url", "link", "category", "language", "audience", "speaker", "source", "theme"]
         read_only_fields = ["file_url"]
 
     def validate(self, data):
+        for f in ("speaker", "source", "theme"):
+            if f in data:
+                data[f] = " ".join(str(data[f] or "").split())
+        if data.get("audience") == "GROSSESSE":
+            # Conseils aux femmes enceintes : on sait toujours qui parle (médecin, sage-femme) et d'où vient la vidéo.
+            if not (data.get("speaker") or data.get("source")):
+                raise serializers.ValidationError({"speaker": "Indiquez l'intervenant (médecin, sage-femme) ou la source de la vidéo."})
+            if not data.get("theme"):
+                raise serializers.ValidationError({"theme": "Indiquez le thème (ex. : alimentation pendant la grossesse)."})
+            data["category"] = "GROSSESSE"
         value = str(data.pop("link", None) or data.get("youtube_id") or "").strip()
         found = re.search(r"^https?://(?:(?:www|m|music)\.)?(?:youtube(?:-nocookie)?\.com/(?:watch\?(?:.*&)?v=|embed/|shorts/|live/)"
                           r"|youtu\.be/)([\w-]{11})(?![\w-])", value, re.ASCII)
@@ -472,17 +533,36 @@ class AccessLogSerializer(serializers.ModelSerializer):
 class BirthRecordSerializer(AdminMetadataMixin, serializers.ModelSerializer):
     """Fiche de naissance : uniquement ce qui est nécessaire à la démarche d'état civil."""
     admin_fields = frozenset({"id", "reference", "health_structure", "mairie", "status", "status_label", "history",
-                              "created_at", "updated_at"})
+                              "created_at", "updated_at", "details_hidden"})
     child = ChildMinimalSerializer(read_only=True)
     child_first_name = serializers.CharField(source="child.first_name", read_only=True)
     health_structure = StructureSerializer(read_only=True)
     mairie = StructureSerializer(read_only=True)
     status_label = serializers.CharField(source="get_status_display", read_only=True)
+    handled_by_name = serializers.SerializerMethodField()
+    details_hidden = serializers.SerializerMethodField()
 
     class Meta:
         model = BirthRecord
         fields = ["id", "reference", "child", "child_first_name", "health_structure", "mairie", "birth_date", "birth_place",
-                  "parent_name", "status", "status_label", "missing_info", "history", "created_at", "updated_at"]
+                  "parent_name", "status", "status_label", "missing_info", "handled_by_name", "details_hidden", "history",
+                  "created_at", "updated_at"]
+
+    def get_handled_by_name(self, obj):
+        return str(obj.handled_by) if obj.handled_by_id else None
+
+    def get_details_hidden(self, obj):
+        """La mairie reçoit d'abord une demande minimale : les détails s'affichent quand un agent l'accepte."""
+        req = self.context.get("request")
+        return bool(req and req.user.role == Role.MAIRIE and obj.details_hidden)
+
+    def to_representation(self, obj):
+        data = super().to_representation(obj)
+        if data.get("details_hidden"):
+            for k in ("child", "child_first_name", "birth_date", "birth_place", "parent_name", "missing_info"):
+                data[k] = None
+            data["history"] = [{"status": h["status"], "at": h["at"], "by": h.get("by", ""), "note": ""} for h in data["history"]]
+        return data
 
 
 class ServiceRequestSerializer(AdminMetadataMixin, serializers.ModelSerializer):
@@ -501,19 +581,39 @@ class ServiceRequestSerializer(AdminMetadataMixin, serializers.ModelSerializer):
         model = ServiceRequest
         fields = ["id", "reference", "kind", "kind_label", "child", "child_first_name", "parent_name", "contact",
                   "to_structure", "category", "message", "wants_new_appointment", "status", "status_label", "reply",
-                  "handled_by_name", "child_place", "history", "step_info", "created_at", "updated_at"]
+                  "handled_by_name", "child_place", "identity_hidden", "history", "step_info", "created_at", "updated_at"]
 
     handled_by_name = serializers.SerializerMethodField()
     child_place = serializers.SerializerMethodField()
+    identity_hidden = serializers.SerializerMethodField()
 
     def get_handled_by_name(self, obj):
         return str(obj.handled_by) if obj.handled_by else None
 
     def get_child_place(self, obj):
-        """Quartier et commune, utiles à la sage-femme pour une demande de suivi."""
-        if obj.kind == ServiceRequest.Kind.SUIVI and obj.child and obj.child.quartier:
-            return f"{obj.child.quartier}, {obj.child.commune}" if obj.child.commune else obj.child.quartier
+        """Quartier, commune et ville, utiles à la sage-femme pour une demande de suivi."""
+        c = obj.child
+        if obj.kind == ServiceRequest.Kind.SUIVI and c and c.quartier:
+            return ", ".join(x for x in (c.quartier, c.commune, c.ville) if x)
         return None
+
+    def get_identity_hidden(self, obj):
+        """Demande de suivi : le centre sait d'abord seulement qu'un parent a écrit. Le nom, le contact, le message
+        et le profil n'apparaissent qu'à la sage-femme qui accepte la demande."""
+        req = self.context.get("request")
+        if obj.kind != ServiceRequest.Kind.SUIVI or not req or req.user.role == Role.PARENT:
+            return False
+        return obj.handled_by_id != req.user.id
+
+    def to_representation(self, obj):
+        data = super().to_representation(obj)
+        if data.get("identity_hidden"):
+            for k in ("child", "child_first_name", "parent_name", "contact", "message", "child_place"):
+                data[k] = None
+            parent = str(obj.parent)
+            data["history"] = [{**h, "by": "Un parent" if h.get("by") == parent else h.get("by", "")}
+                               for h in data["history"] or []]
+        return data
 
     def _viewer_is_family(self):
         req = self.context.get("request")

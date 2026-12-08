@@ -14,7 +14,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from core.models import (AccessLog, BirthRecord, Category, Child, CommunityTask, Content, Conversation, JourneyStep,
-                         Message, Referral, Reminder, Role, ServiceRequest, Structure, User)
+                         Message, Referral, Reminder, Role, ServiceRequest, Structure, StructureReview, User)
 from core.services import (add_history, add_years, advance_birth, advance_request, build_default_journey, create_referral,
                            create_request, jour_ouvre, record_birth, schedule_reminder, transmit_birth)
 
@@ -189,6 +189,11 @@ class Command(BaseCommand):
         ]:
             Structure.objects.create(name=name, kind=S.MATERNITE, area=area, commune=commune, facility=facility,
                                      address_hint=hint, hours=hours)
+        # Ville → quartier → commune : toutes ces structures fictives sont à Lomé, sauf une à Kara (pour le filtre par ville).
+        Structure.objects.update(ville="Lomé")
+        Structure.objects.create(name="Maternité du CMS de Kara (démo)", kind=S.MATERNITE, ville="Kara", area="Tomdè",
+                                 commune="Commune D (démo)", facility=F.CMS, hours="7 h – 15 h",
+                                 address_hint="Près du marché, consultations prénatales le matin (démo)")
 
         def mk(username, role, name, structure=None, **kw):
             u = User(username=username, role=role, display_name=name, structure=structure,
@@ -203,8 +208,8 @@ class Command(BaseCommand):
         presco = mk("prescolaire", Role.PRESCOLAIRE, "Structure d'éveil (démo)", eveil)
         soc = mk("social", Role.SOCIAL, "Service social (démo)", social)
         mk("nutrition", Role.SANTE, "Service de nutrition (démo)", nutri)
-        sagefemme = mk("sagefemme", Role.SAGE_FEMME, "Sage-femme Mensah (démo)", maternite)
-        mairie = mk("mairie", Role.MAIRIE, "État civil de Lomé (démo)", mairie_st)
+        sagefemme = mk("sagefemme", Role.SAGE_FEMME, "Marie Mensah, sage-femme (démo)", maternite)
+        mairie = mk("mairie", Role.MAIRIE, "M. Koffi, état civil (démo)", mairie_st)
         mk("creche", Role.PRESCOLAIRE, "Crèche Les Petits Pas (démo)", petits_pas)
         efua = mk("efua", Role.PARENT, "Efua", phone="+228 91 00 00 00")
         kafui = mk("kafui", Role.PARENT, "Kafui", phone="+228 92 00 00 00", sms_reminders=True, preferred_language="KBP")
@@ -337,7 +342,7 @@ class Command(BaseCommand):
         rec_ama = BirthRecord.objects.create(
             reference="NAI-001", child=ama, health_structure=cs, mairie=mairie_st, birth_date=ama.birth_date,
             birth_place=cs.name, parent_name="Akouvi", status=BirthRecord.Status.CLOSED, created_by=sante,
-            created_at=at(W(ama_birth + timedelta(days=1))))
+            handled_by=mairie, created_at=at(W(ama_birth + timedelta(days=1))))
         for st_, note, days in [("REGISTERED", "Fiche créée par le centre de santé", 1),
                                 ("SENT", f"Transmise à {mairie_st.name}", 2), ("RECEIVED", "", 6),
                                 ("CONFIRMED", "Enregistrement confirmé", 15), ("CLOSED", "", 19)]:
@@ -408,6 +413,28 @@ class Command(BaseCommand):
         create_request(parent=other_parents[0], to_structure=maternite, kind=ServiceRequest.Kind.SUIVI,
                        category="Suivi de grossesse", child=mawu,
                        message="Je souhaite être suivie près de chez moi, de préférence le matin.")
+
+        # Naissance transmise à la mairie, pas encore acceptée : la mairie ne voit qu'une demande minimale
+        # (référence, centre de santé) ; un agent l'accepte pendant la démonstration.
+        yawo = Child.objects.create(parent=other_parents[1], code="030", stage=Child.Stage.GROSSESSE, first_name="",
+                                    expected_date=today - timedelta(days=3), consent_sharing=True, consent_date=now,
+                                    commune=A, quartier="Quartier A")
+        build_default_journey(yawo, created_by=other_parents[1])
+        record_birth(child=yawo, birth_date=today - timedelta(days=3), first_name="Yawo", birth_place=cs.name,
+                     user=sante, mairie=mairie_st)
+        Child.objects.exclude(commune="").update(ville="Lomé")
+        Child.objects.exclude(birth_commune="").update(birth_ville="Lomé")
+
+        # Notes et avis de familles sur les établissements de santé (tous fictifs, rédigés pour la démonstration)
+        hopital = Structure.objects.get(name="Hôpital de district · maternité (démo)")
+        espoir = Structure.objects.get(name="Clinique privée Espoir (démo)")
+        for author, st, rating, comment in [
+            (other_parents[2], maternite, 5, "Accueil chaleureux, les consultations commencent à l'heure (avis fictif)."),
+            (other_parents[3], maternite, 4, "Sages-femmes à l'écoute ; il faut venir tôt le matin (avis fictif)."),
+            (other_parents[4], hopital, 3, "Personnel accueillant mais longue attente (avis fictif)."),
+            (other_parents[5], espoir, 4, ""),
+        ]:
+            StructureReview.objects.create(structure=st, author=author, rating=rating, comment=comment)
 
         for u, action, res, ref in [(sante, "list", "referral", ""), (presco, "view", "referral", "ORI-014"),
                                     (soc, "list", "referral", ""), (akouvi, "login", "session", "")]:

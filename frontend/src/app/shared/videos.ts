@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, computed, inject, input, output, signal, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, OnInit, computed, inject, input, output, signal, viewChild } from '@angular/core';
 import { DomSanitizer } from '@angular/platform-browser';
 import { ApiService, errorMessage } from '../core/api.service';
 import { Video } from '../core/models';
@@ -18,6 +18,7 @@ const PLAYER = 'https://www.youtube-nocookie.com';
 /**
  * Vidéos éducatives : le lecteur YouTube ne se charge que lorsqu'on choisit une vidéo, et se ferme à la fin.
  * Les fichiers vidéo (.mp4, .webm) peuvent être gardés sur le téléphone pour être regardés sans internet.
+ * `audience` : vidéos pour les enfants, ou conseils pour les femmes enceintes (intervenant, source et thème affichés).
  */
 @Component({
   selector: 'nk-videos',
@@ -32,22 +33,25 @@ const PLAYER = 'https://www.youtube-nocookie.com';
         <button class="btn btn-secondary btn-sm" (click)="close()">← Vidéos</button>
         <span class="card-title grow">{{ v.title }}</span>
       </div>
+      @if (v.speaker || v.source) {
+        <p class="small muted" style="padding:0 20px">{{ v.speaker }}{{ v.speaker && v.source ? ' · ' : '' }}{{ v.source }}{{ v.theme ? ' · ' + v.theme : '' }}</p>
+      }
       @if (v.file_url) {
         @if (local()) {
           <video class="video-frame" [src]="local()" controls autoplay playsinline (ended)="close()"></video>
         } @else if (off.offline()) {
-          <nk-empty text="Cette vidéo n'est pas gardée sur le téléphone. Au retour d'internet, touchez « Garder sans internet » pour la regarder plus tard hors connexion." icon="offline" />
+          <nk-empty text="Cette vidéo n'est pas encore téléchargée sur le téléphone. Au retour d'internet, touchez « Garder sans internet » pour la regarder plus tard hors connexion." icon="offline" />
         } @else {
           <video class="video-frame" [src]="v.file_url" controls autoplay playsinline preload="metadata" (ended)="close()" (error)="error.set('La vidéo ne se lit pas : vérifiez la connexion.')"></video>
         }
-      } @else if (off.offline()) { <nk-empty text="Les vidéos YouTube ont besoin d'internet. Les vidéos marquées « Sans internet » se regardent hors connexion." icon="offline" /> }
+      } @else if (off.offline()) { <nk-empty [text]="audience() === 'GROSSESSE' ? 'Cette vidéo YouTube a besoin d’internet : elle se lira au retour du réseau. En attendant, posez vos questions à votre sage-femme ou au centre de santé.' : 'Les vidéos YouTube ont besoin d’internet. Les vidéos marquées « Sans internet » se regardent hors connexion.'" icon="offline" /> }
       @else {
         <iframe #player class="video-frame" [title]="v.title" [src]="src()" (load)="listen()"
           allow="autoplay; encrypted-media; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>
       }
     </div>
   } @else {
-    <div class="filters" role="group" aria-label="Type de vidéo">
+    <div class="filters" role="group" [attr.aria-label]="audience() === 'GROSSESSE' ? 'Thème' : 'Type de vidéo'">
       @for (c of categories(); track c.v) { <button class="chip" [class.sel]="cat() === c.v" [attr.aria-pressed]="cat() === c.v" (click)="cat.set(c.v)">{{ c.l }}</button> }
     </div>
     <div class="filters mt-3" role="group" aria-label="Langue">
@@ -67,6 +71,7 @@ const PLAYER = 'https://www.youtube-nocookie.com';
               }</span>
             <b>{{ v.title }}</b>
           </button>
+          @if (v.speaker || v.source) { <span class="small muted">{{ v.speaker }}{{ v.speaker && v.source ? ' · ' : '' }}{{ v.source }}</span> }
           <div class="row"><span class="badge badge-neutral">{{ label(v) }}</span>
             @if (v.file_url && cache.has(v.file_url)) { <span class="badge badge-success"><nk-icon name="check" [size]="12" /> Sans internet</span> }
           </div>
@@ -80,6 +85,7 @@ const PLAYER = 'https://www.youtube-nocookie.com';
               }
             </div>
           } @else if (!v.file_url && off.offline()) { <span class="small muted">Demande internet</span> }
+          @if (v.file_url && off.offline() && !cache.has(v.file_url)) { <span class="small muted">Pas encore téléchargée : internet nécessaire</span> }
           <div class="row">
             @if (editable()) { <span class="spacer"></span>
               <button class="btn btn-ghost btn-sm" [attr.aria-label]="'Retirer ' + v.title" (click)="removed.emit(v)"><nk-icon name="trash" [size]="14" /> Retirer</button> }
@@ -89,7 +95,7 @@ const PLAYER = 'https://www.youtube-nocookie.com';
     </div>
   }`,
 })
-export class Videos {
+export class Videos implements OnInit {
   private readonly api = inject(ApiService);
   private readonly sanitizer = inject(DomSanitizer);
   protected readonly off = inject(OfflineService);
@@ -98,6 +104,8 @@ export class Videos {
   /** Adresse locale de la vidéo gardée en cours de lecture. */
   protected readonly local = signal<string | null>(null);
   readonly editable = input(false);
+  /** '' : toutes les vidéos (administration) ; ENFANT ; GROSSESSE (conseils de médecins et sages-femmes). */
+  readonly audience = input<'' | 'ENFANT' | 'GROSSESSE'>('');
   readonly removed = output<Video>();
   private readonly frame = viewChild<ElementRef<HTMLIFrameElement>>('player');
   private readonly items = signal<Video[]>([]);
@@ -107,10 +115,13 @@ export class Videos {
   protected readonly cat = signal('');
   protected readonly lang = signal('');
   // Un filtre n'apparaît que s'il contient au moins une vidéo.
-  protected readonly categories = computed(() => [{ v: '', l: 'Toutes' }, ...VIDEO_CATEGORIES.filter((c) => this.items().some((x) => x.category === c.v))]);
+  protected readonly categories = computed((): { v: string; l: string }[] => this.audience() === 'GROSSESSE'
+    ? [{ v: '', l: 'Tous les thèmes' }, ...[...new Set(this.items().map((x) => x.theme ?? '').filter(Boolean))].sort().map((t) => ({ v: 'T:' + t, l: t }))]
+    : [{ v: '', l: 'Toutes' }, ...VIDEO_CATEGORIES.filter((c) => this.items().some((x) => x.category === c.v))]);
   protected readonly languages = computed(() => [{ v: '', l: 'Toutes langues' }, ...VIDEO_LANGUAGES.filter((l) => this.items().some((x) => x.language === l.v))]);
   protected readonly visible = computed(() => {
-    const list = this.items().filter((v) => (!this.cat() || v.category === this.cat()) && (!this.lang() || v.language === this.lang()));
+    const c = this.cat();
+    const list = this.items().filter((v) => (!c || (c.startsWith('T:') ? v.theme === c.slice(2) : v.category === c)) && (!this.lang() || v.language === this.lang()));
     // Hors connexion, les vidéos gardées sur le téléphone passent en premier.
     return this.off.offline() ? [...list].sort((a, b) => Number(this.cache.has(b.file_url)) - Number(this.cache.has(a.file_url))) : list;
   });
@@ -118,12 +129,13 @@ export class Videos {
     `${PLAYER}/embed/${encodeURIComponent(this.playing()?.youtube_id ?? '')}?autoplay=1&rel=0&playsinline=1&hl=fr&enablejsapi=1&origin=${encodeURIComponent(location.origin)}`));
 
   constructor() {
-    this.reload();
     inject(DestroyRef).onDestroy(() => this.release());
   }
 
+  ngOnInit() { this.reload(); }
+
   reload() {
-    this.api.videos().subscribe({
+    this.api.videos(this.audience() || undefined).subscribe({
       next: (v) => { this.items.set(v); this.loaded.set(true); this.error.set(''); },
       error: (e) => this.error.set(errorMessage(e)),
     });
@@ -159,7 +171,8 @@ export class Videos {
   }
 
   protected label(v: Video) {
-    return `${VIDEO_CATEGORIES.find((c) => c.v === v.category)?.l} · ${VIDEO_LANGUAGES.find((l) => l.v === v.language)?.l}`;
+    const kind = v.audience === 'GROSSESSE' ? (v.theme || 'Grossesse') : VIDEO_CATEGORIES.find((c) => c.v === v.category)?.l;
+    return `${kind} · ${VIDEO_LANGUAGES.find((l) => l.v === v.language)?.l}`;
   }
 
   /** Demande au lecteur de signaler la fin : on revient alors à la liste, sans enchaîner sur d'autres vidéos. */

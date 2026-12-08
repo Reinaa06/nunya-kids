@@ -23,15 +23,21 @@ class SuiviTests(APITestCase):
     def test_midwife_accepts_follow_up_then_plans(self):
         req = ServiceRequest.objects.get(kind="SUIVI", status="NEW")
         mother = self.u["parent1"]
-        # La sage-femme voit le quartier de la demande, et pas encore la patiente dans sa liste
+        # Avant acceptation, la sage-femme sait seulement qu'un parent a écrit ; la patiente n'est pas dans sa liste
         listed = self.as_("sagefemme").get("/api/requests/").json()
-        self.assertEqual(next(r for r in listed if r["id"] == req.id)["child_place"], "Quartier B, Commune A (démo)")
+        seen = next(r for r in listed if r["id"] == req.id)
+        self.assertTrue(seen["identity_hidden"])
+        self.assertEqual([seen[k] for k in ("parent_name", "child", "message", "contact", "child_place")], [None] * 5)
         self.assertNotIn("027", [p["child"]["code"] for p in self.as_("sagefemme").get("/api/patients/").json()])
 
         r = self.as_("sagefemme").post(f"/api/requests/{req.id}/advance/progress/", {"reply": "Bienvenue."}, format="json")
         self.assertEqual(r.status_code, 200)
-        self.assertEqual(r.json()["handled_by_name"], "Sage-femme Mensah (démo)")
-        self.assertTrue(any("prise en charge par Sage-femme Mensah (démo)" in m for m in self.system_messages(mother)))
+        self.assertEqual(r.json()["handled_by_name"], "Marie Mensah, sage-femme (démo)")
+        # Acceptée : la sage-femme voit le nom, le profil et le lieu ; la famille reçoit son nom
+        self.assertFalse(r.json()["identity_hidden"])
+        self.assertEqual((r.json()["parent_name"], r.json()["child"]["code"]), (str(mother), "027"))
+        self.assertEqual(r.json()["child_place"], "Quartier B, Commune A (démo), Lomé")
+        self.assertTrue(any("prise en charge par Marie Mensah, sage-femme (démo)" in m for m in self.system_messages(mother)))
         child = Child.objects.get(code="027")
         self.assertEqual((child.midwife, child.followed_structure.name), (self.u["sagefemme"], "Maternité du centre de santé (démo)"))
         # Le rappel qui accompagne le message reste discret (il peut partir par SMS)
@@ -148,7 +154,7 @@ class SuiviTests(APITestCase):
         child.refresh_from_db()
         self.assertEqual((child.midwife, child.followed_structure), (None, None))
         last = self.system_messages(self.u["efua"])[-1]
-        self.assertIn("Le suivi par Sage-femme Mensah (démo)", last)
+        self.assertIn("Le suivi par Marie Mensah, sage-femme (démo)", last)
         self.assertIn("Relais vers la maternité de Tokoin.", last)
         self.assertEqual(child.reminders.last().message, "Votre suivi a changé : consultez NUNYA KIDS.")
         self.assertNotIn("025", [p["child"]["code"] for p in self.as_("sagefemme").get("/api/patients/").json()])

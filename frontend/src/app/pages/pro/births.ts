@@ -8,9 +8,10 @@ import { BirthRecord, ProDashboard, Structure } from '../../core/models';
 import { Icon } from '../../shared/icon';
 import { Empty, Modal, PageHeader, Stat, StatusBadge, ToastService, todayIso } from '../../shared/ui';
 
-type BirthAction = 'receive' | 'request_info' | 'process' | 'confirm' | 'close';
+type BirthAction = 'accept' | 'receive' | 'request_info' | 'process' | 'confirm' | 'close';
 const ACTIONS: Record<string, { a: BirthAction; l: string; primary?: boolean }[]> = {
-  SENT: [{ a: 'receive', l: 'Accuser réception', primary: true }, { a: 'request_info', l: 'Demander un complément' }],
+  // Demande minimale : l'agent l'accepte d'abord ; il voit alors les détails et la famille voit son nom.
+  SENT: [{ a: 'accept', l: 'Accepter le dossier', primary: true }],
   RECEIVED: [{ a: 'process', l: 'Mettre en traitement', primary: true }, { a: 'request_info', l: 'Demander un complément' }, { a: 'confirm', l: 'Confirmer l’enregistrement' }],
   INCOMPLETE: [{ a: 'process', l: 'Reprendre le traitement', primary: true }],
   PROCESSING: [{ a: 'confirm', l: 'Confirmer l’enregistrement', primary: true }, { a: 'request_info', l: 'Demander un complément' }],
@@ -32,6 +33,15 @@ const ACTIONS: Record<string, { a: BirthAction; l: string; primary?: boolean }[]
     <span>Ce suivi n'est pas un acte officiel d'état civil. @if (demo) { Démonstration : l'intégration avec les registres réels se fera
       uniquement avec l'accord et selon les procédures des autorités compétentes. }</span></div>
 
+  @if (mairie && dash()?.notifications?.length) {
+    <div class="card">
+      <div class="card-header"><span class="card-title">Nouvelles demandes</span></div>
+      @for (n of dash()!.notifications!; track n.reference) {
+        <div class="list-row"><span class="tile tile-sm"><nk-icon name="bell" [size]="17" /></span>
+          <div class="grow"><div class="list-title">{{ n.reference }}</div><div class="list-sub">{{ n.text }}</div></div></div>
+      }
+    </div>
+  }
   @if (mairie) {
     <div class="stats-grid">
       <nk-stat label="À traiter" [value]="s()['to_process']" sub="transmis, reçus ou en cours" />
@@ -49,8 +59,14 @@ const ACTIONS: Record<string, { a: BirthAction; l: string; primary?: boolean }[]
         <div class="list-row">
           <span class="date-pill">{{ r.reference }}</span>
           <div class="grow">
-            <div class="list-title">{{ r.child_first_name || 'Prénom non encore choisi' }} · né(e) le {{ r.birth_date | date: 'd MMM y' }}</div>
-            <div class="list-sub">{{ r.child.label }} · lieu : {{ r.birth_place }} · parent : {{ r.parent_name }}</div>
+            @if (r.details_hidden) {
+              <div class="list-title">Nouveau dossier de naissance</div>
+              <div class="list-sub">Détails visibles après acceptation du dossier par un agent habilité.</div>
+            } @else {
+              <div class="list-title">{{ r.child_first_name || 'Prénom non encore choisi' }} · né(e) le {{ r.birth_date | date: 'd MMM y' }}</div>
+              <div class="list-sub">{{ r.child?.label }} · lieu : {{ r.birth_place }} · parent : {{ r.parent_name }}</div>
+            }
+            @if (r.handled_by_name) { <div class="list-sub">Dossier suivi par {{ r.handled_by_name }}</div> }
             <div class="list-sub">{{ mairie ? 'Transmis par ' + r.health_structure.name : (r.mairie ? 'Mairie : ' + r.mairie.name : 'Mairie non choisie') }}</div>
             @if (r.missing_info && r.status === 'INCOMPLETE') { <div class="list-sub"><b>Complément demandé :</b> {{ r.missing_info }}</div> }
           </div>
@@ -168,7 +184,11 @@ export class BirthsPage {
     this.busy.set(true);
     this.error.set('');
     this.api.advanceBirth(r.id, a, note).subscribe({
-      next: (x) => { this.busy.set(false); this.asking.set(null); this.toast.ok(`${x.reference} : ${x.status_label}.`); this.reload(); },
+      next: (x) => {
+        this.busy.set(false); this.asking.set(null);
+        this.toast.ok(a === 'accept' ? `${x.reference} accepté : vous en êtes responsable. La famille est prévenue (statut « En cours »).` : `${x.reference} : ${x.status_label}.`);
+        this.reload();
+      },
       error: (e) => { this.busy.set(false); if (this.asking()) this.error.set(errorMessage(e)); else this.toast.error(errorMessage(e)); },
     });
   }

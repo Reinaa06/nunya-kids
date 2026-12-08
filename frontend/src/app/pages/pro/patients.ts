@@ -4,7 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { ApiService, errorMessage } from '../../core/api.service';
 import { AuthService } from '../../core/auth.service';
-import { Patient } from '../../core/models';
+import { Patient, SlotSuggestions } from '../../core/models';
 import { Icon } from '../../shared/icon';
 import { DateBlock, Empty, Modal, PageHeader, ToastService, todayIso } from '../../shared/ui';
 
@@ -17,7 +17,8 @@ import { DateBlock, Empty, Modal, PageHeader, ToastService, todayIso } from '../
   selector: 'nk-patients',
   imports: [DatePipe, FormsModule, RouterLink, DateBlock, Icon, Empty, Modal, PageHeader],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  styles: `.toolbar{display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end;margin-bottom:12px} .toolbar .form-group{margin:0;min-width:220px}`,
+  styles: `.toolbar{display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end;margin-bottom:12px} .toolbar .form-group{margin:0;min-width:220px}
+    .slots{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 12px}`,
   template: `
   <nk-page-header title="Mes patientes" [subtitle]="(auth.user()?.structure?.name ?? '') + ' · suivis acceptés, mis à jour automatiquement'" />
   <div class="toolbar">
@@ -67,9 +68,28 @@ import { DateBlock, Empty, Modal, PageHeader, ToastService, todayIso } from '../
       <p class="small muted">{{ p.mother_name }} · {{ p.child.label }} : le rendez-vous est envoyé dans la conversation et ajouté à son agenda.</p>
       <div class="form-grid">
         <div class="form-group"><label for="a1">Intitulé</label><input id="a1" [(ngModel)]="f.title" maxlength="120"></div>
-        <div class="form-group"><label for="a2">Date</label><input id="a2" type="date" [min]="today" [(ngModel)]="f.date"></div>
+        <div class="form-group"><label for="a5">Durée</label>
+          <select id="a5" [ngModel]="f.duration" (ngModelChange)="f.duration = +$event; loadSlots(p)">
+            @for (d of durations; track d) { <option [ngValue]="d">{{ d }} min</option> }</select></div>
+        <div class="form-group"><label for="a2">Date</label><input id="a2" type="date" [min]="today" [ngModel]="f.date" (ngModelChange)="f.date = $event; loadSlots(p)"></div>
         <div class="form-group"><label for="a3">Heure</label><input id="a3" type="time" [(ngModel)]="f.time"></div>
-        <div class="form-group"><label for="a4">Lieu</label><input id="a4" [(ngModel)]="f.place" [placeholder]="auth.user()?.structure?.name ?? ''"></div>
+        <div class="form-group full"><label for="a4">Lieu</label><input id="a4" [(ngModel)]="f.place" [placeholder]="auth.user()?.structure?.name ?? ''"></div>
+      </div>
+      <div aria-live="polite">
+        <b class="small">{{ slots()?.date ? 'Créneaux libres ce jour-là' : 'Prochains créneaux libres' }}</b>
+        @if (slotsLoading()) { <p class="small muted">Recherche des créneaux…</p> }
+        @else if (slotsError()) { <p class="small muted">{{ slotsError() }}</p> }
+        @else if (slots(); as s) {
+          @if (s.note) { <p class="small muted">{{ s.note }}</p> }
+          <div class="slots" role="group" aria-label="Créneaux proposés">
+            @for (x of s.slots; track x.date + x.start) {
+              <button type="button" class="chip" [class.sel]="f.date === x.date && f.time === x.start" [attr.aria-pressed]="f.date === x.date && f.time === x.start"
+                (click)="pick(x)">{{ s.date ? '' : (x.date | date: 'EEE d MMM') + ' · ' }}{{ x.start }} – {{ x.end }}</button>
+            } @empty { @if (!s.note) { <span class="small muted">Plus de créneau libre ce jour-là : choisissez une autre date.</span> } }
+          </div>
+          @if (s.busy.length) { <p class="small muted">Déjà pris : @for (b of s.busy; track $index) { {{ b.start }} – {{ b.end }} ({{ b.label }}){{ $last ? '' : ', ' }} }</p> }
+          <p class="small muted">Journée {{ s.settings.start }} – {{ s.settings.end }}, {{ s.settings.buffer }} min de battement entre deux rendez-vous, pas de rendez-vous le {{ s.settings.closed }}.</p>
+        }
       </div>
       @if (error()) { <div class="form-error" role="alert">{{ error() }}</div> }
       <div foot class="row"><button class="btn btn-secondary" (click)="planning.set(null)">Annuler</button>
@@ -90,7 +110,11 @@ export class PatientsPage {
   protected readonly endNote = signal('');
   protected readonly busy = signal(false);
   protected readonly error = signal('');
-  protected f = { title: '', date: '', time: '09:00', place: '' };
+  protected f = { title: '', date: '', time: '09:00', place: '', duration: 60 };
+  protected readonly durations = [30, 45, 60, 90];
+  protected readonly slots = signal<SlotSuggestions | null>(null);
+  protected readonly slotsLoading = signal(false);
+  protected readonly slotsError = signal('');
   protected readonly shown = computed(() => {
     const q = this.q().trim().toLowerCase();
     return this.patients().filter((p) => !q || [p.mother_name, p.child.label, p.quartier, p.commune].some((x) => (x ?? '').toLowerCase().includes(q)));
@@ -119,17 +143,35 @@ export class PatientsPage {
   }
 
   protected open(p: Patient) {
-    this.f = { title: p.child.stage === 'GROSSESSE' ? 'Consultation prénatale' : 'Consultation de suivi', date: '', time: '09:00', place: '' };
+    this.f = { title: p.child.stage === 'GROSSESSE' ? 'Consultation prénatale' : 'Consultation de suivi', date: '', time: '', place: '', duration: 60 };
     this.error.set('');
     this.planning.set(p);
+    this.loadSlots(p, true);
   }
+
+  /** Créneaux libres (algorithme du serveur : sans chevauchement, 15 min de battement, jamais le dimanche). */
+  protected loadSlots(p: Patient, prefill = false) {
+    this.slotsLoading.set(true);
+    this.slotsError.set('');
+    this.api.patientSlots(p.child_id, { date: this.f.date || undefined, duration: this.f.duration }).subscribe({
+      next: (s) => {
+        this.slotsLoading.set(false);
+        this.slots.set(s);
+        // Le premier créneau libre est proposé d'office ; la sage-femme peut en choisir un autre.
+        if (prefill && s.slots[0]) this.pick(s.slots[0]);
+      },
+      error: () => { this.slotsLoading.set(false); this.slots.set(null); this.slotsError.set('Créneaux indisponibles pour le moment : choisissez l’heure, les chevauchements seront vérifiés à l’envoi.'); },
+    });
+  }
+
+  protected pick(x: { date: string; start: string }) { this.f.date = x.date; this.f.time = x.start; }
 
   protected plan(p: Patient) {
     if (!p.conversation) return;
     this.busy.set(true);
     this.error.set('');
     const category = p.child.stage === 'GROSSESSE' ? 'PRENATAL' : 'CONSULTATION';
-    this.api.proposeAppointment(p.conversation, { title: this.f.title.trim(), category, date: this.f.date, time: this.f.time || null, place: this.f.place.trim() }).subscribe({
+    this.api.proposeAppointment(p.conversation, { title: this.f.title.trim(), category, date: this.f.date, time: this.f.time || null, place: this.f.place.trim(), duration: this.f.duration }).subscribe({
       next: (r) => {
         this.busy.set(false);
         this.planning.set(null);

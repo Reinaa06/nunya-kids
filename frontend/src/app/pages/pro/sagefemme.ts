@@ -20,6 +20,15 @@ import { DateBlock, Empty, PageHeader, Stat, StatusBadge, todayIso } from '../..
     <nk-stat label="À régulariser" [value]="s()['prenatal_to_regularize']" sub="date passée, non confirmée" />
     <nk-stat label="Demandes ouvertes" [value]="s()['open_requests']" sub="nouveaux rendez-vous demandés" />
   </div>
+  @if (dash()?.notifications?.length) {
+    <div class="card">
+      <div class="card-header"><span class="card-title">Nouvelles demandes de suivi</span><a class="link small" routerLink="/sagefemme/demandes">Voir les demandes</a></div>
+      @for (n of dash()!.notifications!; track n.reference) {
+        <a class="list-row" routerLink="/sagefemme/demandes"><span class="tile tile-sm"><nk-icon name="bell" [size]="17" /></span>
+          <div class="grow"><div class="list-title">{{ n.reference }}</div><div class="list-sub">{{ n.text }}</div></div></a>
+      }
+    </div>
+  }
   <div class="two-col">
     <div class="card">
       <div class="card-header"><span class="card-title">Messages récents</span><a class="link small" routerLink="/sagefemme/messages">Messagerie</a></div>

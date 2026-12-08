@@ -60,7 +60,7 @@ const STORIES: Story[] = [
     <button role="tab" [attr.aria-selected]="tab() === 'stories'" [class.sel]="tab() === 'stories'" (click)="tab.set('stories')"><nk-icon name="book" [size]="16" /> Histoires</button>
   </div>
   @if (tab() === 'videos') {
-    <nk-videos />
+    <nk-videos audience="ENFANT" />
     <p class="small muted">Vidéos lues par YouTube : elles utilisent internet et peuvent contenir de la publicité. Restez près de l'enfant.</p>
   } @else {
   <div class="filters" role="group" aria-label="Filtrer les histoires">
