@@ -1,6 +1,6 @@
 # NUNYA KIDS — Guide de l'équipe et kit de pitch
 
-Mis à jour le 8 décembre 2026 au soir (villes, établissements et avis, vidéos grossesse, créneaux, demandes anonymes jusqu'à l'acceptation). Ces ajouts sont en ligne sur la démo Vercel ; les étapes 2 et 4 du fil de démo (§ 14) ont changé. Le [README](README.md) reste la référence complète : historique des versions, variables d'environnement, comptes, limites. Ce guide sert à **comprendre vite**, **lancer sans se tromper** et **présenter la finale sans paniquer**.
+Mis à jour le 8 décembre 2026 au soir (villes, établissements et avis, vidéos grossesse, créneaux, demandes anonymes jusqu'à l'acceptation). Ces ajouts sont en ligne sur la démo Vercel, et le fil de démo (§ 14) est refait en 10 étapes pour les montrer. Le [README](README.md) reste la référence complète : historique des versions, variables d'environnement, comptes, limites. Ce guide sert à **comprendre vite**, **lancer sans se tromper** et **présenter la finale sans paniquer**.
 
 > Toutes les données de la démo sont **fictives**. NUNYA KIDS ne pose aucun diagnostic et ne remplace ni les carnets officiels ni les professionnels.
 
@@ -235,16 +235,17 @@ Après une mise à jour, un téléphone qui avait déjà ouvert le site peut aff
 
 | Critère | Points | Où (parties du § 13, étapes de démo du § 14) | Preuve à montrer |
 |---|---|---|---|
-| **A. Impact** | 30 | partie 2 ; démo 1, 2, 4, 5, 7, 9 | Les 5 dimensions et les domaines du développement (accueil, section « Les 5 dimensions ») ; choix de la structure (CMS, hôpital, clinique) ; prise en charge annoncée avec le nom ; déménagement ; indicateurs par dimension |
-| **B. Innovation** | 20 | démo 3, 4, 6, 8 | Voix humaines en éwé et kabyè (jamais de traduction automatique), données par les familles depuis l'assistant ; *123# et SMS simulés ; même profil de la grossesse à la mairie ; mode avion |
-| **C. Faisabilité** | 20 | partie 4 ; démo 2, 8 | Architecture simple, 204 + 36 tests, créneaux sans chevauchement, réglages de production, téléphone / tablette / ordinateur, faible connexion |
+| **A. Impact** | 30 | partie 2 ; démo 1, 2, 3, 5, 6, 8, 10 | Les 5 dimensions et les domaines du développement (accueil, section « Les 5 dimensions ») ; choix de la structure (CMS, hôpital, clinique) avec les avis des parents ; vidéos de sages-femmes ; demande anonyme jusqu'à l'acceptation ; prise en charge annoncée avec le nom ; déménagement ; indicateurs par dimension |
+| **B. Innovation** | 20 | démo 2, 5, 7, 9 | Voix humaines en éwé et kabyè (jamais de traduction automatique), données par les familles depuis l'assistant ; *123# et SMS simulés ; même profil de la grossesse à la mairie ; mode avion |
+| **C. Faisabilité** | 20 | partie 4 ; démo 4, 9 | Architecture simple, 204 + 36 tests, créneaux sans chevauchement, réglages de production, téléphone / tablette / ordinateur, faible connexion |
 | **D. Viabilité** | 20 | partie 5 | `docs/VIABILITE.md` : coûts par poste, financements **visés**, étapes, réplication, intégration, pérennité |
 | **E. Présentation** | 10 | toute la présentation | Une seule histoire, minutage tenu, réponses courtes et honnêtes |
 
 ## 12. Avant de monter (30 minutes avant)
 
 - [ ] Téléphone chargé, **app installée** depuis https://nunya-kids.vercel.app (« Ajouter à l'écran d'accueil »), ouverte une fois **en ligne** pendant au moins 30 secondes.
-- [ ] Menu → **« Réinitialiser la démo »** juste avant de passer.
+- [ ] Version du 8 décembre au soir chargée : le menu de `efua` montre **« Établissements de santé »** et **« Vidéos grossesse »**. Sinon, recharger la page (ou réinstaller l'app).
+- [ ] Menu → **« Réinitialiser la démo »** juste avant de passer (DEM-004 et NAI-003 redeviennent anonymes).
 - [ ] **Micro autorisé** pour le site sur le téléphone : faire un essai de don de voix une fois, puis réinitialiser la démo. Préparer la phrase à dire en éwé (ou en kabyè) avec une personne qui parle la langue.
 - [ ] Une vidéo gardée sur le téléphone (Univers d'éveil → « Garder sans internet »), pour la montrer en mode avion.
 - [ ] Le même lien ouvert sur l'ordinateur de secours, en navigation normale (pas privée), et sur une tablette si possible.
@@ -261,7 +262,7 @@ Deux orateurs : **Personne 1** (problème, impact, viabilité) et **Personne 2**
 |---|---|---|---|
 | 0:00–1:30 | **1. Accroche et problème** | P1 | « Au Togo, un enfant peut manquer une consultation, une activité d'éveil ou un accompagnement simplement parce que l'information est dispersée. » Les chiffres de l'accueil, **avec leur source** (UNICEF Data, profil Togo) : 23 % de retard de croissance chez les moins de cinq ans ; 20 % des enfants de 36 à 59 mois dans un programme d'éducation de la petite enfance ; 19 % des enfants de 24 à 59 mois avec au moins quatre activités de stimulation précoce. |
 | 1:30–3:30 | **2. La solution et les 5 dimensions** | P1 | « *Nunya*, c'est “savoir” en éwé. Une seule application relie la famille et 8 acteurs, de la grossesse à 6 ans. » Montrer la section **« Les 5 dimensions »** de l'accueil : santé, nutrition, éducation préscolaire, protection, éveil, chacune reliée aux domaines du développement (physique, cognitif, langage, socio-émotionnel), selon le cadre « Nurturing Care » (OMS, UNICEF, Banque mondiale). « L'application ne mesure pas le développement : elle fait que l'enfant ne manque aucun service. » |
-| 3:30–13:30 | **3. Démo** (§ 14) | P2 (P1 commente l'impact) | Une seule histoire : la famille d'Efua, puis Akouvi. |
+| 3:30–13:30 | **3. Démo** (§ 14) | P2 (P1 commente l'impact) | Une seule histoire : Efua et sa sage-femme, la naissance jusqu'à la mairie, puis Akouvi. |
 | 13:30–16:00 | **4. Faisabilité** | P2 | Architecture en une phrase : « Angular installable sur le téléphone, API Django, PostgreSQL, Docker. » Hors connexion en trois couches. 204 tests de l'API, 36 côté application, contrastes vérifiés. Même application sur téléphone, tablette et ordinateur (montrer l'ordinateur puis le téléphone). Sécurité : accès par rôle vérifié par le serveur, journal des accès, double authentification par SMS quand un fournisseur est branché. |
 | 16:00–19:00 | **5. Viabilité et passage à l'échelle** | P1 | Gratuit pour les familles. Coûts **par poste** (hébergement, SMS, USSD, maintenance, contenus, formation), réduits par le code (SMS seulement sur demande, logiciels libres, pas de magasin d'applications). Financements **visés** : bailleurs de la petite enfance, ministères, collectivités, tarif social des opérateurs. Étapes : valider sur le terrain → pilote dans un district → évaluer avec les indicateurs déjà codés → région. Réplication sans code : structures, lieux, contenus, voix, vidéos se gèrent dans l'administration. « Rien n'est acquis : tout est à valider. » |
 | 19:00–20:00 | **6. Conclusion et demande** | P1 | « NUNYA KIDS ne remplace personne : il relie ceux qui existent déjà. Ce que nous demandons : un accompagnement pour valider sur le terrain et préparer un pilote dans un district. Le bon service, au bon moment, pour chaque enfant. Merci. » |
@@ -270,42 +271,59 @@ Les chiffres sont affichés avec leurs sources sur la page d'accueil de l'applic
 
 ## 14. Fil de démo (10 minutes)
 
-Se connecter avec `#/connexion?compte=…` et le mot de passe `demo1234`. Chaque étape dit quel critère elle sert.
+Se connecter avec `#/connexion?compte=…` et le mot de passe `demo1234`. Chaque étape dit quel critère elle sert. Une seule histoire : **Efua et sa sage-femme, la naissance jusqu'à la mairie, puis Akouvi**.
 
-1. **Où Efua est suivie (1 min 30 · A)**
-   - Action : `efua` → tableau de bord de la grossesse → Menu → **« Mon quartier et mon suivi »** : sa ville, son quartier, sa structure de suivi et la sage-femme qui la suit, puis la liste des maternités proches (CMS, hôpital, clinique) avec leur note. Si le temps le permet : Menu → **Établissements de santé** → filtrer par ville et quartier → ouvrir les avis.
-   - À dire : « La famille voit qui la suit. Une maman sans suivi choisit ici une structure près de chez elle, ou indique celle qui la suit déjà. Ville, quartier et commune, jamais d'adresse. Les avis sont ceux d'autres parents, sans leur nom. »
-2. **La sage-femme accepte une nouvelle maman (1 min 30 · A, C)**
-   - Action : `sagefemme` (Marie Mensah, fictive) → carte **« Nouvelles demandes de suivi »** → **Voir les demandes** → DEM-004 : **aucun nom affiché** → **« Accepter le suivi »** : le nom, le lieu et le message apparaissent → **Mes patientes** → **Planifier** : l'application propose les prochains créneaux libres et pré-remplit le premier.
-   - À dire : « Tant qu'aucune sage-femme n'a accepté, la demande reste anonyme. Dès l'acceptation, la famille reçoit un message avec son nom. Les créneaux laissent 15 minutes entre deux rendez-vous, et le serveur refuse un rendez-vous qui en chevauche un autre. »
-3. **L'assistant, sans savoir lire (30 s · B)**
-   - Action : `efua` → **Assistant** → carte *Rendez-vous de demain*.
-   - À dire : « Elle touche une image, l'assistant répond. Au moindre signe d'alerte, il renvoie au centre de santé : aucun diagnostic. »
-4. **La naissance, puis la mairie (1 min 30 · A, B)**
-   - Action : `sante` → **Naissances** → n° **025** → déclarer et transmettre. Puis `mairie` (M. Koffi, fictif) → carte « Nouvelles demandes » → le dossier n'affiche que sa référence → **« Accepter le dossier »** : les détails apparaissent → *Confirmer l'enregistrement*. (Le dossier **NAI-003** est déjà prêt à accepter, si on saute la déclaration.)
-   - À dire : « Le même dossier suit l'enfant depuis la grossesse. La mairie ne voit les détails qu'une fois le dossier accepté ; la famille lit le nom de l'agent et “En cours de traitement”. C'est un suivi, pas un acte officiel. »
-5. **Protection et préscolaire : l'orientation suivie (1 min 30 · A)**
-   - Action : `sante` → orientation de l'enfant **014** vers le *Service social* (consentement du parent vérifié) → `social` → *Accuser réception* → *Confirmer la prise en charge*. Retour `akouvi` → **Orientations** ou **Messages** : « … est prise en charge par … » avec le nom.
+| # | Étape | Comptes | Durée | Critère |
+|---|---|---|---|---|
+| 1 | Où Efua est suivie, établissements et avis | `efua` | 1 min 15 | A |
+| 2 | Vidéos grossesse et assistant | `efua` | 45 s | A, B |
+| 3 | Demande de suivi anonyme, puis acceptée | `sagefemme` | 45 s | A |
+| 4 | Créneaux proposés, chevauchement refusé | `sagefemme` | 1 min | C |
+| 5 | La naissance, puis la mairie accepte le dossier | `sante`, `mairie` | 1 min 30 | A, B |
+| 6 | Protection : l'orientation suivie | `sante`, `social`, `akouvi` | 1 min | A |
+| 7 | Les langues : donner sa voix | `akouvi` | 1 min 30 | B |
+| 8 | Déménagement : ville, quartier, commune | `akouvi` | 30 s | A |
+| 9 | Sans internet et sans smartphone | `akouvi` | 1 min 30 | B, C |
+| 10 | L'impact, par dimension | `admin` | 15 s | A |
+
+1. **Où Efua est suivie, et comment elle choisit (1 min 15 · A)**
+   - Action : `efua` → Menu → **« Mon quartier et mon suivi »** : sa ville, son quartier, sa structure de suivi et la sage-femme qui la suit, puis les maternités proches (CMS, hôpital, clinique) avec leur note. Puis Menu → **« Établissements de santé »** → Ville **Lomé**, Quartier **Bè** : la liste se filtre → retirer le quartier → sur la maternité du centre de santé (4,5/5), **« Lire ou donner un avis »** : les avis sont signés « Un parent ».
+   - À dire : « La famille voit qui la suit. Une maman sans suivi choisit une structure près de chez elle : ville, quartier, commune, jamais d'adresse. Les avis d'autres parents l'aident à choisir ; ils sont publiés sans nom, les numéros et e-mails sont refusés, et l'administration peut masquer un avis. Tout est fictif ici. »
+2. **S'informer pendant la grossesse (45 s · A, B)**
+   - Action : `efua` → Menu → **« Vidéos grossesse »** : l'avertissement en haut, puis les 3 vidéos avec la sage-femme ou la source et le thème (filtrer par thème). Lancer quelques secondes seulement si le réseau est bon. Puis **Assistant** → carte *Rendez-vous de demain*.
+   - À dire : « Des sages-femmes expliquent le suivi de grossesse. C'est de l'information générale : la page le rappelle, cela ne remplace pas une consultation. Ces vidéos viennent de France ; des vidéos tournées au Togo sont visées. Et sans savoir lire, Efua touche une image : l'assistant répond, sans jamais poser de diagnostic. »
+3. **La sage-femme reçoit une demande anonyme (45 s · A)**
+   - Action : `sagefemme` (Marie Mensah, fictive) → carte **« Nouvelles demandes de suivi »** : « Un parent a envoyé une demande de suivi… » → **Voir les demandes** → DEM-004 : **aucun nom** → **« Accepter le suivi »** : le nom, le lieu et le message apparaissent.
+   - À dire : « Tant qu'aucune sage-femme n'a accepté, la demande reste anonyme : personne ne voit qui demande un suivi. Dès l'acceptation, elle voit la patiente, et la famille reçoit un message avec le nom de sa sage-femme. »
+4. **Les créneaux, sans chevauchement (1 min · C)**
+   - Action : **Mes patientes** → la nouvelle patiente (grossesse n° 027) → **Planifier** : « Prochains créneaux libres » s'affiche et le premier est pré-rempli → **« Ajouter à l'agenda de la famille »**. Puis **Planifier** à nouveau : « Déjà pris » montre ce rendez-vous → garder la même date, taper une heure **30 minutes après son début** → « Ajouter » : refus, avec le prochain créneau libre.
+   - À dire : « L'application calcule les créneaux libres de la sage-femme et de la patiente : de 7 h à 17 h, 15 minutes entre deux rendez-vous, jamais le dimanche. Le serveur refuse tout chevauchement, même si l'action arrive plus tard, après une coupure de réseau. »
+5. **La naissance, puis la mairie (1 min 30 · A, B)**
+   - Action : `sante` → **Naissances** → n° **025** → date du jour, prénom, mairie → transmettre. *Astuce : rester sur `sante` et créer tout de suite l'orientation de l'étape 6.* Puis `mairie` (M. Koffi, fictif) → carte **« Nouvelles demandes »** → le dossier n'affiche que sa référence (« Détails visibles après acceptation ») → **« Accepter le dossier »** : les détails apparaissent, « Dossier suivi par M. Koffi », « En cours de traitement » → *Confirmer l'enregistrement*. Raccourci : le dossier **NAI-003** est déjà prêt à accepter.
+   - À dire : « Le même dossier suit l'enfant depuis la grossesse. La mairie ne voit les détails qu'une fois le dossier accepté par un agent ; la famille lit son nom et “En cours de traitement”. C'est le suivi de la démarche, pas un acte officiel : l'acte reste délivré par la mairie. »
+6. **Protection : l'orientation suivie (1 min · A)**
+   - Action : `sante` → orientation de l'enfant **014** vers le *Service social* (consentement du parent vérifié) → `social` → *Accuser réception* → *Confirmer la prise en charge*. Puis `akouvi` → **Messages** : « … est prise en charge par … » avec le nom.
    - À dire : « Le professionnel voit “Enfant n° 014 · 14 mois”, jamais le dossier. Ce n'est pas un signalement officiel. »
-   - Si le temps le permet : `akouvi` → **Préscolaire** → demande d'inscription.
-6. **Les langues : donner sa voix (1 min 30 · B)**
+7. **Les langues : donner sa voix (1 min 30 · B)**
    - Action : `akouvi` → **Assistant** → toucher **Éwé** → le panneau « Vous parlez éwé ? Donnez votre voix » s'ouvre : **pas encore de micro**. Cocher les deux cases obligatoires → **« Oui, je donne ma voix »** → le micro apparaît → dire la phrase en éwé (3 à 5 secondes) → réécouter → **« Envoyer ma voix »**.
    - À dire : « Pas de voix de synthèse ni de traduction automatique : ce sont les familles elles-mêmes qui donnent leur voix. Rien n'est enregistré sans leur accord, et chaque voix est écoutée avant d'être publiée. Les premiers enregistrements sont la prochaine étape. »
    - Pour aller plus loin (si une question le demande) : `admin` → **Voix éwé et kabyè** → « Dons des familles » → écouter → « Préparer pour publication ». Aucun nom de famille n'apparaît.
-   - Bonus en mode avion (étape 8) : un don fait hors connexion affiche « En attente du réseau », puis « Envoyée » au retour du réseau.
-7. **Déménagement (45 s · A)**
-   - Action : `akouvi` → Menu → **Mon quartier et mon suivi** → **Signaler un déménagement**.
-   - À dire : « Les services qui suivent l'enfant sont prévenus et décident du relais. »
-8. **Sans internet et sans smartphone (1 min · B, C)**
+8. **Déménagement (30 s · A)**
+   - Action : `akouvi` → Menu → **Mon quartier et mon suivi** → **Signaler un déménagement** → 1. Ville **Lomé** → 2. Quartier **Bè** : la commune est reconnue toute seule → envoyer.
+   - À dire : « Ville, puis quartier : l'application trouve la commune. Les services qui suivent l'enfant sont prévenus et décident du relais. »
+9. **Sans internet et sans smartphone (1 min 30 · B, C)**
    - Action : **mode avion** (ou « Simuler hors connexion ») → **Agenda** → *Je serai présent·e* → le compteur affiche 1 → **Univers d'éveil** : la vidéo gardée se lit → réseau rétabli → l'action part, une seule fois. Puis **Téléphone simple (*123#)**.
-   - À dire : « *123# et SMS sont simulés : aucun opérateur n'est branché. Les agents communautaires relaient les rappels de vive voix. »
-9. **L'impact, par dimension (15 s · A)**
-   - Action : `admin` → **Indicateurs d'impact** → « Les 5 dimensions de la petite enfance ».
-   - À dire : « Ce sont les indicateurs du pilote, calculés ici sur des données fictives : pas des résultats. »
+   - À dire : « Les actions attendent sur le téléphone et partent une seule fois au retour du réseau ; c'est vrai aussi pour un avis ou un don de voix. Les vidéos en fichier se gardent ; YouTube, lui, demande internet, et l'application le dit. *123# et SMS sont simulés : aucun opérateur n'est branché. »
+10. **L'impact, par dimension (15 s · A)**
+    - Action : `admin` → **Indicateurs d'impact** → « Les 5 dimensions de la petite enfance ».
+    - À dire : « Ce sont les indicateurs du pilote, calculés ici sur des données fictives : pas des résultats. »
 
-**Si le temps manque :** raccourcir l'étape 5 (sans le préscolaire), puis supprimer la 7 ; ne jamais supprimer les étapes 1, 2, 6 et 8.
+**Si le temps manque :** à l'étape 2, garder l'assistant et ne montrer que la liste des vidéos ; à l'étape 5, passer directement à NAI-003 ; puis supprimer la 8. Ne jamais supprimer les étapes 1, 3, 4, 7 et 9.
 
-Ne pas faire « Signaler un déménagement » avec `efua` : l'histoire se complique. Le montrer avec `akouvi`.
+**À éviter :**
+- « Signaler un déménagement » avec `efua` : l'histoire se complique. Le montrer avec `akouvi`.
+- Accepter DEM-004 ou NAI-003 pendant les répétitions sans « Réinitialiser la démo » ensuite : la démonstration de l'anonymat ne marche qu'une fois.
+- Une démo après 16 h : les créneaux du jour sont pleins, l'application propose le lendemain. C'est normal, le dire.
 
 ## 15. Les 10 minutes de questions
 
@@ -365,10 +383,13 @@ Ne pas faire « Signaler un déménagement » avec `efua` : l'histoire se compli
 | L'ancienne version s'affiche | Recharger la page (une mise à jour attend). |
 | Le micro ne répond pas | Utiliser les **cartes questions** : « C'est fait pour ça, elles marchent partout. » |
 | Micro bloqué pendant le don de voix | Le message « Le micro est bloqué » s'affiche : « Rien n'est enregistré sans micro autorisé. » Montrer « Choisir un audio du téléphone », ou passer à l'étape suivante. |
+| « Créneaux indisponibles pour le moment » | Taper la date et l'heure à la main : « Le serveur vérifie quand même qu'il n'y a pas de chevauchement. » |
+| DEM-004 ou NAI-003 déjà accepté (nom visible) | Une répétition a été faite sans réinitialiser : Menu → « Réinitialiser la démo », ou le raconter et passer. |
+| Une vidéo grossesse ne se lit pas | « YouTube demande internet, et l'application le dit. » Montrer la fiche (sage-femme, source, thème) et passer. |
 | Projecteur ou téléphone en panne | Lancer la vidéo de secours, commenter en direct. |
-| En retard sur le minutage | Appliquer la règle « si le temps manque » du § 14 ; ne jamais rogner la viabilité (§ 13, partie 5). |
+| En retard sur le minutage | Appliquer la règle « Si le temps manque » du § 14 ; ne jamais rogner la viabilité (§ 13, partie 5). |
 | Trou de mémoire | Revenir à la phrase clé : « le bon service, au bon moment, pour chaque enfant », puis reprendre au tableau du § 13. |
 
 ## 18. Antisèche d'une ligne
 
-**Problème** dispersé → **5 dimensions, un parcours relié de la grossesse à 6 ans** → **démo : Efua choisit sa structure, la sage-femme accepte une demande anonyme et reçoit les créneaux libres, naissance, mairie qui accepte le dossier, orientation suivie, don de voix en éwé, déménagement, mode avion, *123#, impact par dimension** → **technique testée** → **viabilité par étapes, partenaires visés** → « le bon service, au bon moment, pour chaque enfant ».
+**Problème** dispersé → **5 dimensions, un parcours relié de la grossesse à 6 ans** → **démo : Efua choisit sa structure (avis des parents), vidéos de sages-femmes, demande anonyme acceptée par la sage-femme, créneaux sans chevauchement, naissance, mairie qui accepte le dossier, orientation suivie, don de voix en éwé, déménagement, mode avion, *123#, impact par dimension** → **technique testée** → **viabilité par étapes, partenaires visés** → « le bon service, au bon moment, pour chaque enfant ».

@@ -280,7 +280,7 @@ Le déroulé minuté, le fil de démo de 10 minutes, la répartition des questio
 |---|---|---|
 | 0:00–1:30 | Problème, chiffres sourcés de l'accueil | A |
 | 1:30–3:30 | Solution et **5 dimensions** (santé, nutrition, préscolaire, protection, éveil) reliées aux domaines du développement | A |
-| 3:30–13:30 | Démo : structure de suivi et sage-femme, assistant, naissance et mairie, orientation suivie, don de voix en éwé, déménagement, mode avion et *123#, impact par dimension | A, B |
+| 3:30–13:30 | Démo en 10 étapes : structure de suivi, établissements et avis, vidéos grossesse et assistant, demande anonyme acceptée par la sage-femme, créneaux sans chevauchement, naissance et mairie, orientation suivie, don de voix en éwé, déménagement, mode avion et *123#, impact par dimension | A, B, C |
 | 13:30–16:00 | Faisabilité : architecture, tests, hors connexion, téléphone / tablette / ordinateur | C |
 | 16:00–19:00 | Viabilité : coûts par poste, financements visés, étapes, réplication, pérennité ([docs/VIABILITE.md](docs/VIABILITE.md)) | D |
 | 19:00–20:00 | Conclusion et demande d'accompagnement | E |
